@@ -27,6 +27,7 @@ import { describeChromeProblem, formatChromeProblem } from "./chromeErrors";
 import { refreshEditorBindings } from "./chromeEditorConfig";
 import SocialProfilesPanel from "./SocialProfilesPanel";
 import DialogLayer from "@/components/DialogLayer";
+import { Button, IconButton, UnstyledButton } from "@/components/ui";
 
 // Where the composition the editor opened comes from — the same four levels the public layout uses.
 type ChromeSource = "site" | "theme" | "legacy" | "starter";
@@ -306,7 +307,7 @@ export default function ChromeEditorPage() {
                         part ("ANNOUNCEMENT") ran off the edge of the screen. */}
                     <div role="group" aria-label={t("chrome.admin.partSelector")} className="flex items-center bg-gray-100 rounded-xl p-1 gap-1 w-full sm:w-auto">
                         {PARTS.map((p) => (
-                            <button
+                            <UnstyledButton
                                 key={p}
                                 type="button"
                                 onClick={() => switchPart(p)}
@@ -317,7 +318,7 @@ export default function ChromeEditorPage() {
                                     under forced colours and to users who can't tell the two apart). */}
                                 <i className={`fa-solid fa-check text-[8px] ${part === p ? "" : "invisible"}`} aria-hidden="true"></i>
                                 {t(`chrome.admin.part.${p}`)}
-                            </button>
+                            </UnstyledButton>
                         ))}
                     </div>
 
@@ -334,7 +335,7 @@ export default function ChromeEditorPage() {
                 </div>
 
                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <button
+                    <UnstyledButton
                         type="button"
                         onClick={() => setShowTemplates(true)}
                         disabled={loading || !initialData}
@@ -345,8 +346,8 @@ export default function ChromeEditorPage() {
                     >
                         <i className="fa-solid fa-swatchbook" aria-hidden="true"></i>
                         <span className="hidden sm:inline">{t("chrome.template.open")}</span>
-                    </button>
-                    <button
+                    </UnstyledButton>
+                    <UnstyledButton
                         type="button"
                         onClick={() => setShowSocials(true)}
                         className="min-h-11 min-w-11 px-3 sm:px-4 py-2 sm:py-3 rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 border bg-white border-gray-200 text-gray-600 hover:border-indigo-200 hover:text-indigo-600"
@@ -356,9 +357,9 @@ export default function ChromeEditorPage() {
                     >
                         <i className="fa-solid fa-share-nodes" aria-hidden="true"></i>
                         <span className="hidden sm:inline">{t("chrome.socials.open")}</span>
-                    </button>
+                    </UnstyledButton>
                     {source === "site" && (
-                        <button
+                        <UnstyledButton
                             type="button"
                             onClick={handleRestore}
                             disabled={restoring || loading}
@@ -372,9 +373,9 @@ export default function ChromeEditorPage() {
                             {restoring ? <i className="fa-solid fa-circle-notch fa-spin"></i> : <i className="fa-solid fa-rotate-left"></i>}
                             {/* The confirmation keeps its words at every width — it is the one place a label matters. */}
                             <span className={confirmRestore ? "" : "hidden sm:inline"}>{confirmRestore ? t("chrome.admin.restoreConfirm") : restoreLabel}</span>
-                        </button>
+                        </UnstyledButton>
                     )}
-                    <button
+                    <UnstyledButton
                         type="button"
                         onClick={handleSave}
                         disabled={saving || loading}
@@ -385,7 +386,7 @@ export default function ChromeEditorPage() {
                     >
                         {saving ? <i className="fa-solid fa-circle-notch fa-spin"></i> : <i className="fa-solid fa-floppy-disk"></i>}
                         {saving ? t("chrome.admin.saving") : t("chrome.admin.save")}
-                    </button>
+                    </UnstyledButton>
                 </div>
             </div>
 
@@ -399,9 +400,7 @@ export default function ChromeEditorPage() {
                             {errors.map((err, i) => <li key={i} className="break-words">{err}</li>)}
                         </ul>
                     </div>
-                    <button type="button" onClick={() => setErrors([])} className="text-red-300 hover:text-red-500 transition-colors p-1" aria-label={t("close")}>
-                        <i className="fa-solid fa-xmark"></i>
-                    </button>
+                    <IconButton size="sm" variant="danger" icon="fa-xmark" label={t("close")} onClick={() => setErrors([])} />
                 </div>
             )}
 
@@ -412,20 +411,16 @@ export default function ChromeEditorPage() {
                     <i className="fa-solid fa-triangle-exclamation text-amber-500" aria-hidden="true"></i>
                     <p className="flex-1 min-w-0 text-xs text-amber-700 font-medium">{t("chrome.admin.discardPrompt")}</p>
                     <div className="flex items-center gap-2 shrink-0">
-                        <button
-                            type="button"
+                        <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => { setPendingPart(null); setPart(pendingPart); window.history.replaceState(null, "", `?part=${pendingPart}`); }}
-                            className="px-4 py-2 rounded-lg text-[11px] font-black uppercase tracking-widest bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 transition-all"
                         >
                             {t("chrome.admin.discardConfirm")}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setPendingPart(null)}
-                            className="px-4 py-2 rounded-lg text-[11px] font-black uppercase tracking-widest bg-white border border-gray-200 text-gray-500 hover:text-gray-700 transition-all"
-                        >
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => setPendingPart(null)}>
                             {t("chrome.admin.discardCancel")}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             )}
@@ -436,18 +431,18 @@ export default function ChromeEditorPage() {
                 <div className="shrink-0 bg-amber-50/80 border-b border-amber-100 px-3 sm:px-6 md:px-8 py-2.5 flex items-center flex-wrap gap-3" data-wjs-chrome-legacy="convert">
                     <i className="fa-solid fa-clock-rotate-left text-amber-500" aria-hidden="true"></i>
                     <p className="flex-1 min-w-0 text-xs text-amber-800">{t("chrome.migrate.legacyNotice")}</p>
-                    <button type="button" onClick={handleMigrate} disabled={migrating} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50">
-                        {migrating ? t("chrome.migrate.running") : t("chrome.migrate.convert")}
-                    </button>
+                    <Button size="sm" onClick={handleMigrate} pending={migrating} pendingLabel={t("chrome.migrate.running")}>
+                        {t("chrome.migrate.convert")}
+                    </Button>
                 </div>
             )}
             {!loading && part === "footer" && source === "theme" && hasLegacyText && !legacyInserted && (
                 <div className="shrink-0 bg-amber-50/80 border-b border-amber-100 px-3 sm:px-6 md:px-8 py-2.5 flex items-center flex-wrap gap-3" data-wjs-chrome-legacy="insert">
                     <i className="fa-solid fa-circle-info text-amber-500" aria-hidden="true"></i>
                     <p className="flex-1 min-w-0 text-xs text-amber-800">{t("chrome.migrate.themeNotice")}</p>
-                    <button type="button" onClick={insertLegacyText} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest bg-white border border-amber-200 text-amber-700 hover:bg-amber-100">
+                    <Button variant="secondary" size="sm" onClick={insertLegacyText}>
                         {t("chrome.migrate.insert")}
-                    </button>
+                    </Button>
                 </div>
             )}
 
@@ -509,21 +504,19 @@ function TemplatesDialog({ part, templates, onPick, onClose }: { part: ChromePar
     }, [onClose]);
     return (
         <DialogLayer className="flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="wjs-templates-title">
-            <button type="button" className="absolute inset-0 bg-black/40" aria-label={t("close")} onClick={onClose} />
+            <UnstyledButton type="button" className="absolute inset-0 bg-black/40" aria-label={t("close")} onClick={onClose} />
             <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl p-6">
                 <div className="flex items-start justify-between gap-4 mb-5">
                     <div>
                         <h2 id="wjs-templates-title" className="font-black text-lg text-gray-900">{t("chrome.template.title")} · {t(`chrome.admin.part.${part}`)}</h2>
                         <p className="text-xs text-gray-500">{t("chrome.template.subtitle")}</p>
                     </div>
-                    <button type="button" onClick={onClose} className="w-9 h-9 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label={t("close")}>
-                        <i className="fa-solid fa-xmark" aria-hidden="true"></i>
-                    </button>
+                    <IconButton icon="fa-xmark" label={t("close")} onClick={onClose} />
                 </div>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {templates.map((tpl) => (
                         <li key={tpl.id}>
-                            <button
+                            <UnstyledButton
                                 type="button"
                                 onClick={() => onPick(tpl)}
                                 data-wjs-chrome-template={tpl.id}
@@ -532,7 +525,7 @@ function TemplatesDialog({ part, templates, onPick, onClose }: { part: ChromePar
                                 <TemplateWireframe data={tpl.data} part={part} />
                                 <span className="block mt-3 text-sm font-bold text-gray-800 group-hover:text-indigo-600">{t(tpl.nameKey)}</span>
                                 <span className="block text-xs text-gray-500">{t(tpl.descriptionKey)}</span>
-                            </button>
+                            </UnstyledButton>
                         </li>
                     ))}
                 </ul>

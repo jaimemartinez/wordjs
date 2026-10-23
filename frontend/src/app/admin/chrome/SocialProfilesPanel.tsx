@@ -10,6 +10,7 @@ import { parseChromeSocials, safeChromeHref, type ChromeSocialLink } from "@/lib
 import { useI18n } from "@/contexts/I18nContext";
 import { useToast } from "@/contexts/ToastContext";
 import DialogLayer from "@/components/DialogLayer";
+import { Button, IconButton, Input, Select, UnstyledButton } from "@/components/ui";
 
 export const SOCIAL_PLATFORMS = [
     { id: "facebook", name: "Facebook", icon: "fa-brands fa-facebook" },
@@ -85,35 +86,31 @@ export default function SocialProfilesPanel({ onClose, onSaved }: { onClose: () 
 
     return (
         <DialogLayer className="flex justify-end" role="dialog" aria-modal="true" aria-labelledby="wjs-socials-title">
-            <button type="button" className="absolute inset-0 bg-black/30" aria-label={t("close")} onClick={onClose} />
+            <UnstyledButton type="button" className="absolute inset-0 bg-black/30" aria-label={t("close")} onClick={onClose} />
             <div className="relative w-full max-w-md h-full bg-white shadow-2xl flex flex-col">
                 <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
                     <div>
                         <h2 id="wjs-socials-title" className="font-black text-lg text-gray-900">{t("chrome.socials.title")}</h2>
                         <p className="text-xs text-gray-400">{t("chrome.socials.subtitle")}</p>
                     </div>
-                    <button type="button" onClick={onClose} className="w-9 h-9 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label={t("close")}>
-                        <i className="fa-solid fa-xmark" aria-hidden="true"></i>
-                    </button>
+                    <IconButton icon="fa-xmark" label={t("close")} onClick={onClose} />
                 </div>
                 <div className="flex-1 overflow-y-auto p-6 space-y-5">
                     <div className="flex flex-col gap-2">
-                        <label htmlFor="wjs-social-platform" className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t("chrome.socials.platform")}</label>
-                        <select id="wjs-social-platform" value={platform} onChange={(e) => setPlatform(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
-                            {SOCIAL_PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
-                        <label htmlFor="wjs-social-url" className="text-[10px] font-black uppercase tracking-widest text-gray-400 mt-2">{t("chrome.socials.url")}</label>
-                        <div className="flex gap-2">
-                            <input
+                        <Select id="wjs-social-platform" label={t("chrome.socials.platform")} value={platform} onChange={setPlatform} options={SOCIAL_PLATFORMS.map((p) => ({ value: p.id, label: p.name }))} />
+                        <div className="flex gap-2 items-end">
+                            <Input
                                 id="wjs-social-url"
+                                size="md"
+                                label={t("chrome.socials.url")}
+                                containerClassName="flex-1"
                                 type="url"
                                 value={url}
                                 onChange={(e) => { setUrl(e.target.value); setError(""); }}
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
                                 placeholder="https://"
-                                className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm"
                             />
-                            <button type="button" onClick={add} className="px-4 rounded-lg bg-gray-900 text-white text-xs font-black uppercase tracking-widest hover:bg-indigo-600">{t("chrome.socials.add")}</button>
+                            <Button size="md" onClick={add}>{t("chrome.socials.add")}</Button>
                         </div>
                         {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
                     </div>
@@ -124,18 +121,18 @@ export default function SocialProfilesPanel({ onClose, onSaved }: { onClose: () 
                             <li key={`${link.platform}-${i}`} className="flex items-center gap-3 rounded-xl border border-gray-100 px-3 py-2">
                                 <i className={`${link.icon || "fa-solid fa-link"} text-gray-500 w-5 text-center`} aria-hidden="true"></i>
                                 <span className="flex-1 min-w-0 text-xs text-gray-700 truncate" title={link.url}>{link.url}</span>
-                                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="w-11 h-11 -my-2 shrink-0 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50 disabled:opacity-30" aria-label={t("chrome.socials.up")}><i className="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
-                                <button type="button" onClick={() => move(i, 1)} disabled={i === links.length - 1} className="w-11 h-11 -my-2 shrink-0 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50 disabled:opacity-30" aria-label={t("chrome.socials.down")}><i className="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
-                                <button type="button" onClick={() => setLinks(links.filter((_, j) => j !== i))} className="w-11 h-11 -my-2 shrink-0 flex items-center justify-center rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50" aria-label={t("chrome.socials.remove")}><i className="fa-solid fa-trash" aria-hidden="true"></i></button>
+                                <IconButton size="sm" icon="fa-arrow-up" label={t("chrome.socials.up")} onClick={() => move(i, -1)} disabled={i === 0} />
+                                <IconButton size="sm" icon="fa-arrow-down" label={t("chrome.socials.down")} onClick={() => move(i, 1)} disabled={i === links.length - 1} />
+                                <IconButton size="sm" variant="danger" icon="fa-trash" label={t("chrome.socials.remove")} onClick={() => setLinks(links.filter((_, j) => j !== i))} />
                             </li>
                         ))}
                     </ul>
                 </div>
                 <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-2">
-                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest text-gray-500 hover:bg-gray-100">{t("cancel")}</button>
-                    <button type="button" onClick={save} disabled={saving || links === null} className="px-5 py-2 rounded-lg text-xs font-black uppercase tracking-widest bg-gray-900 text-white hover:bg-indigo-600 disabled:opacity-50">
-                        {saving ? t("chrome.admin.saving") : t("chrome.admin.save")}
-                    </button>
+                    <Button variant="ghost" size="md" onClick={onClose}>{t("cancel")}</Button>
+                    <Button size="md" onClick={save} disabled={links === null} pending={saving}>
+                        {t("chrome.admin.save")}
+                    </Button>
                 </div>
             </div>
         </DialogLayer>

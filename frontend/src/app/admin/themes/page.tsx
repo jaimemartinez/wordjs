@@ -5,7 +5,7 @@ import { themesApi, themesMarketplaceApi, settingsApi, Theme, ThemeMarketplaceEn
 import ThemePermissionsDialog from "./ThemePermissionsDialog";
 import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
-import { PageHeader, Button, EmptyState, Input } from "@/components/ui";
+import { PageHeader, Button, EmptyState, HiddenFileInput, IconButton, Input, UnstyledButton } from "@/components/ui";
 import CreateThemeDialog from "./CreateThemeDialog";
 import ThemeCheckDialog from "./ThemeCheckDialog";
 
@@ -344,12 +344,10 @@ export default function ThemesPage() {
                             >
                                 {restoring ? t('themes.restoring') : t('themes.restoreDefault')}
                             </Button>
-                            <input
+                            <HiddenFileInput
                                 ref={fileInputRef}
-                                type="file"
                                 accept=".zip"
                                 onChange={handleUpload}
-                                className="hidden"
                             />
                         </>
                     }
@@ -369,39 +367,35 @@ export default function ThemesPage() {
 
                 {/* Tabs: Instalados | Marketplace */}
                 <div className="max-w-7xl mx-auto mb-8 flex gap-2">
-                    <button
+                    <UnstyledButton
                         type="button"
+                        aria-pressed={tab === "installed"}
                         onClick={() => setTab("installed")}
                         className={`px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-2 ${tab === "installed" ? "bg-gray-900 text-white" : "bg-white text-gray-500 hover:bg-gray-100 border border-gray-200"}`}
                     >
                         <i className="fa-solid fa-palette"></i> {t('themes.tab.installed')}
-                    </button>
-                    <button
+                    </UnstyledButton>
+                    <UnstyledButton
                         type="button"
+                        aria-pressed={tab === "market"}
                         onClick={() => setTab("market")}
                         className={`px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-2 ${tab === "market" ? "bg-gray-900 text-white" : "bg-white text-gray-500 hover:bg-gray-100 border border-gray-200"}`}
                     >
                         <i className="fa-solid fa-store"></i> {t('themes.tab.market')}
-                    </button>
+                    </UnstyledButton>
                     {tab === "market" && (
                         <div className="ml-auto flex gap-2">
-                            <button
+                            <UnstyledButton
                                 type="button"
+                                aria-pressed={showSources}
+                                aria-label={t('themes.sources.title')}
                                 onClick={openSources}
                                 title={t('themes.sources.title')}
-                                className={`px-4 py-3 rounded-2xl border transition-all ${showSources ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-500 hover:bg-gray-100 border-gray-200"}`}
+                                className={`h-10 w-10 inline-flex items-center justify-center rounded-xl border text-sm transition-all ${showSources ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-500 hover:bg-gray-100 border-gray-200"}`}
                             >
                                 <i className="fa-solid fa-gear"></i>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => loadMarket(true)}
-                                disabled={marketLoading}
-                                title={t('themes.market.refresh')}
-                                className="px-4 py-3 rounded-2xl bg-white text-gray-500 hover:bg-gray-100 border border-gray-200 transition-all disabled:opacity-50"
-                            >
-                                <i className={`fa-solid fa-rotate ${marketLoading ? "fa-spin" : ""}`}></i>
-                            </button>
+                            </UnstyledButton>
+                            <IconButton variant="secondary" icon={`fa-rotate ${marketLoading ? "fa-spin" : ""}`} label={t('themes.market.refresh')} onClick={() => loadMarket(true)} disabled={marketLoading} />
                         </div>
                     )}
                 </div>
@@ -411,7 +405,7 @@ export default function ThemesPage() {
                     <div className="max-w-7xl mx-auto mb-8 bg-white rounded-3xl border border-gray-200 p-6 animate-in fade-in slide-in-from-top-4 duration-300">
                         <div className="flex items-center justify-between mb-2">
                             <h3 className="font-black text-gray-900 flex items-center gap-2"><i className="fa-solid fa-gear text-gray-400"></i> {t('themes.sources.title')}</h3>
-                            <button type="button" onClick={() => setShowSources(false)} className="text-xs font-bold text-gray-400 hover:text-gray-700 uppercase tracking-widest">{t('common.close')}</button>
+                            <Button variant="ghost" size="sm" onClick={() => setShowSources(false)}>{t('common.close')}</Button>
                         </div>
                         <p className="text-xs text-gray-400 mb-4">
                             {t('themes.sources.description')} {t('themes.sources.publicKeyHelp')}
@@ -430,7 +424,7 @@ export default function ThemesPage() {
                                                     ? <span data-signature="verified" className="text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0"><i className="fa-solid fa-shield-halved mr-1"></i>{t('themes.sources.signatureVerified')}</span>
                                                     : st.signature === 'unsigned' && <span data-signature="unsigned" className="text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200 shrink-0">{t('themes.sources.signatureUnsigned')}</span>)
                                                 : <span title={st.error} className="text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100 shrink-0">error</span>)}
-                                            <button type="button" onClick={() => setSrcList((l) => l.filter((x) => x !== u))} aria-label={t('themes.sources.remove')} className="w-7 h-7 rounded-lg bg-white border border-gray-200 text-gray-400 hover:text-rose-500 hover:border-rose-200 transition-colors shrink-0"><i className="fa-solid fa-trash-can text-[11px]"></i></button>
+                                            <IconButton size="sm" variant="danger" icon="fa-trash-can" label={t('themes.sources.remove')} onClick={() => setSrcList((l) => l.filter((x) => x !== u))} />
                                         </div>
                                         {st && !st.ok && st.error && <p className="pl-6 text-[11px] text-rose-600 break-words">{st.error}</p>}
                                         <div className="pl-6">
@@ -451,18 +445,20 @@ export default function ThemesPage() {
                             {srcList.length === 0 && <div className="text-[11px] text-gray-400 italic px-1">{t('themes.sources.empty')}</div>}
                         </div>
                         <div className="flex items-center gap-2 mb-4">
-                            <input
-                                type="text"
+                            <Input
+                                size="md"
+                                containerClassName="flex-1"
+                                className="font-mono text-xs"
+                                aria-label={t('themes.sources.newSource')}
                                 value={newSrc}
                                 onChange={(e) => setNewSrc(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSource(); } }}
                                 placeholder={t('themes.sources.placeholder')}
-                                className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none font-mono text-xs focus:border-gray-400 transition-colors"
                             />
                             <Button onClick={addSource}><i className="fa-solid fa-plus mr-1.5 text-[11px]"></i> {t('common.add')}</Button>
                         </div>
                         <div className="flex items-center justify-between gap-2 pt-3 border-t border-gray-100">
-                            <button type="button" onClick={resetSources} disabled={savingSrc} className="text-[11px] font-bold text-gray-500 hover:text-gray-800 disabled:opacity-50 uppercase tracking-widest">{t('themes.sources.resetDefault')}</button>
+                            <Button variant="ghost" size="sm" onClick={resetSources} disabled={savingSrc}>{t('themes.sources.resetDefault')}</Button>
                             <Button onClick={saveSources} disabled={savingSrc}>{savingSrc ? t('common.saving') : t('themes.sources.save')}</Button>
                         </div>
                     </div>
@@ -478,15 +474,17 @@ export default function ThemesPage() {
                                 theme" — this is the button that sentence was describing. Restoring is
                                 the one recovery that works when no other theme is installed either,
                                 which is the worst version of this state. */}
-                            <button
-                                type="button"
+                            <Button
+                                variant="secondary"
+                                size="md"
+                                className="mt-3"
+                                icon="fa-rotate-left"
                                 onClick={handleRestoreDefault}
-                                disabled={restoring}
-                                className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs uppercase tracking-widest hover:bg-amber-200 transition-colors disabled:opacity-50"
+                                pending={restoring}
+                                pendingLabel={t('themes.restoring')}
                             >
-                                <i className={`fa-solid ${restoring ? 'fa-circle-notch fa-spin' : 'fa-rotate-left'} text-[11px]`}></i>
-                                {restoring ? t('themes.restoring') : t('themes.restoreDefault')}
-                            </button>
+                                {t('themes.restoreDefault')}
+                            </Button>
                         </div>
                     </div>
                 )}
@@ -584,60 +582,31 @@ export default function ThemesPage() {
                                         </div>
 
                                         {!theme.active ? (
-                                            <button
-                                                onClick={() => requestActivation(theme)}
-                                                className="w-full bg-gray-900 text-white font-black py-4 rounded-2xl transition-all duration-300 hover:bg-blue-600 hover:shadow-xl hover:shadow-blue-500/30 active:scale-95 flex items-center justify-center gap-2"
-                                            >
+                                            <Button className="w-full" onClick={() => requestActivation(theme)}>
                                                 {t('themes.activate')}
-                                                <i className="fa-solid fa-arrow-right text-xs opacity-50 group-hover:translate-x-1 transition-transform"></i>
-                                            </button>
+                                            </Button>
                                         ) : (
-                                            <button
-                                                className="w-full bg-blue-50 text-blue-600 font-black py-4 rounded-2xl flex items-center justify-center gap-2 border border-blue-100 cursor-default"
-                                            >
+                                            <p className="w-full bg-blue-50 text-blue-600 font-black py-4 rounded-2xl flex items-center justify-center gap-2 border border-blue-100">
                                                 {t('themes.inUse')}
-                                            </button>
+                                            </p>
                                         )}
 
                                         {(theme.declaredPermissions || 0) > 0 && (
-                                            <button
-                                                type="button"
-                                                onClick={() => openPermissions(theme)}
-                                                data-theme-permissions-button={theme.slug}
-                                                className="w-full bg-gray-50 text-gray-700 font-bold py-3 rounded-xl hover:bg-gray-100 transition-all flex items-center justify-center gap-2 text-sm border border-gray-100"
-                                            >
-                                                <i className="fa-solid fa-sliders text-xs opacity-60" aria-hidden="true"></i>
+                                            <Button variant="secondary" size="md" className="w-full" icon="fa-sliders" onClick={() => openPermissions(theme)} data-theme-permissions-button={theme.slug}>
                                                 {t('themes.permissions.button')}
-                                            </button>
+                                            </Button>
                                         )}
 
-                                        <button
-                                            type="button"
-                                            onClick={() => setCheckingTheme({ slug: theme.slug, name: theme.name || theme.slug })}
-                                            className="w-full bg-white border border-gray-200 text-gray-600 font-bold py-2 rounded-xl hover:bg-gray-50 transition-all flex items-center justify-center gap-2 text-sm"
-                                            data-testid={`check-theme-${theme.slug}`}
-                                        >
-                                            <i className="fa-solid fa-stethoscope text-xs opacity-60" aria-hidden="true"></i>
+                                        <Button variant="secondary" size="md" className="w-full" icon="fa-stethoscope" onClick={() => setCheckingTheme({ slug: theme.slug, name: theme.name || theme.slug })} data-testid={`check-theme-${theme.slug}`}>
                                             {t('themes.check.button')}
-                                        </button>
+                                        </Button>
 
                                         {!theme.active && (
                                             <div className="flex gap-2">
-                                                <button
-                                                    onClick={() => handleDownload(theme.slug)}
-                                                    className="flex-1 bg-gray-50 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-100 transition-all flex items-center justify-center gap-2 text-sm"
-                                                    title={t('themes.downloadZip')}
-                                                >
-                                                    <i className="fa-solid fa-download text-xs opacity-50"></i>
+                                                <Button variant="secondary" size="md" className="flex-1" icon="fa-download" title={t('themes.downloadZip')} onClick={() => handleDownload(theme.slug)}>
                                                     {t('themes.download')}
-                                                </button>
-                                                <button
-                                                    onClick={() => handleDelete(theme.slug)}
-                                                    className="aspect-square bg-rose-50 text-rose-500 font-bold p-3 rounded-xl hover:bg-rose-500 hover:text-white transition-all flex items-center justify-center"
-                                                    title={t('themes.deleteTitle')}
-                                                >
-                                                    <i className="fa-solid fa-trash-can text-sm"></i>
-                                                </button>
+                                                </Button>
+                                                <IconButton variant="danger" icon="fa-trash-can" label={t('themes.deleteTitle')} onClick={() => handleDelete(theme.slug)} />
                                             </div>
                                         )}
                                     </div>
@@ -703,26 +672,20 @@ export default function ThemesPage() {
                                             )}
                                         </div>
                                         {entry.installed ? (
-                                            <button
-                                                type="button"
-                                                onClick={() => setTab("installed")}
-                                                className="w-full bg-gray-50 text-gray-600 font-black py-4 rounded-2xl border border-gray-100 hover:bg-gray-100 transition-all"
-                                            >
+                                            <Button variant="secondary" className="w-full" onClick={() => setTab("installed")}>
                                                 {t('themes.viewInstalled')}
-                                            </button>
+                                            </Button>
                                         ) : (
-                                            <button
-                                                type="button"
-                                                disabled={installingId !== null}
+                                            <Button
+                                                className="w-full"
+                                                icon="fa-download"
+                                                disabled={installingId !== null && installingId !== entry.id}
+                                                pending={installingId === entry.id}
+                                                pendingLabel={t('themes.installing')}
                                                 onClick={() => installFromMarket(entry)}
-                                                className="w-full bg-gray-900 text-white font-black py-4 rounded-2xl transition-all duration-300 hover:bg-blue-600 hover:shadow-xl hover:shadow-blue-500/30 active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
                                             >
-                                                {installingId === entry.id ? (
-                                                    <><i className="fa-solid fa-circle-notch fa-spin"></i> {t('themes.installing')}</>
-                                                ) : (
-                                                    <><i className="fa-solid fa-download text-xs opacity-60"></i> {t('themes.installAction')}</>
-                                                )}
-                                            </button>
+                                                {t('themes.installAction')}
+                                            </Button>
                                         )}
                                     </div>
                                 </div>
