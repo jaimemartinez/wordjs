@@ -24,6 +24,8 @@ import { encodeQr, qrRows } from "../../../../../../marketplace/plugins/conferen
 import jsQR from "../../../../../../marketplace/plugins/conference-manager/client/lib/vendor/jsQR";
 import * as pluginBadges from "../../../../../../marketplace/plugins/conference-manager/client/lib/badges";
 import { translations } from "../../../../../../marketplace/plugins/conference-manager/client/lib/i18n";
+import * as LPM from "../../../../../../marketplace/plugins/conference-manager/client/lib/labelPrinter";
+import * as BRIDGE from "../../../../../../marketplace/plugins/conference-manager/client/lib/printBridge";
 import { hasBadges } from "../../../../../../marketplace/plugins/conference-manager/client/portal/badges";
 import { badgeMessage } from "../../../../../../marketplace/plugins/conference-manager/client/portal/PortalBadges";
 import { whatsappUrl as consentWhatsappUrl } from "../../../../../../marketplace/plugins/conference-manager/client/lib/consentMessage";
@@ -565,6 +567,69 @@ describe("«Imprimir stickers» (2.36.3): the scope is chosen before printing, a
         const keys = [...dlg.matchAll(/tx\('(badges\.print\.[a-zA-Z.]+)'|t\('(badges\.print\.[a-zA-Z.]+)'/g)].map((m) => m[1] || m[2]);
         expect(keys.length).toBeGreaterThan(15);
         for (const k of new Set(keys)) for (const lang of ["es", "en", "pt"] as const) expect(translations[lang][k], `${lang} ${k}`).toBeTruthy();
+    });
+});
+
+describe("Label printer (2.36.40): any label size, direct USB (TSPL) or the print window", () => {
+    const CMDIR = path.resolve(__dirname, "../../../../../../marketplace/plugins/conference-manager");
+    it("settings are bounded; the first label size is the sticker's own, else 100 × 100", async () => {
+        const { normalizeLabel, labelPresetOf, LABEL_PRESETS } = LPM;
+        const d = normalizeLabel(null, null);
+        expect([d.w, d.h, d.gap, d.dpi, d.darkness, d.speed, d.fit, d.rotate, d.flip, d.design]).toEqual([100, 100, 2, 203, 8, 4, "fit", "auto", false, "sticker"]);
+        expect(normalizeLabel({}, { w: 62, h: 100 })).toMatchObject({ w: 62, h: 100 });
+        expect(normalizeLabel({ w: 5, h: 999, gap: -1, dpi: 600, darkness: 40, design: "single", rotate: 90 }, null))
+            .toMatchObject({ w: 15, h: 220, gap: 0, dpi: 203, darkness: 15, design: "single", rotate: 90 });
+        expect(labelPresetOf({ w: 100, h: 100 })?.id).toBe("100x100");
+        expect(LABEL_PRESETS[0].id).toBe("100x100");
+    });
+    it("a design is fitted, centred and turned to the label's orientation", async () => {
+        const { placeOnLabel } = LPM;
+        // A 62 × 100 sticker on a 100 × 100 label: a square label never turns; it fills the height, centred.
+        expect(placeOnLabel(62, 100, { w: 100, h: 100, fit: "fit", rotate: "auto" })).toMatchObject({ turn: false, k: 1, x: 19, y: 0 });
+        // The landscape badge on a portrait label turns.
+        const b = placeOnLabel(85.6, 54, { w: 62, h: 100, fit: "fit", rotate: "auto" });
+        expect(b.turn).toBe(true);
+        expect(b.w).toBeCloseTo(62, 5);
+        // Real size: 1:1 when it fits, centred.
+        expect(placeOnLabel(85.6, 54, { w: 100, h: 100, fit: "actual", rotate: 0 })).toMatchObject({ turn: false, k: 1 });
+        expect(placeOnLabel(85.6, 54, { w: 100, h: 100, fit: "actual", rotate: 0 }).x).toBeCloseTo(7.2, 5);
+    });
+    it("TSPL: the job sets size, gap, darkness and speed; a bitmap's dark pixel is a 0 bit", async () => {
+        const { tsplSetup, monoBitmap, normalizeLabel } = LPM;
+        const setup = new TextDecoder().decode(tsplSetup(normalizeLabel({ w: 100, h: 100, gap: 3, darkness: 10, speed: 3 }, null)));
+        expect(setup).toBe("SIZE 100 mm,100 mm\r\nGAP 3 mm,0 mm\r\nDIRECTION 1,0\r\nREFERENCE 0,0\r\nSHIFT 0\r\nOFFSET 0 mm\r\nSET TEAR ON\r\nDENSITY 10\r\nSPEED 3\r\n");
+        // 10 × 2 px: the first pixel of each row black, the rest white.
+        const data = new Uint8ClampedArray(10 * 2 * 4).fill(255);
+        data.set([0, 0, 0, 255], 0); data.set([0, 0, 0, 255], 10 * 4);
+        const canvas: any = { width: 10, height: 2, getContext: () => ({ getImageData: () => ({ data }) }) };
+        const m = monoBitmap(canvas);
+        expect(m.wb).toBe(2);
+        expect([...m.bytes]).toEqual([0x7F, 0xFF, 0x7F, 0xFF]);
+        // A head wider than the label and a label that starts lower: the origin moves right, the print up.
+        const moved = new TextDecoder().decode(tsplSetup(normalizeLabel({ w: 100, h: 100, dx: 4, dy: -2 }, null)));
+        expect(moved).toContain("REFERENCE 32,0"+String.fromCharCode(13,10)+"SHIFT -16"+String.fromCharCode(13,10));
+        expect(new TextDecoder().decode(LPM.tsplCalibrate(normalizeLabel({ w: 100, h: 100 }, null)))).toContain("GAPDETECT");
+    });
+    it("the Windows bridge: one ASCII .cmd for this site only, loopback, no install", () => {
+        const src = BRIDGE.bridgeSource("https://iglesia.example") ?? "";
+        expect(src).toBeTruthy();
+        expect(src).not.toMatch(/[^\x00-\x7F]/);
+        expect(src).not.toMatch(/[^\r]\n/);
+        expect(src.startsWith("<# :")).toBe(true);
+        expect(src).toContain("$Allowed = @{ 'https://iglesia.example' = $true }");
+        expect(src).toContain("[Net.IPAddress]::Loopback, $Port");
+        expect(src).toContain(`$Port = ${BRIDGE.BRIDGE_PORT}`);
+        expect(src).not.toMatch(/__[A-Z]+__/);
+        for (const bad of ["javascript:x", "https://a.example/path", "https://a.example'; rm", ""]) expect(BRIDGE.bridgeSource(bad), bad).toBeNull();
+    });
+    it("every key the dialog names exists in the three languages; the badge sheet opens it", () => {
+        const dlg = fs.readFileSync(path.join(CMDIR, "client/admin/StickerPrint.tsx"), "utf8");
+        const keys = [...dlg.matchAll(/t?x?\('(badges\.label\.[a-zA-Z.]+)'/g)].map((m) => m[1]);
+        expect(keys.length).toBeGreaterThan(30);
+        for (const k of new Set([...keys, "badges.act.label"])) for (const lang of ["es", "en", "pt"] as const) expect(translations[lang][k], `${lang} ${k}`).toBeTruthy();
+        const sheet = fs.readFileSync(path.join(CMDIR, "client/admin/BadgeActions.tsx"), "utf8");
+        expect(sheet).toContain('data-badge-act="label"');
+        expect(sheet).toContain("layer={LAYER.lightbox}");
     });
 });
 
