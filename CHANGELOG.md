@@ -6,6 +6,16 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **conference-manager 2.36.40: print badges and stickers on a label printer from the admin.** «Imprimir stickers»
+  (and a new «Imprimir en etiqueta» on each person's badge) now prints one badge or a batch straight to a thermal
+  label printer. The label size is chosen in the dialog (presets such as 100 × 100, 100 × 150, 62 × 100 or any width ×
+  height in mm, remembered by the browser) and the sticker — or the badge itself — is fitted, centred and turned onto
+  it. «USB directo» (Chrome / Edge) connects to the printer from the page and sends TSPL (TSC-compatible printers such
+  as Gainscha / DIG) with the label size, gap, darkness and speed, without a driver or a print window; «Ventana de
+  impresión» prints through the browser with one label per page for any printer with a driver. A test label checks
+  size and darkness. «Abrir PDF» keeps the file as before.
+
 ### Changed
 - **conference-manager 2.36.39: price rules are first match.** The rules are read by priority (lower number first)
   and the first one a person meets decides their fee; rules with a higher number no longer apply to them. Before, every

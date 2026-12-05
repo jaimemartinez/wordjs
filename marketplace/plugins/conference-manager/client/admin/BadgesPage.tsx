@@ -520,7 +520,8 @@ function PeopleView({ conferenceId, conference, cfg, canManage, tx, addToast, on
             <BulkTools conferenceId={conferenceId} conference={conference} tx={tx} addToast={addToast} loc={loc} locName={locName}
                 placeOf={placeOf} onLinks={mergeLinks} shownIds={q.trim() ? shown.map((x: any) => Number(x.r.id)) : null}
                 everyone={(people || []).map((r: any) => ({ id: Number(r.id), name: personDisplayName(r, fields), place: placeOf(r), loc: String(rawLocationId(r) ?? ''), code: r.reg_code || '' }))}
-                locations={locations} stickerSize={cfg && cfg.sticker && cfg.sticker.size} />
+                locations={locations} stickerSize={cfg && cfg.sticker && cfg.sticker.size}
+                badgeSize={cfg && cfg.design && cfg.design.layout === 'vertical' ? { w: 54, h: 85.6 } : { w: 85.6, h: 54 }} />
 
             {open && (
                 <BadgeActions person={open} name={personDisplayName(open, fields)} fields={fields} conferenceId={conferenceId}
@@ -532,7 +533,7 @@ function PeopleView({ conferenceId, conference, cfg, canManage, tx, addToast, on
 }
 
 /** Everyone's links and PDFs at once: the location chosen in the person list, or the whole conference. */
-function BulkTools({ conferenceId, conference, tx, addToast, loc, locName, placeOf, onLinks, shownIds, everyone, locations, stickerSize }: any) {
+function BulkTools({ conferenceId, conference, tx, addToast, loc, locName, placeOf, onLinks, shownIds, everyone, locations, stickerSize, badgeSize }: any) {
     const [busy, setBusy] = useState('');
     // 2.36.3: «Imprimir stickers» — the dialog where the scope is chosen (everyone, a locality, the people ticked).
     const [stickers, setStickers] = useState(false);
@@ -607,7 +608,7 @@ function BulkTools({ conferenceId, conference, tx, addToast, loc, locName, place
                 </button>
             </div>
             {stickers && (
-                <StickerPrint conferenceId={conferenceId} people={everyone || []} locations={locations || []} tx={tx} addToast={addToast} size={stickerSize}
+                <StickerPrint conferenceId={conferenceId} people={everyone || []} locations={locations || []} tx={tx} addToast={addToast} size={stickerSize} badgeSize={badgeSize}
                     initial={shownIds ? { scope: 'pick', picked: shownIds } : loc ? { scope: 'loc', loc: String(loc) } : { scope: 'all' }}
                     onClose={() => setStickers(false)} />
             )}

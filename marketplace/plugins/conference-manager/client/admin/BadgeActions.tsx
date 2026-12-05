@@ -18,6 +18,7 @@ import { Overlay } from "./Overlay";
 import { useCopy } from "../lib/CopyFallback";
 import { useTx } from "./MealScanner";
 import { BadgeSvg } from "./BadgeSvg";
+import { StickerPrint } from "./StickerPrint";
 
 const btn = 'min-h-[44px] px-4 rounded-2xl font-black text-[11px] uppercase tracking-widest inline-flex items-center justify-center gap-2 disabled:opacity-50';
 const ghost = `${btn} bg-white border-2 border-gray-100 text-gray-700 hover:border-blue-400`;
@@ -46,6 +47,8 @@ export function BadgeActions({ person, name, fields, conferenceId, conferenceNam
     // 2.36.13: «Enviar por correo» asks first, in place (the masked address), as the portal's «Enviar» does. The person
     // list's «Correo» opens this sheet with the question already asked (`askEmail`).
     const [asking, setAsking] = useState(!!askEmail);
+    // 2.36.40: «Imprimir en etiqueta» — the label printer dialog with this person ticked.
+    const [labelOpen, setLabelOpen] = useState(false);
     // 2.36.8: a copy the phone does not allow opens the link to copy by hand (lib/CopyFallback), never a toast.
     const { copy: copyNow, copyUi } = useCopy({ onCopied: (m) => addToast(m, 'success') });
     useEffect(() => {
@@ -145,6 +148,9 @@ export function BadgeActions({ person, name, fields, conferenceId, conferenceNam
                                     onClick={() => act('sticker', () => openBadgeFileFrom(async () => (await badgesApi.ticket(conferenceId, { inscription_id: person.id }, 'sticker')).d))}>
                                     <i className={`fa-solid ${busy === 'sticker' ? 'fa-spinner animate-spin' : 'fa-note-sticky'}`}></i>{tx('badges.act.sticker', 'Sticker para imprimir')}
                                 </button>
+                                <button type="button" className={ghost} data-badge-act="label" disabled={!!busy} onClick={() => setLabelOpen(true)}>
+                                    <i className="fa-solid fa-print"></i>{tx('badges.act.label', 'Imprimir en etiqueta')}
+                                </button>
                             </div>
                             {asking && link.email_masked && (
                                 <div className="rounded-2xl border-2 border-blue-100 bg-blue-50/60 p-3 space-y-2" role="group" aria-label={tx('badges.act.email.confirm.label', 'Confirmar envío')} data-badge-email-confirm="">
@@ -187,6 +193,11 @@ export function BadgeActions({ person, name, fields, conferenceId, conferenceNam
                 </div>
             </div>
         </Overlay>
+        {labelOpen && (
+            <StickerPrint conferenceId={conferenceId} people={[{ id: Number(person.id), name: name || '', place: '', loc: '' }]} locations={[]} tx={tx} addToast={addToast}
+                badgeSize={badge ? { w: badge.w_mm, h: badge.h_mm } : null} initial={{ scope: 'pick', picked: [Number(person.id)] }} layer={LAYER.lightbox}
+                onClose={() => setLabelOpen(false)} />
+        )}
         </>
     );
 }
