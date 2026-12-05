@@ -611,7 +611,7 @@ describe("Label printer (2.36.40): any label size, direct USB (TSPL) or the prin
         expect(new TextDecoder().decode(LPM.tsplCalibrate(normalizeLabel({ w: 100, h: 100 }, null)))).toContain("GAPDETECT");
     });
     it("the Windows bridge: one ASCII .cmd for this site only, loopback, no install", () => {
-        const src = BRIDGE.bridgeSource("https://iglesia.example");
+        const src = BRIDGE.bridgeSource("https://iglesia.example") ?? "";
         expect(src).toBeTruthy();
         expect(src).not.toMatch(/[^\x00-\x7F]/);
         expect(src).not.toMatch(/[^\r]\n/);
