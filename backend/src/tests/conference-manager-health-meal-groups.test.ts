@@ -532,9 +532,14 @@ test('2.36.18 a minor brings its own number of companions; adults keep companion
     for (const bad of [{ minor_age: 31 }, { minor_age: -1 }, { minor_companions: 21 }, { minor_companions: 'x' }]) assert.throws(() => M.cleanConfig({}, bad, err), JSON.stringify(bad));
 });
 
-test('2.36.18 «Mi inscripción» says the group\'s approximate time, never an exact range', () => {
+test('2.36.42 «Mi inscripción» shows no time for the group\'s turn: only whether the group has been called', () => {
+    // approxTime stays for the admin's own screens.
     assert.deepStrictEqual(['12:10', '12:13', '12:12', '07:58', '23:58', '', 'x'].map(M.approxTime), ['12:10', '12:15', '12:10', '08:00', '00:00', null, null]);
     const src = require('fs').readFileSync(path.join(PLUGIN_DIR, 'server/selfpage.js'), 'utf8');
-    assert.ok(src.includes('if (s && s.start) m.turn_approx = approxTime(s.start);'));
-    assert.ok(!src.includes('m.turn_end = s.end'), 'the exact end of the group\'s slot no longer reaches the phone');
+    assert.ok(!src.includes('m.turn_approx'), 'the group\'s approximate time no longer reaches the phone');
+    assert.ok(!src.includes('m.turn_end = s.end'), 'nor the exact end of the group\'s slot');
+    assert.ok(src.includes('if (s && s.called_at) m.called_at = s.called_at;'), 'the call itself still does');
+    const page = require('fs').readFileSync(path.join(PLUGIN_DIR, 'client/portal/yo/MyRegistration.tsx'), 'utf8');
+    assert.ok(!page.includes('turn_approx') && !page.includes('hacia las'), 'the page shows no turn time');
+    assert.ok(page.includes('espera a que llamen a tu grupo'));
 });

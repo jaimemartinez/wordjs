@@ -1932,9 +1932,12 @@ describe('2.36.18 meal groups: the minors\' companions, and one approximate time
         expect(m).toContain("disabled={String(pace.minor_age).trim() === ''}");
         expect(m).not.toMatch(/window\.(alert|confirm|prompt)\(|\balert\(/);
     });
-    it('«Mi inscripción» shows «Grupo C · hacia las 12:15», never «Tu turno: 12:10–12:25»', () => {
+    it('«Mi inscripción» shows no turn time (2.36.42): «Grupo C · espera a que llamen a tu grupo» until it is called', () => {
         const page = read('client/portal/yo/MyRegistration.tsx');
-        expect(page).toContain('{view.meal_group ? `Grupo ${view.meal_group} · ` : ""}hacia las {m.turn_approx}');
+        expect(page).toContain('Grupo {view.meal_group} · espera a que llamen a tu grupo');
+        expect(page).toContain('Tu grupo ya fue llamado');
+        expect(page).not.toContain('hacia las');
+        expect(page).not.toContain('turn_approx');
         expect(page).not.toContain('Tu turno:');
         expect(page).not.toContain('turn_end');
     });

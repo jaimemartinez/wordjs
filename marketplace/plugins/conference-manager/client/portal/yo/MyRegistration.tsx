@@ -21,7 +21,7 @@ import { BusAlerts, PushSwitch, dropPushSubscription, type Bus } from "./BusAler
 import { Select } from "../../lib/Select";
 import { clearOffline, isOfflineFailure, offlineCopyOf, readOffline, registerOfflineWorker, saveOffline, type OfflineCopy } from "./offline";
 
-type Meal = { date: string; meal: string; label: string | null; start_time: string | null; end_time: string | null; delivered_at?: string | null; turn_approx?: string | null; called_at?: string | null };
+type Meal = { date: string; meal: string; label: string | null; start_time: string | null; end_time: string | null; delivered_at?: string | null; called_at?: string | null };
 type View = {
     name: string; conference: string; location: string | null; code: string;
     answers: { label: string; value: string }[];
@@ -436,7 +436,7 @@ export default function MyRegistrationPage() {
                             <span className="w-10 h-10 shrink-0 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg font-black" aria-hidden="true">{view.meal_group}</span>
                             <div className="min-w-0">
                                 <p className="text-sm font-black text-gray-900">Grupo {view.meal_group}</p>
-                                <p className="text-xs text-gray-600">Acércate a la hora de tu grupo: así nadie espera de pie.</p>
+                                <p className="text-xs text-gray-600">Pasa a comer cuando llamen a tu grupo: aquí lo verás (y en el teléfono, si activas los avisos).</p>
                             </div>
                         </div>
                     )}
@@ -465,7 +465,7 @@ export default function MyRegistrationPage() {
                                             <p className="text-sm text-gray-800"><span className="font-black">{mealName(m)}</span> · {dayLabel(m.date)}{m.start_time ? ` · ${m.start_time}${m.end_time ? `–${m.end_time}` : ""}` : ""}</p>
                                             {m.called_at
                                                 ? <p className="text-xs font-black text-emerald-700" data-meal-called="">Tu grupo ya fue llamado</p>
-                                                : m.turn_approx && <p className="text-xs font-bold text-blue-700" data-meal-turn="">{view.meal_group ? `Grupo ${view.meal_group} · ` : ""}hacia las {m.turn_approx}</p>}
+                                                : view.meal_group && <p className="text-xs font-bold text-blue-700" data-meal-wait="">Grupo {view.meal_group} · espera a que llamen a tu grupo</p>}
                                         </div>
                                     </li>
                                 ))}
