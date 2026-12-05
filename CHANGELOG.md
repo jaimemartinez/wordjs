@@ -6,6 +6,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Changed
+- **conference-manager 2.36.42: meal groups are called by hand; «Mi inscripción» shows no turn time.** The
+  person's page no longer shows an approximate time for their group («hacia las 12:15»). Each meal still to come
+  says «espera a que llamen a tu grupo» until the group is called from «Comidas › Llamados», and then «Tu grupo ya
+  fue llamado» (with the phone notice, when turned on). The scanner rule is unchanged: once a group has been called
+  on a meal, people of a group not called yet wait, unless someone lets them through as a recorded exception.
+
 ### Added
 - **conference-manager 2.36.41: the meals a person has, on the badge and the sticker.** A new data field «Comidas»
   for the badge and sticker designer prints one letter per meal the person is entitled to (or was already served),
