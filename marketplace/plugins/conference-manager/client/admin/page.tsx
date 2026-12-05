@@ -3288,14 +3288,14 @@ function PricingPage({ conferenceId }: { conferenceId: number }) {
                         </div>
                         {canManage && <button onClick={saveBase} disabled={savingBase} className="px-6 py-3 bg-gray-900 hover:bg-black text-white rounded-xl font-black text-xs uppercase tracking-widest transition disabled:opacity-50">{savingBase ? 'Guardando…' : 'Guardar'}</button>}
                     </div>
-                    <p className="text-[11px] text-gray-400 mt-2">Se aplica a todos; luego las reglas la fijan o la ajustan según los campos.</p>
+                    <p className="text-[11px] text-gray-400 mt-2">{tx('fee.base.help', 'Se aplica a todos; la primera regla que le coincide a cada persona la fija o la ajusta.')}</p>
                 </div>
 
                 {/* Rules */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
                         <h3 className="font-bold text-gray-800">Reglas de precio</h3>
-                        <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{rules.length} reglas · orden por prioridad</span>
+                        <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{rules.length} reglas · {tx('fee.rules.order', 'gana la primera que coincide')}</span>
                     </div>
                     {rules.length === 0 ? (
                         <div className="text-center py-12 text-gray-400">
@@ -3351,7 +3351,7 @@ function PricingPage({ conferenceId }: { conferenceId: number }) {
                                 <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">Nombre de la regla</label>
                                 <input value={form.label} onChange={e => setForm({ ...form, label: e.target.value })} placeholder="Ej. Estudiantes" className="w-full border-2 border-gray-100 rounded-xl px-4 py-2.5 bg-gray-50/30 focus:bg-white focus:border-blue-500 outline-none font-medium" />
                             </div>
-                            <FeeRuleBuilder conferenceId={conferenceId} fields={fields} draft={draft} onChange={(d) => { setDraft(d); setDraftErr(null); }} tx={tx} error={draftErr} />
+                            <FeeRuleBuilder conferenceId={conferenceId} fields={fields} draft={draft} onChange={(d) => { setDraft(d); setDraftErr(null); }} tx={tx} error={draftErr} priority={form.priority} ruleId={form.id ?? null} />
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">Acción</label>
@@ -3371,6 +3371,7 @@ function PricingPage({ conferenceId }: { conferenceId: number }) {
                             </div>
                             <div>
                                 <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">Prioridad (menor = primero)</label>
+                                <p className="text-[11px] text-gray-500 mb-1.5 px-1" data-fee-priority-help="">{tx('fee.priority.help', 'Cada persona paga según la primera regla que le coincide; las reglas de número mayor ya no se le aplican.')}</p>
                                 <input data-field="price_priority" aria-invalid={fe.invalid('price_priority')} aria-describedby={fe.describedBy('price_priority')} type="number" step="1" placeholder="0" value={form.priority ?? ''} onChange={e => setForm({ ...form, priority: e.target.value === '' ? '' : Number(e.target.value) })} className="w-32 border-2 border-gray-100 rounded-xl px-3 py-2.5 bg-gray-50/30 focus:bg-white focus:border-blue-500 outline-none font-medium" />
                                 <FieldError message={fe.error('price_priority')} id={fe.errorId('price_priority')} />
                             </div>

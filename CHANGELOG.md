@@ -6,6 +6,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Changed
+- **conference-manager 2.36.39: price rules are first match.** The rules are read by priority (lower number first)
+  and the first one a person meets decides their fee; rules with a higher number no longer apply to them. Before, every
+  matching rule applied in turn, so a later «Fija» replaced an earlier one and a «Suma» stacked. The rule editor's
+  preview now counts apart the people an earlier rule already takes, and the Precios page says the order. Existing
+  inscriptions keep their fee until «Recalcular todos» (or an edit that changes it).
+
 ## [2.11.29] - 2026-11-20
 
 ### Added

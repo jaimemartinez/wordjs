@@ -101,8 +101,10 @@ function PeoplePicker({ tx, people, list, onChange, loading }: { tx: any; people
     );
 }
 
-export function FeeRuleBuilder({ conferenceId, fields, draft, onChange, tx, error }: {
+export function FeeRuleBuilder({ conferenceId, fields, draft, onChange, tx, error, priority, ruleId }: {
     conferenceId: number; fields: any[]; draft: any; onChange: (d: any) => void; tx: (k: string, f: string, v?: any) => string; error?: string | null;
+    /** 2.36.39 first match: the rule's priority and id (none = a new rule), so the preview leaves out who an earlier rule takes. */
+    priority?: number | string; ruleId?: number | null;
 }) {
     const [choices, setChoices] = useState<{ field: string; values: any[]; people: any[]; loading: boolean }>({ field: '', values: [], people: [], loading: false });
     const [preview, setPreview] = useState<any>(null);
@@ -130,13 +132,13 @@ export function FeeRuleBuilder({ conferenceId, fields, draft, onChange, tx, erro
         if (!draftReady(draft)) { setPreview(null); return; }
         const n = ++seq.current;
         const t = setTimeout(() => {
-            conferenceApi.previewFeeRule({ conference_id: conferenceId, ...fromDraft(draft) })
+            conferenceApi.previewFeeRule({ conference_id: conferenceId, ...fromDraft(draft), priority: Number(priority) || 0, id: ruleId ?? null })
                 .then((r) => { if (n === seq.current) setPreview(r); })
                 .catch(() => { if (n === seq.current) setPreview(null); });
         }, 350);
         return () => clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(fromDraft(draft)), conferenceId]);
+    }, [JSON.stringify(fromDraft(draft)), conferenceId, priority, ruleId]);
 
     const set = (patch: any) => onChange({ ...draft, ...patch });
     const ops = opsFor(draft.kind, draft.op);
@@ -199,6 +201,7 @@ export function FeeRuleBuilder({ conferenceId, fields, draft, onChange, tx, erro
                     <>
                         <span className="font-black">{tx('fee.preview', 'Esta regla aplica a {n} de {total} personas.', { n: preview.count, total: preview.total })}</span>
                         {preview.sample.length > 0 && <span className="block mt-1 text-emerald-800">{preview.sample.join(', ')}{preview.count > preview.sample.length ? ` ${tx('fee.cond.more', 'y {n} más', { n: preview.count - preview.sample.length })}` : ''}</span>}
+                        {Number(preview.taken) > 0 && <span className="block mt-1 text-amber-800" data-fee-preview-taken={preview.taken}>{tx('fee.preview.taken', '{n} más cumplen la condición, pero ya les aplica una regla de prioridad anterior.', { n: preview.taken })}</span>}
                     </>
                 )}
             </div>

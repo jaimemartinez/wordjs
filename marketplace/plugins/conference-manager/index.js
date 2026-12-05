@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.38',
+    version: '2.36.39',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -2041,17 +2041,28 @@ exports.init = async function (wordjs) {
         }
         catch { return []; }
     }
-    // Compute total_due from the conference base fee + its enabled rules (priority order). A 'set'
-    // rule fixes the running total; an 'add' rule adjusts it. Pure, integer cents; never negative.
+    // Compute total_due from the conference base fee + its enabled rules, FIRST MATCH (2.36.39, the owner's rule):
+    // the rules are read in priority order (lower number first, then the oldest) and the first one whose condition
+    // the person meets decides their fee — a 'set' rule fixes it, an 'add' rule adjusts the base fee — and no rule
+    // after it (a higher number) applies to them any more. No rule matches = the base fee. Pure, integer cents;
+    // never negative.
     function applyFeeRules(rules, values, feeDefault) {
         let cents = toCents(feeDefault);
         for (const r of rules) {
             if (!feeRuleMatches(r, values)) continue;
             const a = toCents(r.amount);
             cents = r.action === 'add' ? cents + a : a;
+            break;
         }
         return fromCents(Math.max(0, cents));
     }
+    // Whether enabled rule `r` comes before the rule at { priority, id } (id null = a rule not saved yet, which
+    // goes after every saved rule of its priority): the order applyFeeRules reads them in.
+    const feeRuleBefore = (r, at) => {
+        const p = Number(r.priority) || 0, q = Number(at.priority) || 0;
+        if (p !== q) return p < q;
+        return at.id == null || Number(r.id) < Number(at.id);
+    };
     async function computeFee(conferenceId, values, feeDefault) {
         return applyFeeRules(await loadFeeRules(conferenceId), values, feeDefault);
     }
@@ -3289,13 +3300,17 @@ exports.init = async function (wordjs) {
         if ((op === 'before' || op === 'after') && !feeDate(value)) return { error: 'Escoge una fecha para la regla.' };
         return { value: value == null ? '' : String(value) };
     }
-    // The people a rule would reach now (the builder's live preview): the active inscriptions.
-    async function feeRulePreview(cid, rule) {
+    // The people a rule would reach now (the builder's live preview): the active inscriptions. First match (2.36.39):
+    // someone an EARLIER enabled rule (lower priority number, or the same and older) already takes is not this rule's —
+    // they are counted apart as `taken`. `at` = { priority, id } of the rule being edited (id null = a new one).
+    async function feeRulePreview(cid, rule, at) {
         const rows = await db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND (status IS NULL OR status <> 'cancelled') ORDER BY id ASC`, [cid]);
-        const hits = rows.filter(r => feeRuleMatches(rule, r));
+        const earlier = at ? (await loadFeeRules(cid)).filter(r => (at.id == null || Number(r.id) !== Number(at.id)) && feeRuleBefore(r, at)) : [];
+        const meets = rows.filter(r => feeRuleMatches(rule, r));
+        const hits = meets.filter(r => !earlier.some(e => feeRuleMatches(e, r)));
         const sample = [];
         for (const r of hits.slice(0, 8)) sample.push((await personWithName(r)).name || `#${r.id}`);
-        return { count: hits.length, total: rows.length, sample };
+        return { count: hits.length, total: rows.length, taken: meets.length - hits.length, sample };
     }
 
     http.route('get', '/fee-rules', { auth: true }, async (req, res) => {
@@ -3346,7 +3361,11 @@ exports.init = async function (wordjs) {
         // «Esta regla aplica a N personas» (the builder's live preview): the rule as typed, nothing saved.
         if (req.body.preview) {
             if (field_name === healthMod.FIELD) return res.status(400).json({ error: 'Las condiciones de salud no pueden usarse en una regla de precio.' });
-            try { return res.json(await feeRulePreview(positiveInt(conference_id), { field_name: field_name || '', operator: op, value })); }
+            // The rule's place (its priority, and its id when it is saved): only a request that says it — an older
+            // screen sends none and gets the condition's reach alone, as before.
+            const hasAt = priority !== undefined && priority !== null && priority !== '' && Number.isFinite(Number(priority));
+            const at = hasAt ? { priority: Number(priority), id: positiveInt(id) || null } : null;
+            try { return res.json(await feeRulePreview(positiveInt(conference_id), { field_name: field_name || '', operator: op, value }, at)); }
             catch (e) { return sendError(res, e); }
         }
         const act = action === 'add' ? 'add' : 'set';
