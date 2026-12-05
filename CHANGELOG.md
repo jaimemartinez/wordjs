@@ -7,6 +7,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.43: the badge's «Comidas» separates each meal with a hyphen.** Three full days now read
+  «DDD-AAA-CCC» (D breakfast, A lunch, C dinner) instead of «DDDAAACCC»; a meal the person has none of is left out
+  («DD-CC»), so there is never an empty group.
 - **conference-manager 2.36.42: meal groups are called by hand; «Mi inscripción» shows no turn time.** The
   person's page no longer shows an approximate time for their group («hacia las 12:15»). Each meal still to come
   says «espera a que llamen a tu grupo» until the group is called from «Comidas › Llamados», and then «Tu grupo ya

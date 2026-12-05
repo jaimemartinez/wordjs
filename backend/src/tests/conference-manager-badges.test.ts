@@ -921,19 +921,22 @@ test('2.36.41 «Comidas»: one letter per meal the person has, grouped (D desayu
         ...cfg0.sticker.elements, { id: 'm', type: 'text', x: 2, y: 2, w: 50, h: 8, text: '{{@meals}}', size: 14, bold: true },
     ] } } }));
     const pv = async (iid: number) => ok(await p.call('post', '/badges/preview', { body: { conference_id: w.cid, inscription_id: iid, target: 'sticker' } })).badge;
-    assert.ok(!texts(await pv(w.ana)).some((t: string) => /^[DAC]+$/.test(t)), 'no meals yet: nothing');
+    assert.ok(!texts(await pv(w.ana)).some((t: string) => /^[DAC-]+$/.test(t)), 'no meals yet: nothing');
     // Two days of breakfast and dinner, one lunch — created out of order; the plan gives all but one dinner to Norte.
     const mk = async (d: string, meal: string) => ok(await p.call('post', '/meals/services', { body: { conference_id: w.cid, service_date: d, meal } })).id;
     const c2 = await mk('2027-03-02', 'cena'), d1 = await mk('2027-03-01', 'desayuno'), a1 = await mk('2027-03-01', 'almuerzo');
     const c1 = await mk('2027-03-01', 'cena'), d2 = await mk('2027-03-02', 'desayuno');
     for (const s of [d1, a1, c1, d2]) ok(await p.call('post', '/meals/plan/toggle', { body: { location_id: w.norte, service_id: s, enabled: true } }), 'plan');
     ok(await p.call('post', '/meals/plan/toggle', { body: { location_id: w.norte, service_id: c2, enabled: false } }), 'unplan');
-    assert.ok(texts(await pv(w.ana)).includes('DDAC'), JSON.stringify(texts(await pv(w.ana))));
+    assert.ok(texts(await pv(w.ana)).includes('DD-A-C'), JSON.stringify(texts(await pv(w.ana))));
     // A meal served counts too (it is printed before and after); the sample shows three full days.
     ok(await p.call('post', '/meals/deliver', { body: { service_id: c2, inscription_id: w.ana, force: true } }), 'deliver');
-    assert.ok(texts(await pv(w.ana)).includes('DDACC'));
+    assert.ok(texts(await pv(w.ana)).includes('DD-A-CC'));
     const sample = ok(await p.call('post', '/badges/preview', { body: { conference_id: w.cid, target: 'sticker' } })).badge;
-    assert.ok(texts(sample).includes('DDDAAACCC'));
+    assert.ok(texts(sample).includes('DDD-AAA-CCC'));
+    // 2.36.43: a meal the person has none of leaves no empty group (no «DD--CC»).
+    ok(await p.call('post', '/meals/plan/toggle', { body: { location_id: w.norte, service_id: a1, enabled: false } }), 'unplan lunch');
+    assert.ok(texts(await pv(w.ana)).includes('DD-CC'), JSON.stringify(texts(await pv(w.ana))));
 });
 
 test('the portal session names its conference (the header shows it after a reload too)', async () => {

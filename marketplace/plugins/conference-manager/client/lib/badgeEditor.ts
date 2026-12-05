@@ -301,7 +301,7 @@ export function sampleData(conference: any, available: any[]): Record<string, st
     const data: Record<string, string> = {
         '@name': 'María Fernanda Gómez', '@code': 'ABCD2345EF', '@location': 'Barranquilla', '@room': 'Hotel Central · 204',
         '@dates': '12 – 14 oct 2026', '@conference': (conference && conference.name) || 'Congreso Nacional', '@meal_group': 'C',
-        '@meals': 'DDDAAACCC',
+        '@meals': 'DDD-AAA-CCC',
     };
     for (const f of available || []) if (!f.key.startsWith('@')) data[f.key] = f.label || f.key;
     return data;
