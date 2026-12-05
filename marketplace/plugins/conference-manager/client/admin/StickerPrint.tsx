@@ -18,7 +18,7 @@ import { LAYER } from "../lib/overlay";
 import { badgesApi, openBadgeFileFrom } from "../lib/badges";
 import {
     LABEL_MM, LABEL_PRESETS, UsbBlocked, canvasUrl, connectUsb, fetchTicketPdf, forgetUsb, labelPresetOf, loadLabel, normalizeLabel,
-    placeOnLabel, printViaDialog, reconnectUsb, renderLabels, saveLabel, sendUsb, tsplLabel, tsplSetup, usbPrinter, usbSupported,
+    placeOnLabel, printViaDialog, reconnectUsb, renderLabels, saveLabel, sendUsb, tsplCalibrate, tsplLabel, tsplSetup, usbPrinter, usbSupported,
 } from "../lib/labelPrinter";
 import { bridgeSend, bridgeStatus, downloadBridge, isWindows } from "../lib/printBridge";
 import { Select } from "../lib/Select";
@@ -161,6 +161,13 @@ export function StickerPrint({ conferenceId, people, locations, tx, addToast, si
             if (ls.route === 'usb') { const send = await needPrinter(); await send(tsplSetup(ls)); await send(tsplLabel(testLabel(ls))); }
             else await printViaDialog([await canvasUrl(testLabel(ls))], ls, tx('badges.label.test', 'Etiqueta de prueba'));
         } catch (e) { usbFailed(e); } finally { setBusy(false); }
+    };
+
+    const calibrate = async () => {
+        if (busy) return;
+        setBusy(true); setErr('');
+        try { const send = await needPrinter(); await send(tsplCalibrate(ls)); addToast(tx('badges.label.calibrated', 'Calibrando: la impresora avanza unas etiquetas y aprende su tamaño.'), 'success'); }
+        catch (e) { usbFailed(e); } finally { setBusy(false); }
     };
 
     // «Imprimir»: the PDF of the scope, each page fitted onto the label, then to the printer (USB) or the print window.
@@ -412,15 +419,31 @@ export function StickerPrint({ conferenceId, people, locations, tx, addToast, si
                                         <label className={label} htmlFor="label-speed">{tx('badges.label.speed', 'Velocidad (pulg/s)')}</label>
                                         <input id="label-speed" type="number" min={1} max={8} step="1" className={input} defaultValue={ls.speed} key={`s${ls.speed}`} onBlur={(e) => set({ speed: e.target.value })} />
                                     </div>
+                                    <div>
+                                        <label className={label} htmlFor="label-dx">{tx('badges.label.dx', 'Mover a la derecha (mm)')}</label>
+                                        <input id="label-dx" type="number" inputMode="decimal" min={0} max={30} step="0.5" className={input} defaultValue={ls.dx} key={`x${ls.dx}`} onBlur={(e) => set({ dx: e.target.value })} />
+                                    </div>
+                                    <div>
+                                        <label className={label} htmlFor="label-dy">{tx('badges.label.dy', 'Mover hacia abajo (mm)')}</label>
+                                        <input id="label-dy" type="number" inputMode="decimal" min={-10} max={10} step="0.5" className={input} defaultValue={ls.dy} key={`y${ls.dy}`} onBlur={(e) => set({ dy: e.target.value })} />
+                                    </div>
+                                    <p className="col-span-2 text-[11px] text-gray-500">{tx('badges.label.offset.hint', 'Si la etiqueta de prueba sale corrida, muévela aquí. Un rollo nuevo: «Calibrar» primero.')}</p>
                                     <label className="col-span-2 flex items-center gap-2 font-bold text-gray-700">
                                         <input type="checkbox" className="w-5 h-5 accent-blue-600" checked={ls.flip} onChange={(e) => set({ flip: e.target.checked })} />
                                         {tx('badges.label.flip', 'Imprimir al revés (180°)')}
                                     </label>
                                 </>)}
                             </div>
-                            <button type="button" className={`${ghost} mt-3 w-full`} disabled={busy || (ls.route === 'usb' && !ready)} onClick={printTest} data-label-test="">
-                                <i className="fa-solid fa-vial" aria-hidden="true"></i>{tx('badges.label.test', 'Etiqueta de prueba')}
-                            </button>
+                            <div className="mt-3 flex gap-2">
+                                {ls.route === 'usb' && (
+                                    <button type="button" className={`${ghost} flex-1`} disabled={busy || !ready} onClick={calibrate} data-label-calibrate="">
+                                        <i className="fa-solid fa-ruler-vertical" aria-hidden="true"></i>{tx('badges.label.calibrate', 'Calibrar')}
+                                    </button>
+                                )}
+                                <button type="button" className={`${ghost} flex-1`} disabled={busy || (ls.route === 'usb' && !ready)} onClick={printTest} data-label-test="">
+                                    <i className="fa-solid fa-vial" aria-hidden="true"></i>{tx('badges.label.test', 'Etiqueta de prueba')}
+                                </button>
+                            </div>
                         </details>
                     </div>
                     {err && <p className="text-xs font-bold text-rose-700" role="alert" data-sticker-error="">{err}</p>}

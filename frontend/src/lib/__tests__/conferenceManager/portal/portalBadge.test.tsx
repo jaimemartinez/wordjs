@@ -597,7 +597,7 @@ describe("Label printer (2.36.40): any label size, direct USB (TSPL) or the prin
     it("TSPL: the job sets size, gap, darkness and speed; a bitmap's dark pixel is a 0 bit", async () => {
         const { tsplSetup, monoBitmap, normalizeLabel } = LPM;
         const setup = new TextDecoder().decode(tsplSetup(normalizeLabel({ w: 100, h: 100, gap: 3, darkness: 10, speed: 3 }, null)));
-        expect(setup).toBe("SIZE 100 mm,100 mm\r\nGAP 3 mm,0 mm\r\nDIRECTION 1,0\r\nREFERENCE 0,0\r\nOFFSET 0 mm\r\nSET TEAR ON\r\nDENSITY 10\r\nSPEED 3\r\n");
+        expect(setup).toBe("SIZE 100 mm,100 mm\r\nGAP 3 mm,0 mm\r\nDIRECTION 1,0\r\nREFERENCE 0,0\r\nSHIFT 0\r\nOFFSET 0 mm\r\nSET TEAR ON\r\nDENSITY 10\r\nSPEED 3\r\n");
         // 10 × 2 px: the first pixel of each row black, the rest white.
         const data = new Uint8ClampedArray(10 * 2 * 4).fill(255);
         data.set([0, 0, 0, 255], 0); data.set([0, 0, 0, 255], 10 * 4);
@@ -605,6 +605,10 @@ describe("Label printer (2.36.40): any label size, direct USB (TSPL) or the prin
         const m = monoBitmap(canvas);
         expect(m.wb).toBe(2);
         expect([...m.bytes]).toEqual([0x7F, 0xFF, 0x7F, 0xFF]);
+        // A head wider than the label and a label that starts lower: the origin moves right, the print up.
+        const moved = new TextDecoder().decode(tsplSetup(normalizeLabel({ w: 100, h: 100, dx: 4, dy: -2 }, null)));
+        expect(moved).toContain("REFERENCE 32,0"+String.fromCharCode(13,10)+"SHIFT -16"+String.fromCharCode(13,10));
+        expect(new TextDecoder().decode(LPM.tsplCalibrate(normalizeLabel({ w: 100, h: 100 }, null)))).toContain("GAPDETECT");
     });
     it("the Windows bridge: one ASCII .cmd for this site only, loopback, no install", () => {
         const src = BRIDGE.bridgeSource("https://iglesia.example");

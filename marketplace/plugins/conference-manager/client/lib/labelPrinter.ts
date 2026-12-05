@@ -30,6 +30,8 @@ export type LabelSettings = {
     fit: 'fit' | 'actual';           // fit the label, or real size when it fits
     rotate: 'auto' | 0 | 90;
     flip: boolean;                   // print upside down (TSPL DIRECTION 0)
+    dx: number;                      // mm the print moves right: a head wider than the label (4.25 in head, 100 mm label ≈ 4)
+    dy: number;                      // mm the print moves down (negative: up)
     route: LabelRoute;
     design: LabelDesign;             // the sticker design, or the badge (escarapela) itself
 };
@@ -66,6 +68,8 @@ export function normalizeLabel(raw: any, size?: { w: number; h: number } | null)
         fit: r.fit === 'actual' ? 'actual' : 'fit',
         rotate: r.rotate === 0 || r.rotate === 90 ? r.rotate : 'auto',
         flip: r.flip === true,
+        dx: r2(clamp(r.dx, 0, 30, 0)),
+        dy: r2(clamp(r.dy, -10, 10, 0)),
         route: r.route === 'dialog' || r.route === 'usb' ? r.route : (usbSupported() ? 'usb' : 'dialog'),
         design: r.design === 'single' ? 'single' : 'sticker',
     };
@@ -178,13 +182,19 @@ export function tsplSetup(s: LabelSettings): Uint8Array {
         `SIZE ${num(s.w)} mm,${num(s.h)} mm`,
         s.gap > 0 ? `GAP ${num(s.gap)} mm,0 mm` : 'GAP 0,0',
         `DIRECTION ${s.flip ? 0 : 1},0`,
-        'REFERENCE 0,0',
+        `REFERENCE ${Math.round(s.dx * s.dpi / 25.4)},0`,
+        `SHIFT ${Math.round(s.dy * s.dpi / 25.4)}`,
         'OFFSET 0 mm',
         'SET TEAR ON',
         `DENSITY ${s.darkness}`,
         `SPEED ${s.speed}`,
         '',
     ].join('\r\n'));
+}
+
+/** Calibrate the gap sensor on the loaded labels (the printer feeds a few labels and learns their length and gap). */
+export function tsplCalibrate(s: LabelSettings): Uint8Array {
+    return enc([`SIZE ${num(s.w)} mm,${num(s.h)} mm`, s.gap > 0 ? `GAP ${num(s.gap)} mm,0 mm` : 'GAP 0,0', 'GAPDETECT', 'HOME', ''].join('\r\n'));
 }
 
 /** The TSPL of one label: clear, the bitmap at the top-left corner, print one. */
