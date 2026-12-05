@@ -182,7 +182,8 @@ test('a price rule on a deleted field is skipped, never matched against an empty
     assert.strictEqual((await p.call('post', '/fee-rules', { body: { conference_id: cid, label: 'Recargo', field_name: '', operator: 'any', action: 'add', amount: 5, priority: 99 } })).status, 200);
 
     const before = await p.call('post', '/inscriptions', { body: { conference_id: cid, gender: 'M' } });
-    assert.strictEqual(p.one('SELECT total_due FROM wjp_conference_manager_inscriptions WHERE id = ?', before.body.id).total_due, 35);
+    // First match (2.36.39): «Varones» (priority 0) decides; «Recargo» (99) comes after it and does not apply.
+    assert.strictEqual(p.one('SELECT total_due FROM wjp_conference_manager_inscriptions WHERE id = ?', before.body.id).total_due, 30);
 
     const gid = p.one(`SELECT id FROM ${F} WHERE conference_id = ? AND name = 'gender'`, cid).id;
     assert.strictEqual((await p.call('delete', `/fields/${gid}`)).status, 200);
@@ -446,7 +447,7 @@ test('the price-rule builder (2.36.4): lists of values, ranges, dates, Yes/No, c
     assert.strictEqual((await p.call('get', `/fee-rules?conference_id=${cid}&values=health_conditions`)).status, 400);
     assert.strictEqual((await p.call('get', `/fee-rules?conference_id=${cid}&values=not_a_field`)).status, 400);
     // «Esta regla aplica a N personas», for each kind of condition.
-    assert.deepStrictEqual(await preview({ field_name: 'location', operator: 'in', value: ['Norte', 'Sur'] }), { count: 3, total: 4, sample: ['Ana', 'Beto', 'Dora'] });
+    assert.deepStrictEqual(await preview({ field_name: 'location', operator: 'in', value: ['Norte', 'Sur'] }), { count: 3, total: 4, taken: 0, sample: ['Ana', 'Beto', 'Dora'] });
     assert.strictEqual((await preview({ field_name: 'location', operator: 'not_in', value: ['Norte'] })).count, 2);
     assert.strictEqual((await preview({ field_name: 'age', operator: 'between', value: ['18', '65'] })).count, 2, '18–65: Beto and Dora');
     assert.strictEqual((await preview({ field_name: 'age', operator: 'between', value: ['', '17'] })).count, 1, 'up to 17: Ana');
@@ -474,7 +475,9 @@ test('the price-rule builder (2.36.4): lists of values, ranges, dates, Yes/No, c
     await save({ label: 'Invitada', field_name: '__person', operator: 'in', value: [people.Dora], amount: 10, priority: 50 });
     assert.strictEqual((await p.call('post', '/reprice', { body: { conference_id: cid } })).status, 200);
     const due = (n: string) => Number(p.one('SELECT total_due FROM wjp_conference_manager_inscriptions WHERE id = ?', people[n]).total_due);
-    assert.deepStrictEqual({ Ana: due('Ana'), Beto: due('Beto'), Carla: due('Carla'), Dora: due('Dora') }, { Ana: 0, Beto: 90, Carla: 70, Dora: 10 });
+    // First match (2.36.39): «Norte y Sur» (10) takes Ana, Beto and Dora, so «Menores», «Becados» and «Invitada»
+    // (higher numbers) no longer reach them; Carla (Centro, arrives late) falls to «Llegan tarde».
+    assert.deepStrictEqual({ Ana: due('Ana'), Beto: due('Beto'), Carla: due('Carla'), Dora: due('Dora') }, { Ana: 90, Beto: 90, Carla: 70, Dora: 90 });
     // Rules saved before 2.36.4 (one free-text value) read and match exactly as before.
     p.exec('DELETE FROM wjp_conference_manager_fee_rules WHERE conference_id = ?', cid);
     const legacy: [string, string, number][] = [['eq', 'Norte', 2], ['neq', 'Norte', 2], ['contains', 'nor', 2], ['filled', '', 4], ['empty', '', 0]];
@@ -486,4 +489,44 @@ test('the price-rule builder (2.36.4): lists of values, ranges, dates, Yes/No, c
     for (const [op, v, n] of numeric) assert.strictEqual((await preview({ field_name: 'age', operator: op, value: v })).count, n, `${op} ${v}`);
     const list = (await p.call('get', `/fee-rules?conference_id=${cid}`)).body;
     assert.deepStrictEqual(list.map((r: any) => r.operator), ['eq', 'neq', 'contains', 'filled', 'empty'], 'the old rows list as they are');
+});
+
+test('price rules are first match: once a rule takes a person, no rule with a higher number applies to them', async () => {
+    const p = await bootPlugin();
+    const cid = await newConference(p);
+    assert.strictEqual((await p.call('put', `/${cid}`, { body: { fee_default: 100 } })).status, 200);
+    assert.strictEqual((await addTemplate(p, cid, 'gender')).status, 200);
+    const save = async (rule: any) => { const r = await p.call('post', '/fee-rules', { body: { conference_id: cid, ...rule } }); assert.strictEqual(r.status, 200, JSON.stringify(r.body)); };
+    // «Mujeres» fixes 60 at 10; «Recargo» adds 5 to everyone at 20; «Todos» fixes 80 at 30.
+    await save({ label: 'Mujeres', field_name: 'gender', operator: 'eq', value: 'F', action: 'set', amount: 60, priority: 10 });
+    await save({ label: 'Recargo', field_name: '', operator: 'any', action: 'add', amount: 5, priority: 20 });
+    await save({ label: 'Todos', field_name: '', operator: 'any', action: 'set', amount: 80, priority: 30 });
+    const ana = (await p.call('post', '/inscriptions', { body: { conference_id: cid, gender: 'F' } })).body.id;
+    const beto = (await p.call('post', '/inscriptions', { body: { conference_id: cid, gender: 'M' } })).body.id;
+    const due = (id: number) => Number(p.one('SELECT total_due FROM wjp_conference_manager_inscriptions WHERE id = ?', id).total_due);
+    assert.strictEqual(due(ana), 60, 'Mujeres decides: neither the surcharge nor «Todos» after it');
+    assert.strictEqual(due(beto), 105, 'the first rule Beto meets is the surcharge on the base fee; «Todos» never reaches him');
+    // A disabled rule is not a match: with «Mujeres» off, Ana falls to the surcharge.
+    const mujeres = p.one(`SELECT id FROM wjp_conference_manager_fee_rules WHERE label = 'Mujeres'`).id;
+    p.exec('UPDATE wjp_conference_manager_fee_rules SET enabled = 0 WHERE id = ?', mujeres);
+    assert.strictEqual((await p.call('post', '/reprice', { body: { conference_id: cid } })).status, 200);
+    assert.strictEqual(due(ana), 105);
+    p.exec('UPDATE wjp_conference_manager_fee_rules SET enabled = 1 WHERE id = ?', mujeres);
+    // The builder's preview counts apart who an EARLIER rule already takes.
+    const preview = async (rule: any) => (await p.call('post', '/fee-rules', { body: { conference_id: cid, preview: true, ...rule } })).body;
+    const todos = p.one(`SELECT id FROM wjp_conference_manager_fee_rules WHERE label = 'Todos'`).id;
+    assert.deepStrictEqual(await preview({ field_name: '', operator: 'any', priority: 30, id: todos }), { count: 0, total: 2, taken: 2, sample: [] });
+    const r5 = await preview({ field_name: 'gender', operator: 'eq', value: 'M', priority: 15 });
+    assert.deepStrictEqual([r5.count, r5.taken], [1, 0], 'a new rule at 15 comes before the surcharge: Beto is its own');
+    const r25 = await preview({ field_name: 'gender', operator: 'eq', value: 'M', priority: 25 });
+    assert.deepStrictEqual([r25.count, r25.taken], [0, 1], 'at 25 the surcharge (20) already takes Beto');
+    // Same priority: the saved rule goes first; editing a rule leaves itself out.
+    const r20 = await preview({ field_name: 'gender', operator: 'eq', value: 'M', priority: 20 });
+    assert.deepStrictEqual([r20.count, r20.taken], [0, 1], 'a new rule goes after a saved one of the same priority');
+    const recargo = p.one(`SELECT id FROM wjp_conference_manager_fee_rules WHERE label = 'Recargo'`).id;
+    const self = await preview({ field_name: '', operator: 'any', priority: 20, id: recargo });
+    assert.deepStrictEqual([self.count, self.taken], [1, 1], 'the surcharge reaches Beto; Ana is Mujeres\'s');
+    // Without a priority (an older screen) the preview is the condition's reach alone.
+    const old = await preview({ field_name: '', operator: 'any' });
+    assert.deepStrictEqual([old.count, old.taken], [2, 0]);
 });
