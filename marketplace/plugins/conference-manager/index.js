@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.42',
+    version: '2.36.43',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -6255,13 +6255,14 @@ exports.init = async function (wordjs) {
         return out;
     }
     // 2.36.41, the badge's «Comidas»: the meals the person has (served or still to come), one letter each and
-    // grouped by meal — D desayuno, A almuerzo, C cena — so «DDDAAACCC» is three breakfasts, lunches and dinners.
+    // grouped by meal — D desayuno, A almuerzo, C cena. 2.36.43: the groups are joined by a hyphen, so
+    // «DDD-AAA-CCC» is three breakfasts, lunches and dinners (a meal the person has none of is left out: «DD-CC»).
     const MEAL_LETTER = { desayuno: 'D', almuerzo: 'A', cena: 'C' };
     async function mealLettersOf(ins) {
         const m = await mealsOfPerson(ins);
         const n = new Map();
         for (const s of [...m.delivered, ...m.pending]) n.set(s.meal, (n.get(s.meal) || 0) + 1);
-        return MEALS.map(k => (MEAL_LETTER[k] || '').repeat(n.get(k) || 0)).join('');
+        return MEALS.map(k => (MEAL_LETTER[k] || '').repeat(n.get(k) || 0)).filter(Boolean).join('-');
     }
     // «Plantillas de correo» (2.36.11): the admin routes, and the site's name for the footer of every e-mail.
     const siteName = async () => { try { return wordjs.options && wordjs.options.get ? String(await wordjs.options.get('blogname', '') || '') : ''; } catch (e) { return ''; } };
