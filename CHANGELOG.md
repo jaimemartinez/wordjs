@@ -14,7 +14,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   it. «USB directo» (Chrome / Edge) connects to the printer from the page and sends TSPL (TSC-compatible printers such
   as Gainscha / DIG) with the label size, gap, darkness and speed, without a driver or a print window; «Ventana de
   impresión» prints through the browser with one label per page for any printer with a driver. A test label checks
-  size and darkness. «Abrir PDF» keeps the file as before.
+  size and darkness, «Calibrar» teaches a new roll's gap to the printer and «Mover a la derecha / hacia abajo» centres
+  the print on printers whose head is wider than the label. The sticker designer offers 100 × 100 and 100 × 150 mm.
+  «Abrir PDF» keeps the file as before.
 
 ### Changed
 - **conference-manager 2.36.39: price rules are first match.** The rules are read by priority (lower number first)

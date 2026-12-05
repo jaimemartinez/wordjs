@@ -161,6 +161,8 @@ export const STICKER_PRESETS: { id: string; w: number; h: number; label: string 
     { id: '62x100', w: 62, h: 100, label: '62 × 100 mm' },
     { id: '62x29', w: 62, h: 29, label: '62 × 29 mm' },
     { id: '100x50', w: 100, h: 50, label: '100 × 50 mm' },
+    { id: '100x100', w: 100, h: 100, label: '100 × 100 mm' },
+    { id: '100x150', w: 100, h: 150, label: '100 × 150 mm' },
     { id: '4x6', w: 101.6, h: 152.4, label: '4 × 6 in' },
     { id: '2x1', w: 50.8, h: 25.4, label: '2 × 1 in' },
 ];
