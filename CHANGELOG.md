@@ -7,6 +7,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Added
+- **conference-manager 2.36.41: the meals a person has, on the badge and the sticker.** A new data field «Comidas»
+  for the badge and sticker designer prints one letter per meal the person is entitled to (or was already served),
+  grouped by meal — D breakfast (desayuno), A lunch (almuerzo), C dinner (cena) — so three full days read
+  «DDDAAACCC». It follows the meal plan of the person's locality and any per-person change; nothing is printed
+  when the conference has no meals.
 - **conference-manager 2.36.40: print badges and stickers on a label printer from the admin.** «Imprimir stickers»
   (and a new «Imprimir en etiqueta» on each person's badge) now prints one badge or a batch straight to a thermal
   label printer. The label size is chosen in the dialog (presets such as 100 × 100, 100 × 150, 62 × 100 or any width ×

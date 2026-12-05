@@ -911,6 +911,31 @@ test('the meal group is offered to the designer as a data field', async () => {
     assert.ok(fields.some((f: any) => f.key === '@meal_group' && f.builtin));
 });
 
+test('2.36.41 «Comidas»: one letter per meal the person has, grouped (D desayuno, A almuerzo, C cena); nothing without meals', async () => {
+    const w = await world();
+    const { p } = w;
+    const fields = ok(await p.call('get', `/badges/config?conference_id=${w.cid}`)).available_fields;
+    assert.ok(fields.some((f: any) => f.key === '@meals' && f.builtin), 'offered to the designer');
+    const cfg0 = ok(await p.call('get', `/badges/config?conference_id=${w.cid}`)).config;
+    ok(await p.call('put', '/badges/config', { body: { conference_id: w.cid, design: cfg0.design, policy: cfg0.policy, sticker: { ...cfg0.sticker, elements: [
+        ...cfg0.sticker.elements, { id: 'm', type: 'text', x: 2, y: 2, w: 50, h: 8, text: '{{@meals}}', size: 14, bold: true },
+    ] } } }));
+    const pv = async (iid: number) => ok(await p.call('post', '/badges/preview', { body: { conference_id: w.cid, inscription_id: iid, target: 'sticker' } })).badge;
+    assert.ok(!texts(await pv(w.ana)).some((t: string) => /^[DAC]+$/.test(t)), 'no meals yet: nothing');
+    // Two days of breakfast and dinner, one lunch — created out of order; the plan gives all but one dinner to Norte.
+    const mk = async (d: string, meal: string) => ok(await p.call('post', '/meals/services', { body: { conference_id: w.cid, service_date: d, meal } })).id;
+    const c2 = await mk('2027-03-02', 'cena'), d1 = await mk('2027-03-01', 'desayuno'), a1 = await mk('2027-03-01', 'almuerzo');
+    const c1 = await mk('2027-03-01', 'cena'), d2 = await mk('2027-03-02', 'desayuno');
+    for (const s of [d1, a1, c1, d2]) ok(await p.call('post', '/meals/plan/toggle', { body: { location_id: w.norte, service_id: s, enabled: true } }), 'plan');
+    ok(await p.call('post', '/meals/plan/toggle', { body: { location_id: w.norte, service_id: c2, enabled: false } }), 'unplan');
+    assert.ok(texts(await pv(w.ana)).includes('DDAC'), JSON.stringify(texts(await pv(w.ana))));
+    // A meal served counts too (it is printed before and after); the sample shows three full days.
+    ok(await p.call('post', '/meals/deliver', { body: { service_id: c2, inscription_id: w.ana, force: true } }), 'deliver');
+    assert.ok(texts(await pv(w.ana)).includes('DDACC'));
+    const sample = ok(await p.call('post', '/badges/preview', { body: { conference_id: w.cid, target: 'sticker' } })).badge;
+    assert.ok(texts(sample).includes('DDDAAACCC'));
+});
+
 test('the portal session names its conference (the header shows it after a reload too)', async () => {
     const w = await world();
     const code = w.p.one(`SELECT code FROM ${T('locations')} WHERE id = ?`, w.norte).code;

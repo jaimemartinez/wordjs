@@ -67,6 +67,9 @@ const BUILTINS = [
     // 2.32.0: the person's meal group letter (A–F, «Turnos de comida»). Only the letter: the times are in «Mi
     // inscripción», and nothing about why.
     { key: '@meal_group', label: 'Grupo de comida' },
+    // 2.36.41: the meals the person is entitled to, one letter each, grouped (D desayuno, A almuerzo, C cena):
+    // «DDDAAACCC» for three days of everything. Empty when the conference has no meals or the person none.
+    { key: '@meals', label: 'Comidas' },
 ];
 const DEFAULT_DESIGN = Object.freeze({
     layout: 'horizontal', title: '', colors: { ...DEFAULT_COLORS }, panel: 'none',
@@ -305,6 +308,7 @@ function createBadges(base) {
                 case '@dates': value = datesOf(conf) || (sample ? '12 – 14 oct 2026' : null); break;
                 case '@conference': value = conf.name; break;
                 case '@meal_group': value = (D.mealGroupOf ? await D.mealGroupOf(conf.id, ins.id) : null) || (sample ? 'C' : null); break;
+                case '@meals': value = (D.mealLettersOf ? await D.mealLettersOf(ins) : null) || (sample ? 'DDDAAACCC' : null); break;
                 default: value = D.isFieldColumn(f.key) && ins[f.key] != null ? String(ins[f.key]) : (sample ? (labels.get(f.key) || f.key) : null);
             }
             if (value == null || !String(value).trim()) continue;
@@ -320,7 +324,7 @@ function createBadges(base) {
         return buildBadge(design, { title: cfg.design.title || conf.name, name, lines, code, qr });
     }
     // 2.29.0: a free-form design — the person's values for the tokens its texts use, then the shared layout.
-    const SAMPLE = { '@name': 'María Fernanda Gómez', '@location': 'Localidad', '@room': 'Hotel Central · 204', '@code': 'ABCD2345EF', '@meal_group': 'C' };
+    const SAMPLE = { '@name': 'María Fernanda Gómez', '@location': 'Localidad', '@room': 'Hotel Central · 204', '@code': 'ABCD2345EF', '@meal_group': 'C', '@meals': 'DDDAAACCC' };
     async function badgeForV2(ins, conf, cfg, assets, labels, sample) {
         const keys = new Set(keysOfDesign(cfg.design));
         const data = {};
@@ -338,6 +342,7 @@ function createBadges(base) {
             data['@room'] = room ? [room.hotel_name, room.room_number].filter(Boolean).join(' · ') : (sample ? SAMPLE['@room'] : '');
         }
         if (keys.has('@meal_group')) data['@meal_group'] = sample ? SAMPLE['@meal_group'] : ((D.mealGroupOf ? await D.mealGroupOf(conf.id, ins.id) : null) || '');
+        if (keys.has('@meals')) data['@meals'] = sample ? SAMPLE['@meals'] : ((D.mealLettersOf ? await D.mealLettersOf(ins) : null) || '');
         for (const k of keys) {
             if (k.startsWith('@') || !D.isFieldColumn(k)) continue;
             data[k] = ins[k] != null && String(ins[k]).trim() ? String(ins[k]) : (sample ? (labels.get(k) || k) : '');
