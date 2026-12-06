@@ -57,9 +57,14 @@ export interface LvPerson {
     family_group?: string | null;
     /** «Requiere hospedaje» (2.31.0): 'No' = never placed in a room; blank / 'Sí' = needs one. */
     needs_lodging?: string | null;
+    /** «Bebés sin cama» (2.36.44): 1 = an infant — no bed, sleeps in their carer's room. */
+    no_bed?: number | null;
     custom_data?: Record<string, unknown> | null;
     [column: string]: unknown;
 }
+
+/** «Bebés sin cama» (2.36.44): an infant takes no bed — in the room, but not in its count. */
+export const takesBed = (p: Pick<LvPerson, 'no_bed'> | null | undefined): boolean => !(p && Number(p.no_bed) === 1);
 
 /**
  * Does `p` need a bed? Only an explicit «No» on the «Requiere hospedaje» switch says otherwise (mirror of
@@ -301,7 +306,11 @@ export function indexOccupants(people: LvPerson[] | null | undefined): OccupantI
 
 /** Beds taken: from the attendee index when given (optimistic moves show at once), else the server count. */
 export const occupiedOf = (room: Pick<LvRoom, 'id' | 'occupied'>, idx?: OccupantIndex | null): number =>
-    idx ? (idx.get(Number(room.id)) || []).length : Number(room.occupied) || 0;
+    idx ? (idx.get(Number(room.id)) || []).filter(takesBed).length : Number(room.occupied) || 0;
+
+/** Infants in a room (2.36.44): there, but on no bed — «4/4 camas + 1 bebé». */
+export const infantsOf = (room: Pick<LvRoom, 'id'>, idx?: OccupantIndex | null): number =>
+    idx ? (idx.get(Number(room.id)) || []).filter(p => !takesBed(p)).length : 0;
 
 export const occupantsOf = (room: Pick<LvRoom, 'id'>, idx: OccupantIndex | null | undefined): LvPerson[] =>
     (idx && idx.get(Number(room.id))) || [];
@@ -464,7 +473,7 @@ export function sharedBedFree(room: LvRoom, p: Pick<LvPerson, 'id' | 'location_i
     }
     const byLoc = new Map<number | null, number>();
     for (const o of occupants) {
-        if (Number(o.id) === Number(p.id)) continue;
+        if (Number(o.id) === Number(p.id) || !takesBed(o as LvPerson)) continue;
         const l = rawLocationId(o);
         byLoc.set(l, (byLoc.get(l) || 0) + 1);
     }
@@ -507,6 +516,8 @@ export function lockText(lock: { field: string; value: string }[] | null | undef
 export function dropBlock(p: LvPerson | null | undefined, room: LvRoom, idx?: OccupantIndex | null): BlockKey | null {
     if (!p) return null;
     if (Number(p.room_id) === Number(room.id)) return null;
+    // «Bebés sin cama» (2.36.44): an infant takes no bed — the server checks no capacity, share or location for them.
+    if (!takesBed(p)) return null;
     if (room.location_id != null && Number(room.location_id) !== rawLocationId(p)) return 'board.room.foreign';
     if (occupiedOf(room, idx) >= (Number(room.capacity) || 0)) return 'board.room.full';
     if (!sharedBedFree(room, p, idx ? occupantsOf(room, idx) : null)) return 'board.room.shared.full';

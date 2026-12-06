@@ -389,6 +389,16 @@ export interface LodgingPlan {
     changes: { room_id: number; after: LodgingAllotment }[];
     token: string;
 }
+/** «Bebés sin cama» (2.36.44): GET/PUT /assignment/infants. */
+export interface InfantRoom { id: number; room_number: string; hotel: string }
+export interface InfantRow {
+    id: number; name: string; age: number | null; family_group: string; location: string | null;
+    room: InfantRoom | null; pinned: boolean;
+    state: 'with_carer' | 'carer_unlodged' | 'apart' | 'no_carer' | 'no_lodging';
+    carer: { id: number; name: string; room: InfantRoom | null } | null;
+}
+export interface InfantsReport { age: number; adult_age: number; max_age: number; infants: InfantRow[] }
+
 /** Result of POST /assignment/run — totals plus one entry per delegated location the run covered or skipped. */
 export interface AssignmentRunReport {
     assignedCount: number;
@@ -759,6 +769,8 @@ export const conferenceApi = {
     getAssignmentRules: (conferenceId: number, opts: { all?: boolean } = {}) => apiGet<AssignmentRule[]>(`/plugin/conference-manager/assignment/rules?conference_id=${conferenceId}${opts.all ? '&all=1' : ''}`),
     saveAssignmentRule: (data: Partial<AssignmentRule>) => apiPost('/plugin/conference-manager/assignment/rules', data),
     deleteAssignmentRule: (id: number) => apiDelete(`/plugin/conference-manager/assignment/rules/${id}`),
+    getInfants: (conferenceId: number) => apiGet<InfantsReport>(`/plugin/conference-manager/assignment/infants?conference_id=${conferenceId}`),
+    setInfantsAge: (conferenceId: number, age: number) => apiPut<InfantsReport & { success: boolean }>('/plugin/conference-manager/assignment/infants', { conference_id: conferenceId, age }),
     runAssignment: (conferenceId: number) => apiPost<AssignmentRunReport>('/plugin/conference-manager/assignment/run', { conference_id: conferenceId }),
     // «Sugerir reparto» (2.20.0): the allotment of free rooms that uses the fewest rooms and keeps every rule,
     // checked by running the automatic assignment on a copy; /apply writes it only while it is the same plan.
