@@ -41,7 +41,7 @@ import {
     assignCandidates, candidateExclusions, dropBlock, dragBlock, fieldVal, fillVars, filterRooms, filtersActive,
     genderKey, genderMismatch, groupUnassigned, hotelStats, indexOccupants, lodgingStatusMeta, moveBlock,
     nameFields, navStorageKey, neighbors, occupantsOf, overallStats, parseNav, personDisplayName,
-    normalizeText, personLocationId, rawLocationId, reconcileNav, reviewedInRoom, reviewedLocationOf, roomGender, roomMatches, roomStats, sortRooms,
+    normalizeText, personLocationId, rawLocationId, reconcileNav, reviewedInRoom, reviewedLocationOf, roomGender, roomMatches, roomStats, sortRooms, infantsOf,
     stateCounts, unassignBlock, unassignedCount, withName, pinnedHere,
 } from "../lib/lodgingView";
 import { hasGenderField } from "../lib/fields";
@@ -1220,6 +1220,7 @@ function RoomCard({ room, onOpen, env }: any) {
                     {room.notes && <i className="fa-solid fa-circle-info text-blue-300" title={room.notes} aria-label={tx('explorer.room.notes', 'Notas')}></i>}
                     <div className={`text-sm font-black whitespace-nowrap ${s.state === 'full' ? 'text-rose-600' : 'text-gray-900'}`}>
                         {s.occupied}<span className="text-gray-300">/</span>{s.capacity}
+                        {infantsOf(room, idx) > 0 && <span className="ml-1 text-sky-700" data-room-infants={infantsOf(room, idx)} title={tx('infants.room.title', 'Bebés sin cama en esta habitación')}><i className="fa-solid fa-baby text-[11px]" aria-hidden="true"></i> +{infantsOf(room, idx)}</span>}
                     </div>
                 </div>
             </div>
@@ -1244,6 +1245,7 @@ function RoomCard({ room, onOpen, env }: any) {
                         >
                             <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${genderDot(p.gender)}`} aria-hidden="true"></span>
                             <span className={`font-semibold text-gray-800 break-words min-w-0 ${p.status === 'cancelled' ? 'line-through text-gray-400' : ''}`}>{nameOf(p)}</span>
+                            {Number(p.no_bed) === 1 && <i className="fa-solid fa-baby text-[11px] text-sky-600 mt-1 shrink-0" data-occupant-infant="" title={tx('infants.chip.title', 'No ocupa cama: va en la habitación de su mamá')} aria-label={tx('infants.chip', 'Bebé · sin cama')}></i>}
                             {block === 'board.moving' && <i className="fa-solid fa-spinner fa-spin text-[10px] text-indigo-400 mt-1 shrink-0" aria-hidden="true"></i>}
                             {(foreign || mixedRoom) && <span className={`text-[9px] font-black uppercase tracking-widest mt-0.5 shrink-0 truncate max-w-[7rem] ${foreign ? 'text-gray-400' : 'rounded-full bg-indigo-50 text-indigo-700 px-1.5 py-0.5'}`} data-occupant-location="">{locNameOf(p) || tx('board.no.location', 'Sin localidad')}</span>}
                         </li>
@@ -1299,6 +1301,7 @@ export function RoomLevel({ hotel, room, walk, walkingAll, onOpenRoom, onMove, o
                             <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{tx('explorer.beds.label', 'Camas ocupadas')}</span>
                             <span className={`text-lg font-black ${s.state === 'full' ? 'text-rose-600' : 'text-gray-900'}`}>{s.occupied} / {s.capacity}</span>
                         </div>
+                        {infantsOf(room, idx) > 0 && <p className="text-xs font-bold text-sky-700" data-room-infants-line="">{txn('infants.room.count', '+ {n} bebés sin cama', '+ {n} bebé sin cama', infantsOf(room, idx))}</p>}
                         <CapacityBar pct={s.pct} full={s.state === 'full'} {...bedsBar(tx, s.occupied, s.capacity)} />
                         <p className="text-xs font-bold text-emerald-600">{txn('explorer.room.free.count', '{n} camas libres', '{n} cama libre', s.free)}</p>
                     </div>
@@ -1465,6 +1468,7 @@ function OccupantCard({ person: p, roomLocationId, onMove, onUnassign, env }: an
                     <h5 className={`text-lg font-black text-gray-900 leading-tight break-words ${p.status === 'cancelled' ? 'line-through text-gray-400' : ''}`}>{nameOf(p)}</h5>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {p.gender && <span className="px-2 py-0.5 rounded-md bg-gray-50 text-gray-600 text-[10px] font-black uppercase tracking-widest">{genderLabel(tx, p.gender)}</span>}
+                        {Number(p.no_bed) === 1 && <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 text-[10px] font-black uppercase tracking-widest" data-occupant-infant="" title={tx('infants.chip.title', 'No ocupa cama: va en la habitación de su mamá')}><i className="fa-solid fa-baby mr-1" aria-hidden="true"></i>{tx('infants.chip', 'Bebé · sin cama')}</span>}
                         {status && <span className={`px-2 py-0.5 rounded-md border text-[10px] font-black uppercase tracking-widest ${status.cls}`}>{tx(status.key, status.fallback)}</span>}
                         {pay && <span className={`px-2 py-0.5 rounded-md border text-[10px] font-black uppercase tracking-widest ${pay.cls}`}>{tx(pay.key, pay.fallback)}</span>}
                         {pinnedHere(p) ? (

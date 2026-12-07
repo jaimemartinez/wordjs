@@ -6,6 +6,20 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **conference-manager 2.36.44: infants take no hotel bed and sleep in their mother's room.** A new setting in
+  «Asignación», «Bebés sin cama: menores de N años» (off by default), makes people younger than N take no bed.
+  - No room counts them, so a 4-bed room can hold 4 people and a baby («4/4 + 1»).
+  - The automatic assignment, «Sugerir reparto» and the locality runs never place them.
+  - They still count as registered in their locality.
+  - Each infant sleeps in the room of their carer: a woman adult (18+) of their family group, else any adult of it.
+    The «separate by sex» rules do not apply to them.
+  - They follow the carer: moving the mother moves the baby, and taking her out of a room takes the baby out.
+  - An infant placed by hand in another room stays fixed there. A coordinator cannot move an infant.
+  - The card lists every infant with where and with whom they sleep, and flags an infant with no adult in their
+    family group or fixed apart.
+  - Turning the setting off frees the rooms the infants held without a bed.
+
 ### Changed
 - **conference-manager 2.36.43: the badge's «Comidas» separates each meal with a hyphen.** Three full days now read
   «DDD-AAA-CCC» (D breakfast, A lunch, C dinner) instead of «DDDAAACCC»; a meal the person has none of is left out

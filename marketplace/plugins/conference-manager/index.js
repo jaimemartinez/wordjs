@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.43',
+    version: '2.36.44',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -236,6 +236,8 @@ exports.init = async function (wordjs) {
     const RESERVED_INSCRIPTION_COLUMNS = new Set([
         'id', 'conference_id', 'location', 'location_id', 'custom_data', 'registration_date', 'status',
         'payment_status', 'total_due', 'amount_paid', 'room_id', 'notes', 'reg_code', 'room_locked',
+        // 2.36.44: «Bebés sin cama» — the engine's flag (syncInfants), never a form field.
+        'no_bed',
         // 2.36.10: who registered and who last edited the person (never a form field).
         'created_by', 'updated_by',
         // Not a column at all: the health field's answers live in server/health.js's table (2.32.0).
@@ -386,7 +388,9 @@ exports.init = async function (wordjs) {
             // The general opening of the coordinators' lodging (2.21.0; NULL = right away) and the zone its bare
             // dates are judged in (the admin's; NULL = UTC). See LODGING DATES.
             'lodging_opens TEXT',
-            'lodging_tz TEXT'
+            'lodging_tz TEXT',
+            // «Bebés sin cama» (2.36.44): people younger than this many years take no bed (0 = off).
+            'infant_no_bed_age INT DEFAULT 0'
         ]);
 
         // 2. Locations
@@ -492,6 +496,8 @@ exports.init = async function (wordjs) {
             'room_id INT',
             // The room this person was fixed in by the administration (2.21.0): see «HELD BY THE ADMINISTRATION».
             'room_locked INT',
+            // «Bebés sin cama» (2.36.44): 1 = takes no bed and sleeps in their carer's room (see syncInfants).
+            'no_bed INT DEFAULT 0',
             'notes TEXT',
             // Registration code (2.9.0): unique, random, admin-only — the barcode payload. VARCHAR, not TEXT,
             // so MySQL can index it.
@@ -895,6 +901,77 @@ exports.init = async function (wordjs) {
     const occupiedSql = (col = 'status') => `(${col} IS NULL OR ${col} != 'cancelled')`;
     const MAX_CAPACITY = 1000000;
 
+    // === «BEBÉS SIN CAMA» (2.36.44, the owner's rule) ===
+    // A conference may say that people younger than N years (conferences.infant_no_bed_age; 0 = off) take no hotel
+    // bed: they still count as registered in their locality, but no room counts them, the automatic assignment never
+    // places them, and they sleep in the room of their CARER — an adult (18+) of their family group, a woman first
+    // (their mother), else any adult; one with a room first, then the oldest registration. inscriptions.no_bed is
+    // the flag the SQL reads (BED_SQL); syncInfants keeps it and the rooms right: an infant follows their carer —
+    // into their room, and out of it — unless the administration fixed the infant somewhere (isPinned).
+    const BED_SQL = (a = '') => `COALESCE(${a}no_bed, 0) = 0`;
+    const takesBed = (p) => !(p && Number(p.no_bed) === 1);
+    const INFANT_ADULT_AGE = 18;
+    const MAX_INFANT_AGE = 6;
+    const INFANT_FOLLOWS_MSG = 'Los bebés no ocupan cama: van en la habitación de su mamá (o de un adulto de su grupo familiar). Mueve a la mamá y el bebé va con ella.';
+    const ageYears = (v) => { const t = String(v == null ? '' : v).trim(); return /^\d{1,3}(\.0+)?$/.test(t) ? Math.trunc(Number(t)) : null; };
+    const familyKey = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, ' ');
+    async function infantAgeOf(cid) {
+        const row = await db.get(`SELECT infant_no_bed_age FROM ${T.conferences} WHERE id = ?`, [cid]);
+        const n = Number(row && row.infant_no_bed_age);
+        return Number.isInteger(n) && n > 0 && n <= MAX_INFANT_AGE ? n : 0;
+    }
+    const isInfantRow = (p, limit) => {
+        if (!limit || !p || p.status === 'cancelled') return false;
+        const a = ageYears(p.age);
+        return a != null && a < limit;
+    };
+    // The carer of `inf` among `rows` (the conference's inscriptions, with their computed no_bed): see above.
+    function carerOf(inf, rows) {
+        const key = familyKey(inf.family_group);
+        if (!key) return null;
+        const adults = rows.filter(o => Number(o.id) !== Number(inf.id) && o.status !== 'cancelled' && takesBed(o)
+            && familyKey(o.family_group) === key && (ageYears(o.age) ?? 0) >= INFANT_ADULT_AGE);
+        const rank = (o) => [sexOfText(o.gender) === 'F' ? 0 : 1, o.room_id != null ? 0 : 1, Number(o.id)];
+        adults.sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+        return adults[0] || null;
+    }
+    // Keeps inscriptions.no_bed and the infants' rooms right for conference `cid` (call it under the assignment lock,
+    // after anything that moves people). Returns the infants with their carer and where they sleep.
+    async function syncInfants(cid) {
+        const limit = await infantAgeOf(cid);
+        // SELECT *: a form without «edad», «sexo» or «grupo familiar» has no such column (then nobody is an infant).
+        const rows = await db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? ORDER BY id`, [cid]);
+        const writes = [];
+        for (const p of rows) {
+            const flag = isInfantRow(p, limit) ? 1 : 0;
+            const was = Number(p.no_bed) || 0;
+            if (was !== flag) {
+                // No longer an infant (the setting turned off or lowered, or the age corrected): the room they had as an
+                // infant took no bed — they leave it and wait for a bed of their own, unless the administration fixed them.
+                if (was === 1 && p.room_id != null && !isPinned(p)) {
+                    writes.push([`UPDATE ${T.inscriptions} SET no_bed = ?, room_id = NULL, room_locked = NULL WHERE id = ?`, [flag, p.id]]);
+                    p.room_id = null;
+                } else writes.push([`UPDATE ${T.inscriptions} SET no_bed = ? WHERE id = ?`, [flag, p.id]]);
+            }
+            p.no_bed = flag;
+        }
+        const infants = [];
+        for (const p of rows) {
+            if (!p.no_bed) continue;
+            const carer = carerOf(p, rows);
+            if (carer && needsLodging(p) && !isPinned(p)) {
+                const target = carer.room_id == null ? null : Number(carer.room_id);
+                if ((p.room_id == null ? null : Number(p.room_id)) !== target) {
+                    writes.push([`UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ?`, [target, p.id]]);
+                    p.room_id = target;
+                }
+            }
+            infants.push({ person: p, carer });
+        }
+        if (writes.length) await runBatched(writes);
+        return { limit, infants };
+    }
+
     async function locationOccupancy(locationId) {
         const row = await db.get(`SELECT COUNT(*) AS n FROM ${T.inscriptions} WHERE location_id = ? AND ${occupiedSql()}`, [locationId]);
         return Number(row && row.n) || 0;
@@ -1153,6 +1230,8 @@ exports.init = async function (wordjs) {
         ]);
         await createIndex(`${P}idx_lodging_resets_conf`, T.lodgingResets, 'conference_id');
         await addColumnIfMissing(T.inscriptions, 'room_locked', 'INT');
+        await addColumnIfMissing(T.inscriptions, 'no_bed', 'INT DEFAULT 0');
+        await addColumnIfMissing(T.conferences, 'infant_no_bed_age', 'INT DEFAULT 0');
         // The «Requiere hospedaje» switch's column (2.31.0) exists even before a form adds the field, so the
         // engine's SQL can always read it (lodgingSql).
         await addColumnIfMissing(T.inscriptions, LODGING_FIELD, 'TEXT');
@@ -2963,7 +3042,7 @@ exports.init = async function (wordjs) {
             // then group rooms under their hotel in JS — avoids the per-hotel + per-room N+1.
             const rooms = await db.all(`
                 SELECT r.*, l.name AS location_name,
-                (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id) as occupied
+                (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) as occupied
                 FROM ${T.rooms} r
                 JOIN ${T.hotels} h ON r.hotel_id = h.id
                 LEFT JOIN ${T.locations} l ON r.location_id = l.id
@@ -2979,7 +3058,7 @@ exports.init = async function (wordjs) {
             if (sharedIds.length) {
                 for (let i = 0; i < sharedIds.length; i += 400) {
                     const chunk = sharedIds.slice(i, i + 400);
-                    const rows = await db.all(`SELECT id, room_id, location_id FROM ${T.inscriptions} WHERE room_id IN (${chunk.map(() => '?').join(', ')})`, chunk);
+                    const rows = await db.all(`SELECT id, room_id, location_id FROM ${T.inscriptions} WHERE ${BED_SQL()} AND room_id IN (${chunk.map(() => '?').join(', ')})`, chunk);
                     for (const o of rows) {
                         if (!occByRoomLoc.has(Number(o.room_id))) occByRoomLoc.set(Number(o.room_id), []);
                         occByRoomLoc.get(Number(o.room_id)).push(o);
@@ -3549,8 +3628,8 @@ exports.init = async function (wordjs) {
                 `SELECT l.*, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.location_id = l.id AND ${occupiedSql('i.status')}) AS inscribed,`
                 + ` (SELECT COUNT(*) FROM ${T.rooms} r WHERE r.location_id = l.id) + (SELECT COUNT(*) FROM ${T.roomBeds} b WHERE b.location_id = l.id) AS rooms_allotted,`
                 + ` (SELECT COALESCE(SUM(r.capacity), 0) FROM ${T.rooms} r WHERE r.location_id = l.id) + (SELECT COALESCE(SUM(b.beds), 0) FROM ${T.roomBeds} b WHERE b.location_id = l.id) AS beds_allotted,`
-                + ` (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.location_id = l.id AND i.room_id IS NOT NULL) AS lodged,`
-                + ` (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.location_id = l.id AND i.room_id IS NULL AND ${occupiedSql('i.status')} AND ${lodgingSql('i.' + LODGING_FIELD)}) AS unlodged`
+                + ` (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.location_id = l.id AND i.room_id IS NOT NULL AND ${BED_SQL('i.')}) AS lodged,`
+                + ` (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.location_id = l.id AND i.room_id IS NULL AND ${occupiedSql('i.status')} AND ${lodgingSql('i.' + LODGING_FIELD)} AND ${BED_SQL('i.')}) AS unlodged`
                 + ` FROM ${T.locations} l WHERE l.conference_id = ? ORDER BY l.name`, [conference_id]);
             for (const l of locations) {
                 l.payment_methods = enabledPaymentMethods(l);
@@ -4117,7 +4196,7 @@ exports.init = async function (wordjs) {
                 const g = roomGenderInput(gender);
                 // A sex its present occupants do not have would leave them in a room they may not be in.
                 if (g === 'M' || g === 'F') {
-                    const occ = await db.all(`SELECT gender FROM ${T.inscriptions} WHERE room_id = ?`, [room.id]);
+                    const occ = await db.all(`SELECT gender FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [room.id]);
                     const other = occ.filter(o => sexOfText(o.gender) !== g).length;
                     if (other) throw httpError(409, `La habitación tiene ${other === 1 ? '1 ocupante' : `${other} ocupantes`} de otro sexo o sin género: sácalos antes de dejarla solo para ${g === 'F' ? 'mujeres' : 'hombres'}.`);
                 }
@@ -4140,21 +4219,21 @@ exports.init = async function (wordjs) {
                 const nowShares = (await sharesByRoom([id])).get(id) || [];
                 if (cap !== null) {
                     // Never shrink capacity below the people already placed in the room.
-                    const occ = await db.get(`SELECT COUNT(*) as c FROM ${T.inscriptions} WHERE room_id = ?`, [id]);
+                    const occ = await db.get(`SELECT COUNT(*) as c FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [id]);
                     if (cap < (occ?.c || 0)) throw httpError(400, `La capacidad no puede ser menor que los ${occ.c} ocupantes actuales.`);
                     // …nor below the beds given to locations in a shared room (2.18.0), whose pool beds must
                     // still hold the pool occupants.
                     if (nowShares.length && target === undefined) {
                         const given = nowShares.reduce((n, x) => n + x.beds, 0);
                         if (cap < given) throw httpError(400, `La capacidad no puede ser menor que las ${given} camas repartidas entre localidades; cambia antes el reparto.`);
-                        const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ?`, [id]);
+                        const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [id]);
                         if (poolUsedOf(nowShares, occupants) > cap - given) throw httpError(400, 'Con esa capacidad no caben los ocupantes que usan camas libres; libera alguna cama antes.');
                     }
                     sets.push('capacity = ?'); params.push(cap);
                 }
                 if (target !== undefined) {
                     if (target) {
-                        const foreign = await db.get(`SELECT COUNT(*) AS c FROM ${T.inscriptions} WHERE room_id = ? AND (location_id IS NULL OR location_id != ?)`, [id, target.id]);
+                        const foreign = await db.get(`SELECT COUNT(*) AS c FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()} AND (location_id IS NULL OR location_id != ?)`, [id, target.id]);
                         if (Number(foreign && foreign.c) > 0) throw httpError(409, 'La habitación tiene ocupantes de otra localidad; libérala antes de asignarla.');
                     }
                     sets.push('location_id = ?', 'allot_source = ?'); params.push(target ? target.id : null, target ? 'manual' : null);
@@ -4223,7 +4302,7 @@ exports.init = async function (wordjs) {
                 const given = shares.reduce((n, x) => n + x.beds, 0);
                 if (given > cap) throw httpError(400, `El reparto suma ${given} camas y la habitación tiene ${cap}.`);
                 const whole = shares.length === 1 && shares[0].beds === cap ? shares[0].location_id : null;
-                const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ?`, [id]);
+                const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [id]);
                 if (whole != null) {
                     if (occupants.some(o => o.location_id == null || Number(o.location_id) !== whole)) throw httpError(409, 'La habitación tiene ocupantes de otra localidad; libérala antes de dársela entera a una localidad.');
                 } else if (poolUsedOf(shares, occupants) > poolBedsOf({ location_id: null, capacity: cap }, shares)) {
@@ -5965,7 +6044,7 @@ exports.init = async function (wordjs) {
                             // its own there, or a pool bed is free.
                             const shares = (await sharesByRoom([curRoom.id])).get(Number(curRoom.id)) || [];
                             if (shares.length) {
-                                const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ?`, [curRoom.id]);
+                                const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [curRoom.id]);
                                 if (!bedFreeFor(curRoom, shares, occupants, { id, location_id: loc ? loc.id : null })) freeBed = true;
                             }
                         }
@@ -6009,6 +6088,8 @@ exports.init = async function (wordjs) {
                 await consentHealthEntered(id, actorOf(req), 'admin', healthIn);
             }
             if (historyFields.length) await recordHistory(existing.conference_id, id, 'edited', actorOf(req), 'admin', historyFields);
+            // «Bebés sin cama» (2.36.44): an edit of the age, the family group, the sex or the bed moves the infants.
+            if (await infantAgeOf(existing.conference_id)) await withAssignmentLock(() => syncInfants(Number(existing.conference_id)));
             if (recordGeneral) await consentGeneralEntered(id, actorOf(req), 'admin');
             if (restored) {
                 await db.run(`INSERT INTO ${T.withdrawals} (conference_id, inscription_id, kind, actor, at_utc, reason) VALUES (?, ?, 'restore', ?, ?, NULL)`,
@@ -6153,13 +6234,26 @@ exports.init = async function (wordjs) {
                     if (cur.room_id == null) return [];
                     // Out of the room, a fixed person is fixed nowhere (see «HELD BY THE ADMINISTRATION»).
                     await db.run(`UPDATE ${T.inscriptions} SET room_id = NULL, room_locked = NULL WHERE id = ?`, [id]);
+                    await syncInfants(Number(person.conference_id));
                     return stampAdminAdjustment(req, [cur.location_id]);
                 }
                 if (person.status === 'cancelled') throw httpError(400, 'Un participante cancelado no ocupa habitación.');
                 if (!needsLodging(person)) throw httpError(400, NO_LODGING_MSG);
+                // «Bebés sin cama» (2.36.44): an infant takes no bed — no capacity, share or sex check. Put in their
+                // carer's room they follow the carer again; anywhere else they stay fixed there (the infants list warns).
+                const flags = await syncInfants(Number(person.conference_id));
+                const infant = flags.infants.find(x => Number(x.person.id) === Number(id));
+                if (infant) {
+                    const r0 = await db.get(`SELECT r.id, h.conference_id FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE r.id = ?`, [roomId]);
+                    if (!r0) throw httpError(404, 'Habitación no encontrada.');
+                    if (Number(r0.conference_id) !== Number(person.conference_id)) throw httpError(400, 'Esa habitación pertenece a otra conferencia.');
+                    const withCarer = infant.carer && infant.carer.room_id != null && Number(infant.carer.room_id) === Number(roomId);
+                    await db.run(`UPDATE ${T.inscriptions} SET room_id = ?, room_locked = ? WHERE id = ?`, [roomId, withCarer ? null : roomId, id]);
+                    return stampAdminAdjustment(req, [cur.location_id]);
+                }
                 const room = await db.get(
                     `SELECT r.*, h.conference_id, l.name AS location_name,
-                            (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id) as occupied
+                            (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) as occupied
                      FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id LEFT JOIN ${T.locations} l ON r.location_id = l.id WHERE r.id = ?`, [roomId]);
                 if (!room) throw httpError(404, 'Habitación no encontrada.');
                 if (Number(room.conference_id) !== Number(person.conference_id)) throw httpError(400, 'Esa habitación pertenece a otra conferencia.');
@@ -6171,7 +6265,7 @@ exports.init = async function (wordjs) {
                 // A shared room (2.18.0): the person takes one of their location's beds there, or a pool bed.
                 const shares = (await sharesByRoom([room.id])).get(Number(room.id)) || [];
                 if (shares.length) {
-                    const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ?`, [room.id]);
+                    const occupants = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [room.id]);
                     if (!bedFreeFor(room, shares, occupants, person)) {
                         throw httpError(400, shareBedsOf(shares, person.location_id)
                             ? 'Las camas de su localidad en esta habitación ya están ocupadas y no quedan camas libres.'
@@ -6185,6 +6279,8 @@ exports.init = async function (wordjs) {
                 // A pool bed becomes the person's locality's (2.36.36, see allotRunBeds; the owner: «sí puede moverla a
                 // menos de que yo la fije»): its coordinator may move them unless the administration fixes them there.
                 if (room.location_id == null && cur.location_id != null) await allotRunBeds(Number(person.conference_id), null, { only: id });
+                // Their infants go with them (2.36.44).
+                await syncInfants(Number(person.conference_id));
                 return stampAdminAdjustment(req, [cur.location_id]);
             });
             res.json({ success: true, lodging_adjusted: adjusted });
@@ -6704,6 +6800,64 @@ exports.init = async function (wordjs) {
         } catch (e) { sendError(res, e); }
     });
 
+    // === «BEBÉS SIN CAMA» (2.36.44) ===
+    // GET /assignment/infants?conference_id → { age, adult_age, infants: [...] } — the setting and every infant: their
+    // carer and where each sleeps; `state`: with_carer | carer_unlodged (the carer has no room yet) | apart (fixed in
+    // another room) | no_carer (no adult in their family group) | no_lodging. PUT { conference_id, age } (0 = off)
+    // saves it and moves the infants at once. Hospedaje › ver / gestionar.
+    async function infantsReport(cid, synced) {
+        const { limit, infants } = synced;
+        const roomIds = [...new Set(infants.flatMap(x => [x.person.room_id, x.carer && x.carer.room_id]).filter(v => v != null).map(Number))];
+        const rooms = new Map();
+        if (roomIds.length) {
+            for (const r of await db.all(`SELECT r.id, r.room_number, h.name AS hotel FROM ${T.rooms} r JOIN ${T.hotels} h ON h.id = r.hotel_id WHERE r.id IN (${roomIds.map(() => '?').join(', ')})`, roomIds)) rooms.set(Number(r.id), { id: Number(r.id), room_number: r.room_number, hotel: r.hotel });
+        }
+        const locs = new Map((await db.all(`SELECT id, name FROM ${T.locations} WHERE conference_id = ?`, [cid])).map(l => [Number(l.id), l.name]));
+        const nameOf = async (p) => (await personWithName(p)).name || `#${p.id}`;
+        const out = [];
+        for (const { person: p, carer } of infants) {
+            const room = p.room_id != null ? rooms.get(Number(p.room_id)) || null : null;
+            const carerRoom = carer && carer.room_id != null ? rooms.get(Number(carer.room_id)) || null : null;
+            const state = !needsLodging(p) ? 'no_lodging' : !carer ? 'no_carer' : carer.room_id == null ? 'carer_unlodged'
+                : Number(p.room_id) === Number(carer.room_id) ? 'with_carer' : 'apart';
+            out.push({
+                id: Number(p.id), name: await nameOf(p), age: ageYears(p.age), family_group: p.family_group || '',
+                location: p.location_id != null ? locs.get(Number(p.location_id)) || null : null,
+                room, pinned: isPinned(p), state,
+                carer: carer ? { id: Number(carer.id), name: await nameOf(carer), room: carerRoom } : null,
+            });
+        }
+        const order = { no_carer: 0, apart: 1, carer_unlodged: 2, with_carer: 3, no_lodging: 4 };
+        out.sort((a, b) => order[a.state] - order[b.state] || String(a.location || '').localeCompare(String(b.location || '')) || a.id - b.id);
+        return { age: limit, adult_age: INFANT_ADULT_AGE, max_age: MAX_INFANT_AGE, infants: out };
+    }
+    http.route('get', '/assignment/infants', { auth: true }, async (req, res) => {
+        if (!await allow(req, res, 'lodging', 'view')) return;
+        const cid = positiveInt(req.query.conference_id);
+        if (!cid) return res.status(400).json({ error: 'Missing conference_id' });
+        try {
+            if (!await db.get(`SELECT id FROM ${T.conferences} WHERE id = ?`, [cid])) return res.status(404).json({ error: 'Conferencia no encontrada.' });
+            const synced = await withAssignmentLock(() => syncInfants(cid));
+            res.json(await infantsReport(cid, synced));
+        } catch (e) { sendError(res, e); }
+    });
+    http.route('put', '/assignment/infants', { auth: true }, async (req, res) => {
+        if (!await allow(req, res, 'lodging', 'manage')) return;
+        const cid = positiveInt((req.body || {}).conference_id);
+        if (!cid) return res.status(400).json({ error: 'Missing conference_id' });
+        const raw = (req.body || {}).age;
+        const age = raw === '' || raw === null || raw === undefined ? 0 : Number(raw);
+        if (!Number.isInteger(age) || age < 0 || age > MAX_INFANT_AGE) return res.status(400).json({ error: `La edad debe ser un número entero entre 1 y ${MAX_INFANT_AGE} (o 0 para apagarlo).`, field: 'age' });
+        try {
+            if (!await db.get(`SELECT id FROM ${T.conferences} WHERE id = ?`, [cid])) return res.status(404).json({ error: 'Conferencia no encontrada.' });
+            const synced = await withAssignmentLock(async () => {
+                await db.run(`UPDATE ${T.conferences} SET infant_no_bed_age = ? WHERE id = ?`, [age, cid]);
+                return syncInfants(cid);
+            });
+            res.json({ success: true, ...await infantsReport(cid, synced) });
+        } catch (e) { sendError(res, e); }
+    });
+
     // === ASSIGNMENT RULES ===
     http.route('get', '/assignment/rules', { auth: true }, async (req, res) => {
         if (!await allow(req, res, 'lodging', 'view')) return;
@@ -6850,10 +7004,13 @@ exports.init = async function (wordjs) {
         try {
             // Mutex: two concurrent runs (or a run racing a manual assign/reset) would double-book.
             const result = await withAssignmentLock(async () => {
+                await syncInfants(Number(conference_id));
                 const before = new Map((await db.all(`SELECT id, room_id FROM ${T.inscriptions} WHERE conference_id = ?`, [conference_id])).map(r => [Number(r.id), r.room_id == null ? null : Number(r.room_id)]));
                 const out = await runAssignment(conference_id);
                 // The beds follow the people (2.36.36, see allotRunBeds).
                 await allotRunBeds(Number(conference_id), before);
+                // And the infants their carers (2.36.44).
+                await syncInfants(Number(conference_id));
                 return out;
             });
             res.json({ success: true, ...result });
@@ -6902,7 +7059,7 @@ exports.init = async function (wordjs) {
         try {
             const cid = await planConference(req, res);
             if (!cid) return;
-            const plan = await withAssignmentLock(async () => planOnSnapshot(await loadAssignmentSnapshot(cid), planOptionsOf(req.body || {})));
+            const plan = await withAssignmentLock(async () => { await syncInfants(cid); return planOnSnapshot(await loadAssignmentSnapshot(cid), planOptionsOf(req.body || {})); });
             res.json({ success: true, plan });
         } catch (e) { sendError(res, e); }
     });
@@ -6914,6 +7071,7 @@ exports.init = async function (wordjs) {
             const token = typeof (req.body || {}).token === 'string' ? req.body.token : '';
             if (!token) return res.status(400).json({ error: 'Falta la sugerencia que quieres aplicar.' });
             const out = await withAssignmentLock(async () => {
+                await syncInfants(cid);
                 const plan = await planOnSnapshot(await loadAssignmentSnapshot(cid), planOptionsOf(req.body || {}));
                 if (plan.token !== token) return { stale: true, plan };
                 // Never what would leave the people worse off than today (more hard rules broken, more without a bed).
@@ -6926,6 +7084,7 @@ exports.init = async function (wordjs) {
                 // Then the automatic assignment for whoever is still without a bed — the arrangement the plan measured.
                 const run = await runAssignment(cid);
                 await allotRunBeds(cid, before, { all: !!plan.options.fresh, arranged: true });
+                await syncInfants(cid);
                 return { plan, run };
             });
             if (out.worse) return res.status(409).json({ error: 'Esta sugerencia dejaría a las personas peor que el reparto actual; no se aplica.', code: 'plan_worse', plan: out.plan });
@@ -6941,6 +7100,7 @@ exports.init = async function (wordjs) {
             const cid = await planConference(req, res);
             if (!cid) return;
             const out = await withAssignmentLock(async () => {
+                await syncInfants(cid);
                 const snap = await loadAssignmentSnapshot(cid);
                 const { result, snap: after } = await simulateSweep(snap);
                 const was = new Map(snap.people.map(p => [p.id, p.room_id]));
@@ -7092,12 +7252,12 @@ exports.init = async function (wordjs) {
             frozenRows: () => db.all(`SELECT id, name, lodging_status FROM ${T.locations} WHERE conference_id = ? AND ${frozenSql} ORDER BY name`, [conferenceId]),
             delegatedLocations: () => delegatedLocations(conferenceId),
             // A location's attendees still without a bed (also the overflow's participants).
-            participants: (lid) => db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND location_id = ? AND room_id IS NULL AND ${occupiedSql()} AND ${lodgingSql()} ORDER BY id`, [conferenceId, lid]),
+            participants: (lid) => db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND location_id = ? AND room_id IS NULL AND ${occupiedSql()} AND ${lodgingSql()} AND ${BED_SQL()} ORDER BY id`, [conferenceId, lid]),
             // The pool scope's: no location, or a location with no bed of its own that is not frozen.
-            poolParticipants: () => db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND room_id IS NULL AND ${occupiedSql()} AND ${lodgingSql()} AND (location_id IS NULL OR location_id NOT IN (SELECT DISTINCT location_id FROM ${T.rooms} WHERE location_id IS NOT NULL )) AND (location_id IS NULL OR location_id NOT IN (${SHARE_LOCATIONS_SQL()} )) AND (location_id IS NULL OR location_id NOT IN (SELECT id FROM ${T.locations} WHERE ${frozenSql} )) ORDER BY id`, [conferenceId]),
+            poolParticipants: () => db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND room_id IS NULL AND ${occupiedSql()} AND ${lodgingSql()} AND ${BED_SQL()} AND (location_id IS NULL OR location_id NOT IN (SELECT DISTINCT location_id FROM ${T.rooms} WHERE location_id IS NOT NULL )) AND (location_id IS NULL OR location_id NOT IN (${SHARE_LOCATIONS_SQL()} )) AND (location_id IS NULL OR location_id NOT IN (SELECT id FROM ${T.locations} WHERE ${frozenSql} )) ORDER BY id`, [conferenceId]),
             // A scope's rooms: every pool room (null), or a location's whole and shared rooms.
             scopeRooms: (lid) => { const s = inRooms(lid); return db.all(`SELECT r.*, h.name as hotel_name, h.priority AS hotel_priority FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE h.conference_id = ? AND ${s.sql} ORDER BY ${lid == null ? 'r.id' : 'h.id, r.id'}`, s.params); },
-            scopeOccupants: (lid) => { const s = inRooms(lid); return db.all(`SELECT i.* FROM ${T.inscriptions} i WHERE i.room_id IN (SELECT r.id FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE h.conference_id = ? AND ${s.sql} ) ORDER BY i.id`, s.params); },
+            scopeOccupants: (lid) => { const s = inRooms(lid); return db.all(`SELECT i.* FROM ${T.inscriptions} i WHERE ${BED_SQL('i.')} AND i.room_id IN (SELECT r.id FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE h.conference_id = ? AND ${s.sql} ) ORDER BY i.id`, s.params); },
             shares: (roomIds) => sharesByRoom(roomIds),
             lockFields: () => shareLockFields(conferenceId),
             flush: async (placements) => {
@@ -7111,13 +7271,13 @@ exports.init = async function (wordjs) {
                 if (!ids.length) return out;
                 const marks = ids.map(() => '?').join(', ');
                 const counts = await db.all(
-                    `SELECT location_id, COUNT(*) AS n FROM ${T.inscriptions} WHERE conference_id = ? AND room_id IS NULL AND ${occupiedSql()} AND ${lodgingSql()} AND location_id IN (${marks}) GROUP BY location_id`,
+                    `SELECT location_id, COUNT(*) AS n FROM ${T.inscriptions} WHERE conference_id = ? AND room_id IS NULL AND ${occupiedSql()} AND ${lodgingSql()} AND ${BED_SQL()} AND location_id IN (${marks}) GROUP BY location_id`,
                     [conferenceId, ...ids]);
                 for (const c of counts) out.set(Number(c.location_id), Number(c.n) || 0);
                 return out;
             },
             reportRooms: () => db.all(`SELECT r.id, r.room_number, r.location_id FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE h.conference_id = ? ORDER BY h.name, r.room_number, r.id`, [conferenceId]),
-            placed: () => db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND room_id IS NOT NULL ORDER BY id`, [conferenceId]),
+            placed: () => db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND room_id IS NOT NULL AND ${BED_SQL()} ORDER BY id`, [conferenceId]),
         };
     }
     // ── the engine's view of the rules and its grouping (2.20.0) ─────────────────────────────────────
@@ -7943,7 +8103,8 @@ exports.init = async function (wordjs) {
             reportOrder: reportOrder.map(r => Number(r.id)),
             roomBeds: roomBeds.map(b => ({ id: Number(b.id), room_id: Number(b.room_id), location_id: Number(b.location_id), beds: Number(b.beds) || 0 })),
             // Whoever said they need no lodging and holds no bed is nobody's to place (dbAssignmentIo's lodgingSql).
-            people: people.filter(p => p.room_id != null || needsLodging(p)).map(p => ({ ...p, id: Number(p.id), room_id: p.room_id == null ? null : Number(p.room_id), location_id: p.location_id == null ? null : Number(p.location_id) })),
+            // «Bebés sin cama» (2.36.44): an infant is nobody's to place and takes no bed — they follow their carer.
+            people: people.filter(p => takesBed(p) && (p.room_id != null || needsLodging(p))).map(p => ({ ...p, id: Number(p.id), room_id: p.room_id == null ? null : Number(p.room_id), location_id: p.location_id == null ? null : Number(p.location_id) })),
         };
     }
     const cloneSnapshot = (s) => ({ ...s, rooms: s.rooms.map(r => ({ ...r })), roomBeds: s.roomBeds.map(b => ({ ...b })), people: s.people.map(p => ({ ...p })) });
@@ -9364,7 +9525,7 @@ exports.init = async function (wordjs) {
             `SELECT i.id, i.location_id, i.room_id, i.room_locked, r.location_id AS room_location_id
              FROM ${T.inscriptions} i JOIN ${T.rooms} r ON r.id = i.room_id JOIN ${T.hotels} h ON h.id = r.hotel_id
              JOIN ${T.locations} l ON l.id = i.location_id
-             WHERE h.conference_id = ? AND i.conference_id = ? AND i.location_id IS NOT NULL AND (i.status IS NULL OR i.status != 'cancelled')`, [cid, cid]);
+             WHERE h.conference_id = ? AND i.conference_id = ? AND i.location_id IS NOT NULL AND (i.status IS NULL OR i.status != 'cancelled') AND ${BED_SQL('i.')}`, [cid, cid]);
         const delegatedIds = new Set((await delegatedLocations(cid)).map(l => Number(l.id)));
         const draft = new Set((await db.all(`SELECT id, lodging_status FROM ${T.locations} WHERE conference_id = ?`, [cid]))
             .filter(l => !isFrozen(l) && (arranged || delegatedIds.has(Number(l.id)))).map(l => Number(l.id)));
@@ -9516,7 +9677,7 @@ exports.init = async function (wordjs) {
             const named = nameRoleCols.map(c => (p[c] == null ? '' : String(p[c]).trim())).filter(Boolean).join(' ');
             return named || personName(p, nameFallbackCols);
         };
-        const attendeeCols = [...new Set(['id', 'first_name', 'last_name', 'gender', 'family_group', 'room_locked', ...(forAdmin ? ['status'] : []), ...fields.map(f => f.name)])];
+        const attendeeCols = [...new Set(['id', 'first_name', 'last_name', 'gender', 'family_group', 'room_locked', 'no_bed', ...(forAdmin ? ['status'] : []), ...fields.map(f => f.name)])];
         // No «Género» field in the form (2.16.0: every field is optional) → no gender at all, so a value left
         // in the column by a deleted field never drives the gender hints of the lodging boards.
         const hasGender = fields.some(f => f.name === 'gender');
@@ -9530,7 +9691,7 @@ exports.init = async function (wordjs) {
         };
         // A room the location SHARES (2.18.0) is part of its arrangement too: `share_beds` are its beds there.
         const roomRows = await db.all(
-            `SELECT r.*, h.name AS hotel_name, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id) AS occupied,
+            `SELECT r.*, h.name AS hotel_name, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) AS occupied,
                     (SELECT b.beds FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?) AS share_beds
              FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id
              WHERE (r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b2 WHERE b2.room_id = r.id AND b2.location_id = ?)) AND h.conference_id = ?
@@ -10090,7 +10251,7 @@ exports.init = async function (wordjs) {
         if (roomId == null) return false;
         const r = await db.get(
             `SELECT r.location_id, (SELECT b.beds FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?) AS share_beds,
-                    (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND i.location_id = ?) AS own
+                    (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND i.location_id = ? AND ${BED_SQL('i.')}) AS own
              FROM ${T.rooms} r WHERE r.id = ?`, [locationId, locationId, roomId]);
         return !!r && r.location_id == null && r.share_beds != null && Number(r.own) > Number(r.share_beds);
     }
@@ -10101,7 +10262,7 @@ exports.init = async function (wordjs) {
     async function portalLodgingSummary(location) {
         const row = await db.get(
             `SELECT (SELECT COUNT(*) FROM ${T.rooms} r WHERE r.location_id = ?) + (SELECT COUNT(*) FROM ${T.roomBeds} b WHERE b.location_id = ?) AS rooms_allotted,`
-            + ` (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.location_id = ? AND i.conference_id = ? AND i.room_id IS NULL AND ${occupiedSql('i.status')} AND ${lodgingSql('i.' + LODGING_FIELD)}) AS unlodged`,
+            + ` (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.location_id = ? AND i.conference_id = ? AND i.room_id IS NULL AND ${occupiedSql('i.status')} AND ${lodgingSql('i.' + LODGING_FIELD)} AND ${BED_SQL('i.')}) AS unlodged`,
             [location.id, location.id, location.id, location.conference_id]);
         return {
             lodging_status: lodgingStatusOf(location),
@@ -10256,13 +10417,14 @@ exports.init = async function (wordjs) {
                         `UPDATE ${T.inscriptions} SET room_id = NULL, room_locked = NULL WHERE id = ? AND location_id = ? AND room_id IN (${LOCATION_ROOMS_SQL()})`,
                         [ins.id, location.id, location.id, location.id]);
                     if (!r || !r.changes) throw httpError(404, 'Habitación no encontrada.');
+                    await syncInfants(Number(location.conference_id));
                     return;
                 }
                 // L's whole room, or a room L shares (2.18.0) — where only L's beds are L's to fill.
                 const room = await db.get(
-                    `SELECT r.id, r.capacity, r.location_id, r.share_lock, r.blocked, r.gender, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id) AS occupied,
+                    `SELECT r.id, r.capacity, r.location_id, r.share_lock, r.blocked, r.gender, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) AS occupied,
                             (SELECT b.beds FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?) AS share_beds,
-                            (SELECT COUNT(*) FROM ${T.inscriptions} i2 WHERE i2.room_id = r.id AND i2.location_id = ?) AS own_occupied
+                            (SELECT COUNT(*) FROM ${T.inscriptions} i2 WHERE i2.room_id = r.id AND i2.location_id = ? AND ${BED_SQL('i2.')}) AS own_occupied
                      FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id
                      WHERE r.id = ? AND (r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b2 WHERE b2.room_id = r.id AND b2.location_id = ?)) AND h.conference_id = ?`,
                     [location.id, location.id, roomId, location.id, location.id, location.conference_id]);
@@ -10270,6 +10432,7 @@ exports.init = async function (wordjs) {
                 if (!sexAllows(room, ins)) throw httpError(409, roomSexMsg(room));
                 if (ins.status === 'cancelled') throw httpError(400, 'Un participante cancelado no ocupa habitación.');
                 if (!needsLodging(ins)) throw httpError(400, NO_LODGING_MSG);
+                if ((await syncInfants(Number(location.conference_id))).infants.some(x => Number(x.person.id) === Number(ins.id))) throw httpError(409, INFANT_FOLLOWS_MSG);
                 const alreadyHere = Number(ins.room_id) === Number(room.id);
                 if (alreadyHere) return;
                 if (isBlocked(room)) throw httpError(409, HELD_ROOM_MSG);
@@ -10287,6 +10450,7 @@ exports.init = async function (wordjs) {
                     + ` AND EXISTS (SELECT 1 FROM ${T.rooms} x WHERE x.id = ? AND (x.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b WHERE b.room_id = x.id AND b.location_id = ?)))`,
                     [room.id, ins.id, location.id, location.conference_id, room.id, location.id, location.id]);
                 if (!r || !r.changes) throw httpError(404, 'Habitación no encontrada.');
+                await syncInfants(Number(location.conference_id));
             });
             res.json({ success: true });
         } catch (e) { sendError(res, e); }
