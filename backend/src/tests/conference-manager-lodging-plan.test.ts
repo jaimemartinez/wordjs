@@ -1827,3 +1827,31 @@ test('«Localidades juntas»: as many beds as people, the plan beds everyone and
         assert.strictEqual([...byRoom.values()].filter(x => x.size > 1).length, 0, `seed ${seed0}: no room mixes localities`);
     }
 });
+
+for (const swap of [false, true]) test(`«Sugerir reparto», beds short: a waiting family goes in pieces so no bed stays empty${swap ? ' — by swapping a mixed couple’s room of 3 with a pair’s room of 2' : ''} (2.36.45)`, async () => {
+    // The live case (679 waiting, 659 beds; 30 left out and 10 beds empty): mixed couples in rooms of 3, whose third
+    // bed is their family's alone under a hard gender rule; men's pairs in rooms of 2; a family of men only waiting
+    // whole (dividing it by gender changes nothing). A family the rules only PREFER together goes in pieces — each
+    // child with an adult of it — and the beds left empty take them, by a swap of rooms when that is what frees one.
+    const w = await world([['R5', 5], ['R3', 3], ['R2', 2]]);
+    await addFields(w, 'family_group');
+    await w.hardGender();
+    await w.rule({ name: 'Familia', type: 'keep_together', config: 'family_group', hard: 0, priority: 50 });
+    await kidRule(w, 1);
+    // The locations' names order them when beds are short: the room of 2 goes to the first of the couple and the pair.
+    const women = await w.loc('A Mujeres'), first = await w.loc('B'), second = await w.loc('C'), fam = await w.loc('D Familia');
+    for (let i = 0; i < 5; i++) await personF(w, { first_name: `W${i}`, gender: w.F, location_id: women });
+    const [coupleLoc, pairLoc] = swap ? [second, first] : [first, second];
+    const couple = [await personF(w, { first_name: 'AdultPadre', gender: w.M, family_group: 'Pérez', location_id: coupleLoc }),
+        await personF(w, { first_name: 'AdultMadre', gender: w.F, family_group: 'Pérez', location_id: coupleLoc })];
+    const pair = [await personF(w, { first_name: 'AdultM1', gender: w.M, location_id: pairLoc }), await personF(w, { first_name: 'AdultM2', gender: w.M, location_id: pairLoc })];
+    for (const n of ['AdultGM1', 'AdultGM2', 'KidGM1', 'KidGM2', 'TeenGM']) await personF(w, { first_name: n, gender: w.M, family_group: 'Gómez', location_id: fam });
+    const plan = await w.plan();
+    // 14 people, 10 beds: 4 without one, no bed empty, no hard rule broken.
+    assert.deepStrictEqual([plan.after.unplaced, plan.after.empty_beds, plan.after.hard], [4, 0, 0], JSON.stringify(plan.rooms));
+    ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
+    assert.deepStrictEqual(couple.map(w.roomOf), [w.room.R2, w.room.R2], 'the couple in the room of 2');
+    assert.deepStrictEqual(pair.map(w.roomOf), [w.room.R3, w.room.R3], 'the men pair in the room of 3');
+    assert.strictEqual(namesIn(w, w.room.R3).length, 3, 'with a man of the waiting family');
+    assert.strictEqual(w.gendersIn(w.room.R3).size, 1);
+});

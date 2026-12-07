@@ -6,6 +6,17 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Fixed
+- **conference-manager 2.36.45: «Sugerir reparto» no longer leaves beds empty while people wait for one.** With fewer
+  beds than people, mixed couples could end up in rooms of 3 whose third bed only their family may take under a hard
+  «separate by gender» rule. At the same time, men's or women's pairs slept in rooms of 2 and families of one sex
+  waited whole.
+  - A waiting family that the rules only prefer together now goes in pieces: each child with an adult of the family,
+    then the rest one by one, adults first.
+  - Each piece takes a free bed, or a bed freed by swapping the couple's room with the pair's.
+  - Every hard rule is still kept. In a live conference (679 waiting, 659 beds) this took the plan from 30 people
+    without a bed and 10 beds empty to 23 and 3.
+
 ### Added
 - **conference-manager 2.36.44: infants take no hotel bed and sleep in their mother's room.** A new setting in
   «Asignación», «Bebés sin cama: menores de N años» (off by default), makes people younger than N take no bed.
