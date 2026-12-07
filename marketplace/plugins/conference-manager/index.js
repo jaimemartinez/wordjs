@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.52',
+    version: '2.36.53',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -421,6 +421,8 @@ exports.init = async function (wordjs) {
             // Its place when «Sugerir reparto» hands out beds that do not reach everyone (2.21.0; NULL = after the
             // ordered ones, by name).
             'lodging_order INT',
+            // Its «Hotel preferido» (2.36.53): the plan and the automatic run put it there first; NULL = none.
+            'preferred_hotel_id INT',
             // Administration adjustments (2.17.0): the admin side changed the arrangement while it was
             // submitted / validated — when, who, and how many changes since the coordinator's last
             // submission (stampAdminAdjustment; cleared by POST /portal/lodging/submit).
@@ -1208,6 +1210,7 @@ exports.init = async function (wordjs) {
         await addColumnIfMissing(T.locations, 'lodging_opens', 'TEXT');
         await addColumnIfMissing(T.locations, 'lodging_closes', 'TEXT');
         await addColumnIfMissing(T.locations, 'lodging_order', 'INT');
+        await addColumnIfMissing(T.locations, 'preferred_hotel_id', 'INT');
         await addColumnIfMissing(T.rooms, 'share_lock', 'TEXT');
         await addColumnIfMissing(T.rooms, 'blocked', 'INT');
         // 2.36.6: who gave a room / a share of beds to a location — 'plan' («Sugerir reparto › Aplicar») or 'manual' (the
@@ -1714,6 +1717,21 @@ exports.init = async function (wordjs) {
         const n = Number(String(v).trim());
         if (!Number.isInteger(n) || n < 1 || n > 99) throw httpError(400, 'La prioridad del hotel debe ser un número de 1 a 99, o vacía.');
         return n;
+    };
+    // «HOTEL PREFERIDO» (2.36.53; the owner: «quiero asignar a una localidad para que tenga preferencia en un hotel sin
+    // asignarle manualmente habitaciones»). A location may name a hotel of its conference: «Sugerir reparto» gives it
+    // that hotel first (its rooms there before any other hotel's, and its arrangement keeps it there before fewer hotels
+    // or fewer rooms), and the automatic run puts its people there first. A preference, never a reservation: nobody
+    // else is kept out of the hotel, and whoever does not fit there goes elsewhere as usual. Location id → hotel id;
+    // with `rooms`, only a hotel the conference has rooms in.
+    const preferredHotelsOf = (locations, rooms = null) => {
+        const hotels = rooms ? new Set(rooms.map(r => Number(r.hotel_id))) : null;
+        const map = new Map();
+        for (const l of locations || []) {
+            const h = l.preferred_hotel_id == null || l.preferred_hotel_id === '' ? null : Number(l.preferred_hotel_id);
+            if (h && (!hotels || hotels.has(h))) map.set(Number(l.id), h);
+        }
+        return map;
     };
     const hotelTierOf = (rows) => {
         const ps = [...new Set((rows || []).map(r => Number(r && r.hotel_priority)).filter(n => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
@@ -4062,6 +4080,8 @@ exports.init = async function (wordjs) {
                 await db.run(`UPDATE ${T.inscriptions} SET room_id = NULL, room_locked = NULL WHERE room_id IN (SELECT id FROM ${T.rooms} WHERE hotel_id = ?)`, [id]);
                 await db.run(`DELETE FROM ${T.roomBeds} WHERE room_id IN (SELECT id FROM ${T.rooms} WHERE hotel_id = ?)`, [id]);
                 const r = await db.run(`DELETE FROM ${T.hotels} WHERE id = ?`, [id]);
+                // A «Hotel preferido» that no longer exists is no preference (2.36.53).
+                await db.run(`UPDATE ${T.locations} SET preferred_hotel_id = NULL WHERE preferred_hotel_id = ?`, [id]);
                 return r && r.changes ? stampAdminAdjustment(req, [...owners, ...sleepers].map(o => o.location_id)) : [];
             });
             res.json({ success: true, lodging_adjusted: adjusted });
@@ -7041,11 +7061,28 @@ exports.init = async function (wordjs) {
     };
     // The locations' order for «Sugerir reparto» when the beds do not reach everyone (2.21.0): { conference_id,
     // location_ids } — that order first; a location left out goes after them, by name. Hospedaje › gestionar.
+    // The same route sets a location's «Hotel preferido» (2.36.53, see preferredHotelsOf; one route, the plugin's route
+    // budget): { conference_id, preferred_hotel: { location_id, hotel_id | null } }. Nothing is recalculated: the next
+    // «Sugerir reparto» or automatic assignment uses it. Each location's preference is in GET /locations.
     http.route('post', '/assignment/location-order', { auth: true }, async (req, res) => {
         if (!await allow(req, res, 'lodging', 'manage')) return;
         const cid = positiveInt((req.body || {}).conference_id);
         const ids = (req.body || {}).location_ids;
         if (!cid) return res.status(400).json({ error: 'Missing conference_id' });
+        const pref = (req.body || {}).preferred_hotel;
+        if (pref !== undefined) {
+            const lid = positiveInt(pref && pref.location_id);
+            const clear = !pref || pref.hotel_id === null || pref.hotel_id === undefined || pref.hotel_id === '';
+            const hid = clear ? null : positiveInt(pref.hotel_id);
+            if (!lid) return res.status(400).json({ error: 'Missing location_id' });
+            if (!clear && !hid) return res.status(400).json({ error: 'Hotel inválido.' });
+            try {
+                if (!await db.get(`SELECT id FROM ${T.locations} WHERE id = ? AND conference_id = ?`, [lid, cid])) return res.status(404).json({ error: 'Localidad no encontrada.' });
+                if (hid && !await db.get(`SELECT id FROM ${T.hotels} WHERE id = ? AND conference_id = ?`, [hid, cid])) return res.status(404).json({ error: 'Hotel no encontrado.' });
+                await db.run(`UPDATE ${T.locations} SET preferred_hotel_id = ? WHERE id = ?`, [hid, lid]);
+                return res.json({ success: true, location_id: lid, preferred_hotel_id: hid });
+            } catch (e) { return sendError(res, e); }
+        }
         if (!Array.isArray(ids) || ids.length > 2000) return res.status(400).json({ error: 'location_ids debe ser una lista de localidades.' });
         try {
             const mine = new Set((await db.all(`SELECT id FROM ${T.locations} WHERE conference_id = ?`, [cid])).map(l => Number(l.id)));
@@ -7263,6 +7300,7 @@ exports.init = async function (wordjs) {
             scopeOccupants: (lid) => { const s = inRooms(lid); return db.all(`SELECT i.* FROM ${T.inscriptions} i WHERE ${BED_SQL('i.')} AND i.room_id IN (SELECT r.id FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE h.conference_id = ? AND ${s.sql} ) ORDER BY i.id`, s.params); },
             shares: (roomIds) => sharesByRoom(roomIds),
             lockFields: () => shareLockFields(conferenceId),
+            preferredHotels: async () => preferredHotelsOf(await db.all(`SELECT l.id, l.preferred_hotel_id FROM ${T.locations} l JOIN ${T.hotels} h ON h.id = l.preferred_hotel_id WHERE l.conference_id = ? AND h.conference_id = ?`, [conferenceId, conferenceId])),
             flush: async (placements) => {
                 const writes = [];
                 // Never a «Requiere hospedaje: No» (2.31.0), whatever chose them: the write itself refuses.
@@ -7474,6 +7512,8 @@ exports.init = async function (wordjs) {
         // scope at all.
         const roomShares = await io.shares(roomRows.map(r => r.id));
         const lockFields = await io.lockFields();
+        // «Hotel preferido» (2.36.53): location id → hotel id.
+        const prefHotel = io.preferredHotels ? await io.preferredHotels() : new Map();
         const tierOf = hotelTierOf(roomRows);
         const rooms = roomRows.map(r => {
             const occupants = occByRoom.get(r.id) || [];
@@ -7747,6 +7787,10 @@ exports.init = async function (wordjs) {
                     };
                     for (let group of groups) {
                         group = toFamilyHotels(group, ownBin);
+                        // Its «Hotel preferido» (2.36.53) next: its rooms there with people first, then its free ones;
+                        // what does not fit there takes the usual way.
+                        const ph = group.length && group[0].people[0] && group[0].people[0].location_id != null ? prefHotel.get(Number(group[0].people[0].location_id)) : null;
+                        if (ph != null) group = intoHotel(ph, group, ownBin, false);
                         const partial = partialRooms();
                         if (partial.length) {
                             const res = pack.packInto(group, partial, ownBin, costBin);
@@ -7889,7 +7933,13 @@ exports.init = async function (wordjs) {
             }
             // `lower` (2.36.30): people in hotels of a lower priority — 0 whenever no hotel has one.
             const spread = [...famHotels.values()].filter(h => h.size > 1).length;
-            return [hard, participants.length - st.assignedCount, lower, spread, mixed, used, empty, soft];
+            // «Hotel preferido» (2.36.53): people of a location with one sleeping in another hotel — 0 without preferences.
+            let away = 0;
+            if (prefHotel.size) for (const room of st.rooms) for (const o of room.occupants) {
+                const h = o.location_id == null ? null : prefHotel.get(Number(o.location_id));
+                if (h != null && room.hotel_id != null && Number(room.hotel_id) !== h) away++;
+            }
+            return [hard, participants.length - st.assignedCount, lower, away, spread, mixed, used, empty, soft];
         };
         const lexLess = (a, b) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] < b[k]; return false; };
         let chosen = null;
@@ -8122,7 +8172,7 @@ exports.init = async function (wordjs) {
         const [rules, fieldNames, locations, rooms, reportOrder, people] = await Promise.all([
             db.all(`SELECT * FROM ${T.rules} WHERE conference_id = ? ORDER BY priority DESC, id ASC`, [conferenceId]),
             ruleFieldNames(conferenceId),
-            db.all(`SELECT id, name, lodging_status, lodging_order FROM ${T.locations} WHERE conference_id = ? ORDER BY name`, [conferenceId]),
+            db.all(`SELECT id, name, lodging_status, lodging_order, preferred_hotel_id FROM ${T.locations} WHERE conference_id = ? ORDER BY name`, [conferenceId]),
             db.all(`SELECT r.*, h.name AS hotel_name, h.priority AS hotel_priority FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE h.conference_id = ? ORDER BY r.id`, [conferenceId]),
             db.all(`SELECT r.id FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id WHERE h.conference_id = ? ORDER BY h.name, r.room_number, r.id`, [conferenceId]),
             db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? ORDER BY id`, [conferenceId]),
@@ -8184,6 +8234,7 @@ exports.init = async function (wordjs) {
             scopeRooms: async (lid) => roomsOf(lid).sort(lid == null ? byId : (a, b) => Number(a.hotel_id) - Number(b.hotel_id) || a.id - b.id).map(r => ({ ...r })),
             scopeOccupants: async (lid) => { const ids = new Set(roomsOf(lid).map(r => r.id)); return s.people.filter(p => p.room_id != null && ids.has(p.room_id)).map(p => ({ ...p })); },
             lockFields: async () => lockFieldsOf(s.rules, s.fieldNames),
+            preferredHotels: async () => preferredHotelsOf(s.locations, s.rooms),
             shares: async (roomIds) => {
                 const want = new Set((roomIds || []).map(Number));
                 const map = new Map();
@@ -8339,7 +8390,15 @@ exports.init = async function (wordjs) {
             locsIn.get(p.room_id).add(p.location_id == null ? null : Number(p.location_id));
         }
         const mixed = [...locsIn.values()].filter(s => s.size > 1).length;
-        return [m.hard, m.unplaced, lower, spread, mixed, m.rooms, m.empty_beds, m.soft];
+        // «Hotel preferido» (2.36.53): people of a location with one sleeping in another hotel — 0 without preferences.
+        const pref = preferredHotelsOf(S.locations, S.rooms);
+        let away = 0;
+        if (pref.size) for (const p of S.people) {
+            if (p.room_id == null || p.location_id == null || !counted(p) || (p.status != null && p.status === 'cancelled')) continue;
+            const h = pref.get(Number(p.location_id)), room = roomById.get(p.room_id);
+            if (h != null && room && Number(room.hotel_id) !== h) away++;
+        }
+        return [m.hard, m.unplaced, lower, away, spread, mixed, m.rooms, m.empty_beds, m.soft];
     };
     const sweepLess = (a, b) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] < b[k]; return false; };
     // What the automatic assignment (the admin's conference-wide run) would do on `snap` — on a copy; returns
@@ -8559,6 +8618,9 @@ exports.init = async function (wordjs) {
         // pieces between hotels while that puts their locations in fewer. With one hotel nothing changes.
         const homeOf = new Map();
         const freeBy = new Map();
+        // «Hotel preferido» (2.36.53): location id → hotel id, only a hotel with rooms in this conference.
+        const prefOf = preferredHotelsOf(snap.locations, snap.rooms);
+        const prefHotelOf = (g) => (g && g.id != null && prefOf.has(g.id) ? prefOf.get(g.id) : null);
         // The rooms that plan gives each location (room id → location id): theirs first, never another's.
         const reservedFor = new Map();
         let homesPlanned = false;
@@ -8575,10 +8637,14 @@ exports.init = async function (wordjs) {
             for (const x of inventory) tierBy.set(x.hotel, Math.min(tierBy.has(x.hotel) ? tierBy.get(x.hotel) : Infinity, x.room.tier || 0));
             const roomHotel = new Map(snap.rooms.map(r => [r.id, Number(r.hotel_id)]));
             const itemsOf = (g) => g.classes.flatMap(cls => cls.parts.flatMap(whole => piecesOf(whole).map(part => ({ people: part.people, group: part.group, size: part.size, g }))));
-            const order = groups.filter(g => g.id != null).sort((a, b) => b.people.length - a.people.length || rankOfGroup.get(a.id) - rankOfGroup.get(b.id));
+            // The locations with a «Hotel preferido» first (2.36.53), so their hotel still has rooms for them.
+            const order = groups.filter(g => g.id != null).sort((a, b) => (prefHotelOf(a) == null ? 1 : 0) - (prefHotelOf(b) == null ? 1 : 0) || b.people.length - a.people.length || rankOfGroup.get(a.id) - rankOfGroup.get(b.id));
             for (const g of order) {
                 const sleeps = new Set(probe.people.filter(p => p.room_id != null && p.location_id === g.id && live(p)).map(p => roomHotel.get(p.room_id)));
                 const mine = (h) => (sleeps.has(h) ? 0 : 1);
+                // Its preferred hotel before any other, whole or not (2.36.53).
+                const ph = prefHotelOf(g);
+                const away = (h) => (ph != null && h !== ph ? 1 : 0);
                 const hotelsOf = [];
                 let rest = itemsOf(g);
                 while (rest.length) {
@@ -8591,7 +8657,7 @@ exports.init = async function (wordjs) {
                         const used = [...new Set(res.placed.map(([, b]) => b))];
                         const spare = used.reduce((n, b) => n + b.x.cap, 0) - held;
                         const whole = res.left.length === 0;
-                        const key = whole ? [0, mine(h), tierBy.get(h) || 0, spare, h] : [1, mine(h), -held, spare, h];
+                        const key = whole ? [away(h), 0, mine(h), tierBy.get(h) || 0, spare, h] : [away(h), 1, mine(h), -held, spare, h];
                         if (!best || lexLess(key, best.key)) best = { h, res, used, key };
                     }
                     if (!best) break;
@@ -8627,6 +8693,18 @@ exports.init = async function (wordjs) {
             }
             let n = 0;
             for (const m of by.values()) if (m.size === 2) { const [x, y] = [...m.values()]; if (Math.min(x, y) === 1 && Math.max(x, y) >= 2) n++; }
+            return n;
+        };
+        // People of a location with a «Hotel preferido» sleeping in another hotel (the touched people; 2.36.53).
+        const prefAwayOf = (S) => {
+            if (!prefOf.size) return 0;
+            const hotelOfRoom = new Map(S.rooms.map(r => [r.id, Number(r.hotel_id)]));
+            let n = 0;
+            for (const p of S.people) {
+                if (p.room_id == null || p.location_id == null || !isTouched(p)) continue;
+                const h = prefOf.get(Number(p.location_id));
+                if (h != null && hotelOfRoom.get(p.room_id) !== h) n++;
+            }
             return n;
         };
         // How many hotels more than one the locations sleep in (the touched people of an arrangement).
@@ -9277,8 +9355,11 @@ exports.init = async function (wordjs) {
                                 if (b === a || b.hotel === a.hotel) continue;
                                 const ub = usedOf.get(b);
                                 const p1 = dPairs(P.g.id, a.hotel, b.hotel, P.size), q1 = dSq(P.g.id, a.hotel, b.hotel, P.size);
+                                // Never out of a location's «Hotel preferido» (2.36.53).
+                                if (prefHotelOf(P.g) === a.hotel) continue;
                                 for (const Q of [none, ...pieces.get(b)]) {
                                     if (Q.g === P.g) continue;
+                                    if (Q.g && prefHotelOf(Q.g) === b.hotel) continue;
                                     if (ub - Q.size + P.size > b.cap || ua - P.size + Q.size > a.cap) continue;
                                     const dp = p1 + (Q.g ? dPairs(Q.g.id, b.hotel, a.hotel, Q.size) : 0);
                                     if (dp > 0) continue;
@@ -9308,7 +9389,7 @@ exports.init = async function (wordjs) {
                 const need = used(b);
                 const owners = groupsIn(b);
                 // Never to another hotel when that takes a family away from the rest of it (2.36.32).
-                const stay = b.members.some(m => famHotels(famOfItem(m), b).has(b.hotel));
+                const stay = b.members.some(m => famHotels(famOfItem(m), b).has(b.hotel)) || owners.some(g => prefHotelOf(g) === b.hotel);
                 const swap = inventory.filter(x => !taken.has(x.room.id) && x.cap >= need && x.cap < b.cap && (!stay || x.hotel === b.hotel))
                     .sort((x, y) => x.cap - y.cap || (x.hotel === b.hotel ? 0 : 1) - (y.hotel === b.hotel ? 0 : 1)
                         || (owners.some(g => prevOwners(x.room.id).includes(g.id)) ? 0 : 1) - (owners.some(g => prevOwners(y.room.id).includes(g.id)) ? 0 : 1)
@@ -9409,7 +9490,7 @@ exports.init = async function (wordjs) {
             // Beds short: someone is left out whatever the plan; only a broken hard rule is worth another attempt.
             const trouble = groups.filter(g => (!shortage && outOf(g) > 0) || m.audit.hard.some(v => (v.room_id != null ? inRoom(v.room_id).has(g.id) : (v.location_ids || []).includes(g.id))));
             // Beds short: the locations in order — fewer without a bed in an earlier one wins before rooms and empty beds.
-            const score = [m.hard, m.unplaced, ...(shortage ? [strayOf(done), ...groups.map(outOf)] : []), hotelSpreadOf(done), m.rooms, m.empty_beds];
+            const score = [m.hard, m.unplaced, ...(shortage ? [strayOf(done), ...groups.map(outOf)] : []), prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds];
             if (!best || lexLess(score, best.score)) best = { ...a, m, done, score };
             if (!trouble.length) break;
             let raised = false;
@@ -9440,7 +9521,7 @@ exports.init = async function (wordjs) {
         const runExact = async (how) => {
             const a = attempt(new Map(), how);
             const { done, m } = await settle(a.cand);
-            return { ...a, m, done, score: [m.hard, m.unplaced, hotelSpreadOf(done), m.rooms, m.empty_beds] };
+            return { ...a, m, done, score: [m.hard, m.unplaced, prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds] };
         };
         if (!shortage && best.m.unplaced > 0) {
             for (const how of ['grouped', 'flat']) exactRuns.push(await runExact(how));
@@ -9637,7 +9718,7 @@ exports.init = async function (wordjs) {
         const movesOf = (c) => { const at = new Map(c.done.people.map(p => [p.id, p.room_id])); return movedIds.filter(x => at.get(x.inscription_id) !== x.room_id).length; };
         const outToday = (g) => today.done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
         const todayC = { today: true, cand: original, done: today.done, m: today.m, plannedRooms: [], placements: [],
-            score: [today.m.hard, today.m.unplaced, ...(shortage ? [strayOf(today.done), ...groups.map(outToday)] : []), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
+            score: [today.m.hard, today.m.unplaced, ...(shortage ? [strayOf(today.done), ...groups.map(outToday)] : []), prefAwayOf(today.done), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
         const orToday = (c, key) => {
             if (offAllotOf(todayC) > offAllotOf(c)) return c;
             const kt = key(todayC), kc = key(c);

@@ -6,6 +6,17 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **conference-manager 2.36.53: «Hotel preferido» per location.** A new card in «Asignación» lets the administrator
+  give a location a preferred hotel without allotting it rooms by hand.
+  - «Sugerir reparto» gives the location rooms in that hotel before any other. Its arrangement keeps the location
+    there before using fewer hotels or fewer rooms. Its rooms there are never traded away to gather other locations.
+  - The automatic assignment puts its people in that hotel first, and among its strategies prefers the one that
+    keeps them there.
+  - It is a preference, not a reservation: no room is given to the location, other locations may use the beds left
+    over, and whoever does not fit goes to another hotel as usual.
+  - Saving recalculates nothing. Deleting the hotel clears the preference.
+
 ### Changed
 - **conference-manager 2.36.52: the bed freed by hand stays free.** 2.36.51 only released a location's beds in a room
   when it had been the minority there, and gave them to the one location left in the room. In a room of two with one
