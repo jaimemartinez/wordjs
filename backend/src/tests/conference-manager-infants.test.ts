@@ -33,7 +33,7 @@ async function world() {
     const person = async (first_name: string, gender: string, age: number, family_group = '') =>
         ok(await p.call('post', '/inscriptions', { body: { conference_id: cid, first_name, gender, age, family_group, location_id: norte } }), first_name).id as number;
     const roomOf = (id: number) => (p.one(`SELECT room_id FROM ${T('inscriptions')} WHERE id = ?`, id) || {}).room_id ?? null;
-    const inRoom = (rid: number) => p.all(`SELECT id FROM ${T('inscriptions')} WHERE room_id = ? ORDER BY id`, rid).map((r: any) => Number(r.id));
+    const inRoom = (rid: number) => p.q(`SELECT id FROM ${T('inscriptions')} WHERE room_id = ? ORDER BY id`, rid).map((r: any) => Number(r.id));
     return { p, cid, norte, sol, r201, r202, r203, person, roomOf, inRoom };
 }
 
