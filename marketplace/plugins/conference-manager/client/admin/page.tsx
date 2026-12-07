@@ -2032,7 +2032,7 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
         <div
             data-room-tile={room.id}
             className={`
-            group/room rounded-3xl border-2 transition-all duration-300 relative overflow-hidden
+            group/room rounded-3xl border-2 transition-all duration-300 relative overflow-hidden flex flex-col
             ${selected
                 ? 'bg-indigo-50 border-indigo-500 shadow-lg'
                 : isFull
@@ -2043,10 +2043,10 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
             {isFull && <div className="absolute inset-0 bg-rose-50/10 pointer-events-none"></div>}
             <Body
                 {...bodyProps}
-                className={`relative w-full h-full text-left p-4 sm:p-5 ${onSplit || onDelete || onEdit ? 'pb-12 sm:pb-14' : ''} flex flex-col justify-between gap-3 min-h-[9rem] rounded-3xl ${onActivate ? 'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-200' : ''}`}
+                className={`relative w-full flex-1 text-left p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[9rem] ${onSplit || onDelete || onEdit ? 'rounded-t-3xl' : 'rounded-3xl'} ${onActivate ? 'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-200' : ''}`}
             >
-                {/* The buttons sit in one row along the bottom (2.36.56: in the top corner they hid the room number of a
-                    narrow tile, and a column there read badly); the tile's bottom padding keeps everything clear of them. */}
+                {/* The buttons live in the tile's own footer, under the beds bar (2.36.56: the owner — in the corner they hid
+                    the room number, over the bar they looked hidden); always shown, each in its colour. */}
                 <div className="flex justify-between items-start gap-2 w-full">
                     <div className="min-w-0">
                         <span className="font-black text-xl text-gray-900 italic tracking-tighter break-words">{room.room_number}</span>
@@ -2141,35 +2141,35 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
                     </div>
                 </div>
             </Body>
-            {(onEdit || onSplit || onDelete) && <div className="absolute bottom-3 right-4 sm:bottom-4 sm:right-5 z-10 flex items-center gap-1" data-room-actions="">
-                {/* «Editar habitación» (2.36.55): its number, beds, sex and notes — first in the row, then «Repartir camas» and the bin. */}
+            {(onEdit || onSplit || onDelete) && <div className="relative z-10 flex items-center justify-end gap-1.5 px-3 py-2 border-t border-gray-100 bg-gray-50/60" data-room-actions="">
+                {/* «Editar habitación» (2.36.55): its number, beds, sex and notes — then «Repartir camas» and the bin. */}
                 {onEdit && <button
                     type="button"
                     onClick={onEdit}
                     title={tx('room.edit', 'Editar habitación')}
                     aria-label={`${tx('room.edit', 'Editar habitación')} ${room.room_number}`}
                     data-room-edit={room.id}
-                    className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-gray-300 hover:text-blue-600 hover:bg-blue-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 [@media(hover:none)]:opacity-100`}
+                    className="min-h-[36px] min-w-[36px] shrink-0 rounded-xl flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
                 >
-                    <i className="fa-solid fa-pen text-[9px]" aria-hidden="true"></i>
+                    <i className="fa-solid fa-pen text-xs" aria-hidden="true"></i>
                 </button>}
                 {onSplit && <button
                     type="button"
                     onClick={onSplit}
                     title={t('beds.split.open') || 'Repartir camas'}
                     aria-label={`${t('beds.split.open') || 'Repartir camas'} ${room.room_number}`}
-                    className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 [@media(hover:none)]:opacity-100`}
+                    className="min-h-[36px] min-w-[36px] shrink-0 rounded-xl flex items-center justify-center bg-violet-50 text-violet-600 hover:bg-violet-600 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
                 >
-                    <i className="fa-solid fa-people-arrows text-[10px]" aria-hidden="true"></i>
+                    <i className="fa-solid fa-people-arrows text-xs" aria-hidden="true"></i>
                 </button>}
                 {onDelete && <button
                     type="button"
                     onClick={onDelete}
                     title={t('delete.room') || 'Eliminar habitación'}
                     aria-label={`${t('delete.room') || 'Eliminar habitación'} ${room.room_number}`}
-                    className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-gray-300 hover:text-rose-600 hover:bg-rose-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 [@media(hover:none)]:opacity-100"
+                    className="min-h-[36px] min-w-[36px] shrink-0 rounded-xl flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
                 >
-                    <i className="fa-solid fa-trash-can text-[9px]" aria-hidden="true"></i>
+                    <i className="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
                 </button>}
             </div>}
         </div>

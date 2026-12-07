@@ -33,9 +33,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
     every pool room matched every location.
 
 ### Changed
-- **conference-manager 2.36.56: a room's buttons in one row.** The pencil, «Repartir camas» and the bin now sit side
-  by side along the bottom of the room's tile, under its beds bar, instead of stacked in a column on the right. The
-  room's number and names keep the tile's full width.
+- **conference-manager 2.36.56: a room's buttons in the tile's footer.** The pencil, «Repartir camas» and the bin now
+  sit side by side in their own footer under the beds bar, instead of stacked over the tile's right edge. They are
+  always shown and each has its colour (blue, violet, red), so they never cover the room's number, names or bar.
 
 ### Fixed
 - **conference-manager 2.36.54: «Sugerir reparto» after «Limpiar» and «Aplicar» on a large conference.**

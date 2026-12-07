@@ -27,13 +27,18 @@ describe('«Editar habitación»', () => {
         expect(PAGE).toMatch(/const openEditRoom = \(room: Room, hotelId: number\) => \{[\s\S]*?setEditRoomId\(Number\(room\.id\)\);[\s\S]*?setIsBulk\(false\);[\s\S]*?room_number: room\.room_number, capacity: room\.capacity/);
     });
 
-    it('the tile buttons sit in one row along the bottom (2.36.56), none placed on its own', () => {
+    it('the tile buttons sit in the tile footer, under the beds bar: always shown, coloured, never over the content (2.36.56)', () => {
         const row = TILE.slice(TILE.indexOf('data-room-actions'), TILE.lastIndexOf('</div>}'));
-        expect(TILE).toContain('<div className="absolute bottom-3 right-4 sm:bottom-4 sm:right-5 z-10 flex items-center gap-1" data-room-actions="">');
+        expect(TILE).toContain('<div className="relative z-10 flex items-center justify-end gap-1.5 px-3 py-2 border-t border-gray-100 bg-gray-50/60" data-room-actions="">');
         for (const b of ['onClick={onEdit}', 'onClick={onSplit}', 'onClick={onDelete}']) expect(row).toContain(b);
+        // No hover-only buttons and no button placed over the tile.
+        expect(row).not.toContain('opacity-0');
         expect(row).not.toMatch(/className=\{?[`"]absolute/);
-        expect(TILE).toContain("${onSplit || onDelete || onEdit ? 'pb-12 sm:pb-14' : ''}");
-        expect(TILE).not.toContain('pr-11 sm:pr-12');
+        for (const tone of ['blue', 'violet', 'rose']) expect(row).toContain(`bg-${tone}-50 text-${tone}-600 hover:bg-${tone}-600 hover:text-white`);
+        // The tile is a column: the body takes the room, the footer follows it.
+        expect(TILE).toContain('relative overflow-hidden flex flex-col');
+        expect(TILE).toContain("relative w-full flex-1 text-left p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[9rem] ${onSplit || onDelete || onEdit ? 'rounded-t-3xl' : 'rounded-3xl'} ");
+        expect(TILE).not.toContain('pb-12 sm:pb-14');
     });
 
     it('editing saves with updateRoom, never creates, and shows no bulk mode', () => {
