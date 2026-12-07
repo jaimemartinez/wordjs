@@ -130,4 +130,29 @@ describe('«Hospedaje» search and the review board filter', () => {
             for (const lang of ['es', 'en', 'pt'] as const) expect((translations as any)[lang][key], `${lang} ${key}`).toBeTruthy();
         }
     });
+
+    it('«Acomodación» (Asignación): search placed attendees from the hotels list, honouring the location filter, which hides hotels without its rooms', () => {
+        const EX = fs.readFileSync(path.join(CM, 'admin/LodgingExplorer.tsx'), 'utf8');
+        expect(EX).toContain('const placed = useMemo(() => searchLodging(hotelList, idx, nameOf, placedQ, 50, placedLoc), [hotelList, idx, nameOf, placedQ, placedLoc]);');
+        expect(EX).toContain('data-explorer-placed-input=""');
+        expect(EX).toContain('onClick={() => openRoom(hit.roomId)} data-explorer-placed-hit={hit.id}');
+        expect(EX).toContain('{hotelList.filter(h => !viewFilters.location || (h.rooms || []).some(r => roomMatches(r, locationOnly, deps) && hasPeopleOf(r))).map(h => (');
+        // «Solo con personas de esta localidad»: on by default; the rooms inside a hotel follow it too.
+        expect(EX).toContain('const [onlyPeople, setOnlyPeople] = useState(true);');
+        expect(EX).toContain('filterRooms(hotel.rooms, viewFilters, deps).filter(hasPeopleOf)');
+        expect(EX).toContain('data-explorer-only-people=""');
+        for (const key of ['explorer.placed.search', 'explorer.placed.none', 'explorer.filter.only.people']) {
+            for (const lang of ['es', 'en', 'pt'] as const) expect((translations as any)[lang][key], `${lang} ${key}`).toBeTruthy();
+        }
+    });
+
+    it('the review board folds (remembered on the device) and shows a one-line summary while folded', () => {
+        expect(PAGE).toContain("const BOARD_FOLD_KEY = 'cm.reviewBoard.collapsed';");
+        expect(PAGE).toContain('onClick={toggleBoardFolded} aria-expanded={!boardFolded} data-review-board-toggle=""');
+        expect(PAGE).toContain('{!boardFolded && <>');
+        expect(PAGE).toContain('data-review-board-folded=""');
+        for (const key of ['lodging.review.board.folded', 'lodging.review.board.expand', 'lodging.review.board.collapse']) {
+            for (const lang of ['es', 'en', 'pt'] as const) expect((translations as any)[lang][key], `${lang} ${key}`).toBeTruthy();
+        }
+    });
 });

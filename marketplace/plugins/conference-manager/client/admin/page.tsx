@@ -4592,6 +4592,16 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
     // The board's filter (2.36.56): a location's name and its lodging status ('' = any).
     const [boardQuery, setBoardQuery] = useState('');
     const [boardStatus, setBoardStatus] = useState('');
+    // Minimised (2.36.56, the owner: «que se pueda minimizar»); remembered on this device.
+    const BOARD_FOLD_KEY = 'cm.reviewBoard.collapsed';
+    const [boardFolded, setBoardFolded] = useState<boolean>(() => {
+        try { return typeof window !== 'undefined' && window.localStorage.getItem(BOARD_FOLD_KEY) === '1'; } catch { return false; }
+    });
+    const toggleBoardFolded = () => setBoardFolded((v) => {
+        const next = !v;
+        try { window.localStorage.setItem(BOARD_FOLD_KEY, next ? '1' : '0'); } catch { /* private mode: not remembered */ }
+        return next;
+    });
     const [review, setReview] = useState<LodgingReview | null>(null);
     const [reviewLoading, setReviewLoading] = useState(false);
     const [returnNote, setReturnNote] = useState('');
@@ -4705,10 +4715,25 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
     if (!locations.length) return null;
     return (
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 max-sm:p-4 space-y-4" data-lodging-review-board="">
-            <div>
-                <h3 className="text-lg font-black text-gray-900">{tx('lodging.review.board', 'Revisión del hospedaje por localidad')}</h3>
-                <p className="text-xs text-gray-500 mt-1">{tx('lodging.review.board.hint', 'Lo que cada encargado acomodó y envió a validación: revísalo, valídalo, devuélvelo o reábrelo.')}</p>
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="text-lg font-black text-gray-900">{tx('lodging.review.board', 'Revisión del hospedaje por localidad')}</h3>
+                    {boardFolded ? (
+                        <p className="text-xs text-gray-500 mt-1" data-review-board-folded="">
+                            {tx('lodging.review.board.folded', '{n} localidades · {s} enviadas a validación', { n: locations.length, s: locations.filter((l) => l.lodging_status === 'submitted').length })}
+                        </p>
+                    ) : (
+                        <p className="text-xs text-gray-500 mt-1">{tx('lodging.review.board.hint', 'Lo que cada encargado acomodó y envió a validación: revísalo, valídalo, devuélvelo o reábrelo.')}</p>
+                    )}
+                </div>
+                <button type="button" onClick={toggleBoardFolded} aria-expanded={!boardFolded} data-review-board-toggle=""
+                    title={boardFolded ? tx('lodging.review.board.expand', 'Mostrar') : tx('lodging.review.board.collapse', 'Minimizar')}
+                    className="shrink-0 min-h-[40px] inline-flex items-center gap-2 px-3 rounded-xl border border-gray-100 bg-white text-[10px] font-black uppercase tracking-widest text-gray-600 hover:border-blue-400 hover:text-blue-700 transition-all">
+                    <i className={`fa-solid ${boardFolded ? 'fa-chevron-down' : 'fa-chevron-up'} text-[9px]`} aria-hidden="true"></i>
+                    {boardFolded ? tx('lodging.review.board.expand', 'Mostrar') : tx('lodging.review.board.collapse', 'Minimizar')}
+                </button>
             </div>
+            {!boardFolded && <>
             <div className="flex flex-col sm:flex-row gap-2" data-review-board-filter="">
                 <div className="relative flex-1 min-w-0">
                     <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-xs" aria-hidden="true"></i>
@@ -4772,6 +4797,7 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                     </li>
                 ))}
             </ul>
+            </>}
         {/* Lodging review modal — fed by GET /locations/:id/lodging; the admin validates / returns / reopens. */}
         {reviewLoc && (() => {
             const status = review?.location?.lodging_status || reviewLoc.lodging_status || 'draft';

@@ -24,7 +24,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   - Next to it, a location filter keeps only the rooms of that location: given to it, with beds shared to it, or
     with its people inside. It works alone or together with the search.
   - In «Asignación», «Revisión del hospedaje por localidad» can be searched by location name and filtered by
-    lodging status (draft, sent for validation, validated).
+    lodging status (draft, sent for validation, validated). It can also be minimised, which this device remembers;
+    folded, it shows how many locations there are and how many were sent for validation.
+  - In «Asignación», «Acomodación» has a search for attendees already placed on its hotels list (until now the
+    search lived inside a hotel). Each one found shows hotel and room and opens that room.
+  - In «Acomodación», picking a location now hides the hotels without its rooms. With «Solo con personas de esta
+    localidad», on by default, only the hotels and rooms where someone of that location sleeps show. Without it,
+    every pool room matched every location.
 
 ### Changed
 - **conference-manager 2.36.56: a room's buttons in one row.** The pencil, «Repartir camas» and the bin now sit side
