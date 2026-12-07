@@ -1922,3 +1922,29 @@ test('«Sugerir reparto», beds short: a bed still held for a location with nobo
     assert.strictEqual(w.roomOf(firstWoman), w.room.R1, 'the woman of A takes the other free bed');
     assert.deepStrictEqual(w.shares(w.room.R4).map((x: any) => [x.location_id, x.beds]), [[own, 4]], 'A no longer holds a bed there');
 });
+
+test('the automatic run, beds short: the last bed of a room of one location goes to someone of that location, not to a single person of another (2.36.50)', async () => {
+    // The live case: the run gave the free bed beside three women of B to a woman of A, and the fourth woman of B —
+    // her family divided by the sex rule, her husband in another hotel — stayed without a bed. The same number of
+    // people sleep either way; the bed goes to B.
+    const w = await world([['R4', 4]]);
+    ok(await w.p.call('post', '/publish', { body: { conference_id: w.cid, published: false } }), 'unpublish');
+    ok(await w.p.call('post', '/fields', { body: { conference_id: w.cid, template: 'family_group' } }), 'family field');
+    ok(await w.p.call('post', '/publish', { body: { conference_id: w.cid, published: true } }), 'publish');
+    await w.hardGender();
+    await w.rule({ name: 'Familias juntas', type: 'keep_together', config: 'family_group', hard: 0, priority: 50 });
+    const other = ok(await w.p.call('post', '/hotels', { body: { conference_id: w.cid, name: 'Lejano' } })).id as number;
+    const menRoom = ok(await w.p.call('post', '/rooms', { body: { hotel_id: other, room_number: 'H1', capacity: 1, gender: w.M } })).id as number;
+    const first = await w.loc('A Primera'), own = await w.loc('B Dueña');
+    const add = async (first_name: string, gender: string, location_id: number, family_group = '') =>
+        ok(await w.p.call('post', '/inscriptions', { body: { conference_id: w.cid, first_name, gender, location_id, family_group } }), first_name).id as number;
+    const husband = await add('BM0', w.M, own, 'Familia BF3');
+    const firstWoman = await add('AF0', w.F, first);
+    const ownWomen = [];
+    for (let i = 0; i < 3; i++) ownWomen.push(await add(`BF${i}`, w.F, own));
+    const wife = await add('BF3', w.F, own, 'Familia BF3');
+    await w.run();
+    assert.deepStrictEqual([...ownWomen, wife].map(w.roomOf), [w.room.R4, w.room.R4, w.room.R4, w.room.R4], 'the four women of B together');
+    assert.strictEqual(w.roomOf(husband), menRoom);
+    assert.strictEqual(w.roomOf(firstWoman), null, 'the woman of A waits: nobody gained or lost a bed in total');
+});

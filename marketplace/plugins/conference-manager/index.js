@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.49',
+    version: '2.36.50',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -7905,6 +7905,40 @@ exports.init = async function (wordjs) {
                 const st = runStrategy(kind);
                 st.score = scoreOf(st);
                 if (st.score[0] <= chosen.score[0] && st.score[1] < chosen.score[1]) chosen = st;
+            }
+        }
+        // THE BED OF A ROOM'S LOCATION (2.36.50, the owner's rule of 2.36.48 carried to the automatic run): when beds
+        // run short, a room this run filled with people of one location plus a single person of another gives that
+        // person's bed to someone of the room's location still waiting, if the rules allow it. Who goes out tries any
+        // other free bed; nobody gains or loses a bed in total — only whose location sleeps together.
+        if (!opts.probe && participants.length > chosen.assignedCount) ownLocationBeds(chosen);
+        function ownLocationBeds(st) {
+            const locOf = (p) => (p.location_id == null ? null : Number(p.location_id));
+            const hardGaps = (list) => companionUnmet(list).filter(r => r.hard).length;
+            const waiting = participants.filter(p => !st.placements.has(p.id) && locOf(p) != null);
+            if (!waiting.length) return;
+            for (const room of st.rooms) {
+                if (!waiting.length) break;
+                const byLoc = new Map();
+                for (const o of room.occupants) byLoc.set(locOf(o), (byLoc.get(locOf(o)) || 0) + 1);
+                if (byLoc.size !== 2) continue;
+                const [[a, na], [b, nb]] = [...byLoc];
+                const own = na >= 2 && nb === 1 ? a : nb >= 2 && na === 1 ? b : null;
+                if (own == null) continue;
+                const stray = room.occupants.find(o => locOf(o) !== own);
+                if (!stray || stray.fixed || !st.placements.has(stray.id) || stray.no_bed) continue;
+                const rest = room.occupants.filter(o => o !== stray);
+                const gapsBefore = hardGaps(room.occupants);
+                const bare = { ...room, occupants: rest };
+                const idx = waiting.findIndex(w => locOf(w) === own && compatible(bare, [w]) && hardGaps(rest.concat([w])) <= gapsBefore);
+                if (idx < 0) continue;
+                const [w] = waiting.splice(idx, 1);
+                room.occupants = rest.concat([w]);
+                st.placements.delete(stray.id);
+                st.placements.set(w.id, room.id);
+                // The one who went out: any free bed the rules allow, else they wait like w did.
+                const other = st.rooms.find(r => r !== room && freeOf(r) >= 1 && compatible(r, [stray]) && hardGaps(r.occupants.concat([stray])) <= hardGaps(r.occupants));
+                if (other) { other.occupants.push(stray); other.used++; st.placements.set(stray.id, other.id); st.assignedCount++; }
             }
         }
         const finalRooms = chosen.rooms;
