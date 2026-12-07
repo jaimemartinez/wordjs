@@ -277,10 +277,12 @@ function improve({ rooms, people, roomHard, famOf, locOf, hotelOf = () => null, 
             // A family (all of its movable people in one room, or of one sex: those with the same room now).
             const a = pick(movable), f = fam[a];
             if (f === -1) continue;
-            const from = where[a], to = pick(open);
+            // Now and then out of their beds altogether: kept only when that mends a hard rule (a child the room gives no
+            // companion — a rule broken weighs more than a bed).
+            const from = where[a], to = rand() < 0.03 ? NONE : pick(open);
             for (const m of members[f]) if (isMovable[m] && (rand() < 0.5 || where[m] === from)) { mv[n] = m; mt[n++] = to; }
         } else {
-            mv[n] = pick(movable); mt[n++] = pick(open);
+            mv[n] = pick(movable); mt[n++] = rand() < 0.03 ? NONE : pick(open);
         }
         if (tryMoves(n, T) && better()) { bestKey[0] = hardSum; bestKey[1] = unplaced; bestKey[2] = cost(); best = where.slice(); }
     }

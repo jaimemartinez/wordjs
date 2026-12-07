@@ -7,6 +7,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Fixed
+- **conference-manager 2.36.59: «Sugerir reparto» no longer puts a child without a companion in a bed.**
+  On the live conference the suggestion put two siblings with no adult in their family (a girl of 9, a boy of 13)
+  in a room for one mixed family, where no adult may join them, and listed «no se cumplió “habitación con
+  menores”». The plan placed them, and its last step had no move that takes someone out of a bed. It now does,
+  kept only when it mends a hard rule: a broken rule weighs more than a bed. The children wait, and appear in
+  «Menores sin familia enlazada» until their «Grupo familiar» names an adult. On a copy of the live conference
+  the suggestion now breaks no rule beyond the six rooms whose people are pinned by hand.
 - **conference-manager 2.36.58: «Sugerir reparto»'s last step keeps the hotel preferences and the locations' order.**
   The last step of 2.36.57 moved people between hotels without looking at them. On the live conference, after
   «Aplicar», 42 of Valledupar's 54 people slept outside their «Hotel preferido», and locations were spread over

@@ -156,6 +156,19 @@ test('lodging-improve (2.36.58): with beds short, the first locations in the ord
     assert.strictEqual(again.where.get(3), null);
 });
 
+test('lodging-improve (2.36.59): a child the room gives no companion leaves the bed — a rule outweighs a bed', () => {
+    // Two siblings with no adult in their family, in a room of their own: «Requiere acompañante» is broken there and
+    // no bed elsewhere keeps it. The step takes them out rather than keep the rule broken.
+    const people: Person[] = [{ id: 1, sex: 'F', fam: 'K', kid: true }, { id: 2, sex: 'M', fam: 'K', kid: true }, { id: 3, sex: 'F' }, { id: 4, sex: 'F' }];
+    const res = run(people, [{ id: 10, capacity: 3 }, { id: 20, capacity: 2 }], { 1: 10, 2: 10, 3: 20, 4: 20 });
+    assert.strictEqual(res.before.hard, 1);
+    assert.strictEqual(res.after.hard, 0);
+    assert.strictEqual(res.where.get(1), null, 'the children without a companion wait');
+    assert.strictEqual(res.where.get(2), null);
+    assert.strictEqual(res.where.get(3), 20);
+    assert.strictEqual(res.where.get(4), 20);
+});
+
 test('lodging-improve: the same input gives the same answer', () => {
     const people: Person[] = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, sex: i % 3 ? 'F' : 'M', fam: i % 5 === 0 ? `F${i % 7}` : undefined, loc: i % 4 }) as Person);
     const rooms = Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, capacity: 2 + (i % 3) }));
