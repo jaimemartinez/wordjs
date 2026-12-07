@@ -1900,3 +1900,25 @@ test('«Sugerir reparto», beds short: a free bed in a room of one location goes
     assert.strictEqual(w.roomOf(ownWoman), w.room.R4, 'the woman of B with the three women of B');
     assert.strictEqual(w.roomOf(firstWoman), w.room.R1, 'the woman of A, first in the order, still gets a bed');
 });
+
+test('«Sugerir reparto», beds short: a bed still held for a location with nobody in that room is thought again — the room\'s own location takes it (2.36.49)', async () => {
+    // The live case after 2.36.48: the admin took the woman of A out of the room of three women of B, but the bed stayed
+    // A's (a share with nobody of A in the room) and the next run put her back. With «Rehacer» the plan frees that share
+    // and gives the bed to the woman of B; the woman of A takes the next free bed.
+    const w = await world([['R4', 4], ['R1', 1]]);
+    await w.hardGender();
+    const first = await w.loc('A Primera'), own = await w.loc('B Dueña'), last = await w.loc('C Última');
+    const seated = [];
+    for (let i = 0; i < 3; i++) seated.push(await w.person(`BF${i}`, w.F, own));
+    for (const id of seated) w.p.exec(`UPDATE ${T('inscriptions')} SET room_id = ? WHERE id = ?`, w.room.R4, id);
+    w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds) VALUES (?, ?, 3), (?, ?, 1)`, w.room.R4, own, w.room.R4, first);
+    const ownWoman = await w.person('BF3', w.F, own);
+    const firstWoman = await w.person('AF0', w.F, first);
+    await w.person('CM0', w.M, last);
+    const plan = await w.plan();
+    assert.deepStrictEqual([plan.after.unplaced, plan.after.hard, plan.keeps_today], [1, 0, false], JSON.stringify(plan.rooms));
+    ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
+    assert.strictEqual(w.roomOf(ownWoman), w.room.R4, 'the woman of B with the three women of B');
+    assert.strictEqual(w.roomOf(firstWoman), w.room.R1, 'the woman of A takes the other free bed');
+    assert.deepStrictEqual(w.shares(w.room.R4).map((x: any) => [x.location_id, x.beds]), [[own, 4]], 'A no longer holds a bed there');
+});

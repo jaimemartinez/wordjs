@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.48',
+    version: '2.36.49',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -8403,6 +8403,18 @@ exports.init = async function (wordjs) {
         const reusableIds = new Set(reusable.map(r => r.id));
         const base = cloneSnapshot(snap);
         for (const r of reusable) setRoomPool(base, r.id);
+        // With `replan`, the beds a waiting location holds in a room where none of its people sleeps are thought again
+        // too (2.36.49; the owner took out the woman of Cúcuta the plan had put beside three women of Ocaña, ran it again,
+        // and the bed — still Cúcuta's — took her back): they are pool beds for the plan, which gives them to the room's
+        // own location first (see «OWN BED»). A location with nobody waiting, or frozen, keeps them.
+        if (replan) {
+            const sleepsIn = new Set(snap.people.filter(p => p.room_id != null && live(p) && p.location_id != null).map(p => `${p.room_id}:${Number(p.location_id)}`));
+            base.roomBeds = base.roomBeds.filter(b => {
+                const r = base.rooms.find(x => x.id === b.room_id);
+                if (!r || r.location_id != null || reusableIds.has(r.id) || !inHotel(r) || isBlocked(r)) return true;
+                return !(targetIds.has(Number(b.location_id)) && !sleepsIn.has(`${b.room_id}:${Number(b.location_id)}`));
+            });
+        }
 
         // 2. Who still needs a bed once the rooms that stay are used — the engine itself, on a copy without the free
         //    rooms, as a PROBE: a group that does not fit those rooms whole is left for the plan (never divided there).
@@ -8566,6 +8578,20 @@ exports.init = async function (wordjs) {
         };
         const inHome = (g, hotel) => { const o = g && g.id != null ? homeOf.get(g.id) : null; return !o || o.includes(Number(hotel)); };
         const soleGroup = (items) => { const gs = new Set(items.map(it => it.g)); return gs.size === 1 ? [...gs][0] : null; };
+        // Rooms where ONE person of a location sleeps beside two or more of another — a bed the room's own location
+        // would take first (2.36.49, «OWN BED»): with beds short, an arrangement with fewer comes before the order.
+        const strayOf = (S) => {
+            const by = new Map();
+            for (const p of S.people) {
+                if (p.room_id == null || p.location_id == null || (p.status != null && p.status === 'cancelled')) continue;
+                if (!by.has(p.room_id)) by.set(p.room_id, new Map());
+                const m = by.get(p.room_id);
+                m.set(p.location_id, (m.get(p.location_id) || 0) + 1);
+            }
+            let n = 0;
+            for (const m of by.values()) if (m.size === 2) { const [x, y] = [...m.values()]; if (Math.min(x, y) === 1 && Math.max(x, y) >= 2) n++; }
+            return n;
+        };
         // How many hotels more than one the locations sleep in (the touched people of an arrangement).
         const hotelSpreadOf = (S) => {
             const hotelOfRoom = new Map(S.rooms.map(r => [r.id, Number(r.hotel_id)]));
@@ -9130,6 +9156,38 @@ exports.init = async function (wordjs) {
                         else g.unpacked.splice(at, 1);
                     }
                 }
+                // OWN BED (2.36.49; the owner: «pudiendo añadir a esta de Ocaña para que todos quedaran juntos añadió a una
+                // de Cúcuta»). A room of one location's people with ONE person of another location in it: when someone of
+                // the room's location still waits and fits that bed (every hard rule of the room), they take it — the room's
+                // own location before the order. The person it frees takes another free bed if there is one, else waits.
+                for (const b of bins.concat(partialBins)) {
+                    const ms = b.members.filter(m => !m.spare);
+                    const owners = [...new Set(ms.map(m => m.g))];
+                    if (owners.length !== 2) continue;
+                    const [ga, gb] = owners.map(g => ms.filter(m => m.g === g));
+                    const [foreign, ownMs] = ga.length === 1 ? [ga, gb] : gb.length === 1 ? [gb, ga] : [null, null];
+                    if (!foreign) continue;
+                    const p = foreign[0], Y = ownMs[0].g;
+                    if (p.size !== 1 || p.fixed || (p.group && p.group.rule && p.group.rule.hard) || Y.id == null || Y.pseudo || lvOf(Y) >= 1 || !Y.unpacked) continue;
+                    let took = null;
+                    for (const w of Y.unpacked.slice()) {
+                        const cands = w.size === 1 ? [w] : softWaiting(w) ? piecesOf(w).filter(x => x.size === 1) : [];
+                        for (const c of cands) {
+                            const next = b.members.filter(m => m !== p).concat([c]);
+                            if (!lockOk(b, c) || !composedOk(next) || !sexOk(b.room, next, [c]) || companionUnmetOf(next).length) continue;
+                            took = { w, c, next };
+                            break;
+                        }
+                        if (took) break;
+                    }
+                    if (!took) continue;
+                    const { w, c, next } = took;
+                    b.members = next;
+                    const at = Y.unpacked.indexOf(w);
+                    if (w === c) Y.unpacked.splice(at, 1);
+                    else { const left = w.people.filter(o => !c.people.includes(o)); Y.unpacked.splice(at, 1, { ...w, people: left, size: left.length }); }
+                    if (fillSpare([p], true).length && p.g.unpacked) p.g.unpacked.push(p);
+                }
             }
             // CONSOLIDATE (2.36.46, «la menor cantidad de hoteles»): the last beds filled (a child's adult, a piece of a
             // family, the spare beds anywhere) leave a location with a few people in a hotel of its own. Pieces then trade
@@ -9314,7 +9372,7 @@ exports.init = async function (wordjs) {
             // Beds short: someone is left out whatever the plan; only a broken hard rule is worth another attempt.
             const trouble = groups.filter(g => (!shortage && outOf(g) > 0) || m.audit.hard.some(v => (v.room_id != null ? inRoom(v.room_id).has(g.id) : (v.location_ids || []).includes(g.id))));
             // Beds short: the locations in order — fewer without a bed in an earlier one wins before rooms and empty beds.
-            const score = [m.hard, m.unplaced, ...(shortage ? groups.map(outOf) : []), hotelSpreadOf(done), m.rooms, m.empty_beds];
+            const score = [m.hard, m.unplaced, ...(shortage ? [strayOf(done), ...groups.map(outOf)] : []), hotelSpreadOf(done), m.rooms, m.empty_beds];
             if (!best || lexLess(score, best.score)) best = { ...a, m, done, score };
             if (!trouble.length) break;
             let raised = false;
@@ -9542,7 +9600,7 @@ exports.init = async function (wordjs) {
         const movesOf = (c) => { const at = new Map(c.done.people.map(p => [p.id, p.room_id])); return movedIds.filter(x => at.get(x.inscription_id) !== x.room_id).length; };
         const outToday = (g) => today.done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
         const todayC = { today: true, cand: original, done: today.done, m: today.m, plannedRooms: [], placements: [],
-            score: [today.m.hard, today.m.unplaced, ...(shortage ? groups.map(outToday) : []), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
+            score: [today.m.hard, today.m.unplaced, ...(shortage ? [strayOf(today.done), ...groups.map(outToday)] : []), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
         const orToday = (c, key) => {
             if (offAllotOf(todayC) > offAllotOf(c)) return c;
             const kt = key(todayC), kc = key(c);

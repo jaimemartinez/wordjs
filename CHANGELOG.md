@@ -7,6 +7,15 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.49: a bed held for a location with nobody in that room no longer comes back to it.**
+  After 2.36.48, an admin took a person of one location out of a room of another location's people and ran the plan
+  again. The freed bed was still held for the first location, so the plan kept today's arrangement and the
+  automatic assignment put the person back.
+  - With «Rehacer los repartos que aún no tienen a nadie acomodado», the plan now also frees a waiting location's
+    beds in a room where none of its people sleep.
+  - With beds short, plans with fewer rooms holding one person beside two or more of another location now win, right
+    after the fewest people without a bed. A room's free bed goes to its own location even when the plan is built
+    from scratch.
 - **conference-manager 2.36.48: a free bed in a room of one location goes to that location first.** With beds
   short, «Sugerir reparto» gave the free bed in a room of three women of one location to a woman of a location
   earlier in the order. That left a woman of the room's own location without a bed and apart from her people.
