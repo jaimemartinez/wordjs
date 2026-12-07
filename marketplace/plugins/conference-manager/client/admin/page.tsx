@@ -2008,9 +2008,9 @@ export function InscriptionsPage({ conferenceId, onSeePayments, initial = null }
  * its SIBLING — never an interactive control nested in a role=button, whose children screen readers
  * flatten (axe nested-interactive). `names` = the occupants' display names, sorted.
  */
-function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelete, onSplit, t }: {
+function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelete, onSplit, onEdit, t }: {
     room: Room; names: string[]; selecting: boolean; selected: boolean;
-    onActivate?: () => void; onDelete?: () => void; onSplit?: () => void; t: (k: string) => string;
+    onActivate?: () => void; onDelete?: () => void; onSplit?: () => void; onEdit?: () => void; t: (k: string) => string;
 }) {
     const tx = useTx();
     const shares = room.shares || [];
@@ -2043,12 +2043,13 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
             {isFull && <div className="absolute inset-0 bg-rose-50/10 pointer-events-none"></div>}
             <Body
                 {...bodyProps}
-                className={`relative w-full h-full text-left p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[9rem] rounded-3xl ${onActivate ? 'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-200' : ''}`}
+                className={`relative w-full h-full text-left p-4 sm:p-5 ${onSplit || onDelete || onEdit ? 'pr-11 sm:pr-12' : ''} flex flex-col justify-between gap-3 min-h-[9rem] rounded-3xl ${onActivate ? 'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-200' : ''}`}
             >
-                {/* pr-7 / pr-14 keep the room number / badges clear of the buttons above it. */}
-                <div className={`flex justify-between items-start gap-2 ${onSplit && onDelete ? 'pr-14' : 'pr-7'} w-full`}>
+                {/* The buttons sit in a column on the right (2.36.55: three in a row hid the room number of a narrow
+                    tile); the tile's right padding keeps everything clear of them. */}
+                <div className="flex justify-between items-start gap-2 w-full">
                     <div className="min-w-0">
-                        <span className="font-black text-xl text-gray-900 italic tracking-tighter">{room.room_number}</span>
+                        <span className="font-black text-xl text-gray-900 italic tracking-tighter break-words">{room.room_number}</span>
                         {(room.gender === 'M' || room.gender === 'F' || room.gender === 'MX') && (
                             // A room the admin fixed (2.36.28): for one sex, or mixed (the families the rules keep together).
                             <div className={`mt-0.5 w-fit px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest ${room.gender === 'F' ? 'bg-pink-50 text-pink-700' : room.gender === 'M' ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-700'}`} data-room-sex={room.gender}>
@@ -2145,9 +2146,20 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
                 onClick={onSplit}
                 title={t('beds.split.open') || 'Repartir camas'}
                 aria-label={`${t('beds.split.open') || 'Repartir camas'} ${room.room_number}`}
-                className={`absolute top-4 ${onDelete ? 'right-11 sm:right-12' : 'right-4 sm:right-5'} sm:top-5 z-10 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 [@media(hover:none)]:opacity-100`}
+                className={`absolute right-4 sm:right-5 ${onDelete ? 'top-11 sm:top-12' : 'top-4 sm:top-5'} z-10 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 [@media(hover:none)]:opacity-100`}
             >
                 <i className="fa-solid fa-people-arrows text-[10px]" aria-hidden="true"></i>
+            </button>}
+            {/* «Editar habitación» (2.36.55): its number, beds, sex and notes — under «Repartir camas» and the bin. */}
+            {onEdit && <button
+                type="button"
+                onClick={onEdit}
+                title={tx('room.edit', 'Editar habitación')}
+                aria-label={`${tx('room.edit', 'Editar habitación')} ${room.room_number}`}
+                data-room-edit={room.id}
+                className={`absolute right-4 sm:right-5 ${[onSplit, onDelete].filter(Boolean).length === 2 ? 'top-[4.5rem] sm:top-[4.75rem]' : [onSplit, onDelete].filter(Boolean).length === 1 ? 'top-11 sm:top-12' : 'top-4 sm:top-5'} z-10 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-blue-600 hover:bg-blue-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 [@media(hover:none)]:opacity-100`}
+            >
+                <i className="fa-solid fa-pen text-[9px]" aria-hidden="true"></i>
             </button>}
             {onDelete && <button
                 type="button"
@@ -2323,6 +2335,17 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
         setShowHotelModal(true);
     };
     const [roomForm, setRoomForm] = useState<Partial<Room>>({ room_number: '', capacity: 2, notes: '', gender: 'Mixed' });
+    // «Editar habitación» (2.36.55): the room the sheet edits (null = it creates rooms).
+    const [editRoomId, setEditRoomId] = useState<number | null>(null);
+    const emptyRoomForm = (): Partial<Room> => ({ room_number: '', capacity: 2, notes: '', gender: 'Mixed' });
+    const openNewRoom = (hotelId: number) => { setEditRoomId(null); setRoomForm(emptyRoomForm()); setShowRoomModal(hotelId); };
+    const openEditRoom = (room: Room, hotelId: number) => {
+        setEditRoomId(Number(room.id));
+        setIsBulk(false);
+        setRoomForm({ room_number: room.room_number, capacity: room.capacity, notes: room.notes || '', gender: room.gender || 'Mixed' });
+        setShowRoomModal(hotelId);
+    };
+    const closeRoomModal = () => { setShowRoomModal(null); setEditRoomId(null); setRoomForm(emptyRoomForm()); };
     const [isBulk, setIsBulk] = useState(false);
     const [bulkConfig, setBulkConfig] = useState({ start: 1, end: 10, prefix: '' });
     // A room batch in flight: the submit button shows «Creando n/N» and a second tap starts nothing (one
@@ -2547,6 +2570,16 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
         roomBusyRef.current = true;
         const isDuplicate = (error: any) => error?.code === 'duplicate_room' || error?.status === 409;
         try {
+            if (editRoomId != null) {
+                // The server keeps the checks (never fewer beds than its people or than the beds given to locations,
+                // a sex its occupants have, a number the hotel has not): its message is the toast.
+                setRoomBusy({ done: 0, total: 1 });
+                await conferenceApi.updateRoom(editRoomId, { room_number: roomForm.room_number, capacity: roomForm.capacity, gender: roomForm.gender, notes: roomForm.notes || '' });
+                addToast(tx('room.updated', 'Habitación actualizada.'), 'success');
+                closeRoomModal();
+                fetchHotels();
+                return;
+            }
             if (isBulk) {
                 const start = Number(bulkConfig.start);
                 const end = Number(bulkConfig.end);
@@ -2585,8 +2618,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                 addToast(t('room.created'), 'success');
             }
 
-            setShowRoomModal(null);
-            setRoomForm({ room_number: '', capacity: 2, notes: '', gender: 'Mixed' });
+            closeRoomModal();
             setIsBulk(false);
             fetchHotels();
         } catch (error: any) {
@@ -2705,7 +2737,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                                 <i className="fa-solid fa-pen text-[9px]" aria-hidden="true"></i> {tx('hotel.edit.short', 'Editar')}
                             </button>}
                             {canManage && <button
-                                onClick={() => setShowRoomModal(hotel.id)}
+                                onClick={() => openNewRoom(hotel.id)}
                                 className="bg-white border-2 border-gray-100 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest text-gray-500 hover:border-blue-500 hover:text-white hover:bg-blue-600 transition-all flex items-center gap-2 shadow-sm"
                             >
                                 <i className="fa-solid fa-plus text-[8px]"></i> {t('add.room')}
@@ -2857,6 +2889,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                                             onActivate={activate}
                                             onDelete={canManage ? () => handleDeleteRoom(room) : undefined}
                                             onSplit={canManage && locations.length > 0 && !selecting ? () => setSplitRoom(room) : undefined}
+                                            onEdit={canManage && !selecting ? () => openEditRoom(room, hotel.id) : undefined}
                                             t={t}
                                         />
                                     );
@@ -2999,15 +3032,15 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                     <div className="bg-white rounded-[40px] shadow-2xl w-full max-w-md border border-gray-100 overflow-hidden animate-in zoom-in-95 duration-200">
                         <div className="bg-gray-50/50 px-10 py-8 border-b border-gray-100 flex items-center justify-between">
                             <div>
-                                <h3 className="font-black text-2xl text-gray-900 italic tracking-tighter">{t('add.room')}</h3>
-                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">Configura nuevas habitaciones</p>
+                                <h3 className="font-black text-2xl text-gray-900 italic tracking-tighter">{editRoomId != null ? tx('room.edit', 'Editar habitación') : t('add.room')}</h3>
+                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">{editRoomId != null ? tx('room.edit.subtitle', 'Número, camas, sexo y notas') : tx('room.add.subtitle', 'Configura nuevas habitaciones')}</p>
                             </div>
-                            <button onClick={() => setShowRoomModal(null)} className="text-gray-400 hover:text-gray-600 transition-colors p-2 hover:bg-gray-100 rounded-2xl">
+                            <button onClick={closeRoomModal} aria-label={t('cancel')} className="text-gray-400 hover:text-gray-600 transition-colors p-2 hover:bg-gray-100 rounded-2xl">
                                 <i className="fa-solid fa-xmark text-xl"></i>
                             </button>
                         </div>
 
-                        <div className="px-10 pt-8">
+                        {editRoomId == null && <div className="px-10 pt-8">
                             <div className="flex bg-gray-50 p-1.5 rounded-xl border border-gray-100">
                                 <button
                                     type="button"
@@ -3030,7 +3063,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                                     {t('room.bulk.mode')}
                                 </button>
                             </div>
-                        </div>
+                        </div>}
 
                         <form {...fe.form(handleRoomSubmit)} className="p-10 space-y-6">
                             {isBulk ? (
@@ -3148,7 +3181,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                                 <button
                                     type="button"
                                     disabled={!!roomBusy}
-                                    onClick={() => setShowRoomModal(null)}
+                                    onClick={closeRoomModal}
                                     className="flex-1 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest text-gray-400 hover:bg-gray-100 transition-all disabled:opacity-40"
                                 >
                                     {t('cancel')}
@@ -3161,8 +3194,8 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                                     className="flex-[2] bg-gray-900 text-white px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-blue-600 shadow-xl shadow-gray-200 hover:shadow-blue-500/30 transition-all transform active:scale-95 disabled:opacity-70 disabled:cursor-wait"
                                 >
                                     {roomBusy
-                                        ? <><i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true"></i>{roomBusy.total > 1 ? tx('rooms.creating.progress', 'Creando {done}/{total}…', { done: roomBusy.done, total: roomBusy.total }) : tx('rooms.creating', 'Creando…')}</>
-                                        : t('add.room')}
+                                        ? <><i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true"></i>{editRoomId != null ? tx('room.saving', 'Guardando…') : roomBusy.total > 1 ? tx('rooms.creating.progress', 'Creando {done}/{total}…', { done: roomBusy.done, total: roomBusy.total }) : tx('rooms.creating', 'Creando…')}</>
+                                        : editRoomId != null ? tx('room.save', 'Guardar cambios') : t('add.room')}
                                 </button>
                             </div>
                         </form>

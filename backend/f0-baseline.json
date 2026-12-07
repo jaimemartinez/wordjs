@@ -52,7 +52,7 @@
     },
     "verificationSurface": {
       "backendTestFiles": 467,
-      "frontendTestFiles": 353,
+      "frontendTestFiles": 354,
       "sandboxWorkflowSemanticSha256": "a1c2728427c12a7730506dd5158aebb32a5e0e636be9c434a13a384808993be5",
       "performanceBudgetsSha256": "5a608e783d98267030d14c9ce70edb7cc9f5354cbf006c31353648425d7a7556"
     }
