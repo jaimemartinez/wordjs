@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.53',
+    version: '2.36.54',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -7094,12 +7094,33 @@ exports.init = async function (wordjs) {
         } catch (e) { sendError(res, e); }
     });
 
+    // THE PLAN THE ADMIN SAW (2.36.54; seen live: «Aplicar» planned again — 20–26 s on a conference of 958 people —
+    // then wrote and ran the automatic assignment, past the 30 s a plugin request may take: the request was cut,
+    // half written, and the next «Aplicar» measured the half-written arrangement as today). The last plan of each
+    // conference is kept with a print of what it was planned on (the conference's copy and the options); «Aplicar»
+    // uses it when nothing changed since — the same copy plans the same plan, so this is the plan it would compute
+    // again — and plans again otherwise. One per conference, for 15 minutes, in this process only.
+    const PLAN_KEEP_MS = 15 * 60 * 1000;
+    const lastPlans = new Map();
+    const planPrint = (snap, options) => {
+        const text = JSON.stringify([options, snap]);
+        let h = 0x811c9dc5, g = 0x01000193;
+        for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h ^= c; h = Math.imul(h, 0x01000193) >>> 0; g = (Math.imul(g, 31) + c) >>> 0; }
+        return `${text.length}-${h.toString(16)}-${g.toString(16)}`;
+    };
     http.route('post', '/assignment/plan', { auth: true }, async (req, res) => {
         if (!await allow(req, res, 'lodging', 'manage')) return;
         try {
             const cid = await planConference(req, res);
             if (!cid) return;
-            const plan = await withAssignmentLock(async () => { await syncInfants(cid); return planOnSnapshot(await loadAssignmentSnapshot(cid), planOptionsOf(req.body || {})); });
+            const plan = await withAssignmentLock(async () => {
+                await syncInfants(cid);
+                const snap = await loadAssignmentSnapshot(cid), options = planOptionsOf(req.body || {});
+                const print = planPrint(snap, options);
+                const out = await planOnSnapshot(snap, options);
+                lastPlans.set(cid, { print, plan: out, at: Date.now() });
+                return out;
+            });
             res.json({ success: true, plan });
         } catch (e) { sendError(res, e); }
     });
@@ -7112,10 +7133,17 @@ exports.init = async function (wordjs) {
             if (!token) return res.status(400).json({ error: 'Falta la sugerencia que quieres aplicar.' });
             const out = await withAssignmentLock(async () => {
                 await syncInfants(cid);
-                const plan = await planOnSnapshot(await loadAssignmentSnapshot(cid), planOptionsOf(req.body || {}));
+                const snap = await loadAssignmentSnapshot(cid), options = planOptionsOf(req.body || {});
+                const kept = lastPlans.get(cid), print = planPrint(snap, options);
+                // The plan the admin saw, when nothing changed since (see «THE PLAN THE ADMIN SAW»).
+                const plan = kept && kept.plan.token === token && Date.now() - kept.at < PLAN_KEEP_MS && kept.print === print
+                    ? kept.plan : await planOnSnapshot(snap, options);
+                // A refusal shows the plan as it is now: that is the one the next «Aplicar» may use.
+                lastPlans.set(cid, { print, plan, at: Date.now() });
                 if (plan.token !== token) return { stale: true, plan };
                 // Never what would leave the people worse off than today (more hard rules broken, more without a bed).
                 if (plan.worse) return { worse: true, plan };
+                lastPlans.delete(cid);
                 // Who had which bed before (see allotRunBeds below).
                 const before = new Map((await db.all(`SELECT id, room_id FROM ${T.inscriptions} WHERE conference_id = ?`, [cid])).map(r => [Number(r.id), r.room_id == null ? null : Number(r.room_id)]));
                 // «Rehacer todo»: the people the plan moves leave their beds first (only those still in them).
@@ -9719,8 +9747,14 @@ exports.init = async function (wordjs) {
         const outToday = (g) => today.done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
         const todayC = { today: true, cand: original, done: today.done, m: today.m, plannedRooms: [], placements: [],
             score: [today.m.hard, today.m.unplaced, ...(shortage ? [strayOf(today.done), ...groups.map(outToday)] : []), prefAwayOf(today.done), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
+        // Never an answer worse than today on the hard rules or the beds (2.36.54; the owner, after «Limpiar» — no room
+        // allotted to anyone, so every bed of today's automatic assignment is off its location's allotment: «me sale que
+        // el nuevo cálculo es peor que el actual»): the allotment argument below holds only for an answer that beds
+        // as many people as today and breaks no more hard rules; otherwise today stands (and «Aplicar» never refuses
+        // the suggestion it shows as `plan_worse`).
+        const notWorse = (c) => !lexLess([today.m.hard, today.m.unplaced], [c.m.hard, c.m.unplaced]);
         const orToday = (c, key) => {
-            if (offAllotOf(todayC) > offAllotOf(c)) return c;
+            if (notWorse(c) && offAllotOf(todayC) > offAllotOf(c)) return c;
             const kt = key(todayC), kc = key(c);
             if (lexLess(kt, kc)) return todayC;
             if (lexLess(kc, kt)) return c;
