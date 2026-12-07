@@ -838,3 +838,64 @@ export function reconcileNav(nav: ExplorerNav, hotels: LvHotel[] | null | undefi
     if (hotelId === nav.hotelId && roomId === nav.roomId && filters === nav.filters) return nav;
     return { ...nav, hotelId, roomId, filters };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Searching «Hospedaje» and the review board (2.36.56)
+// ---------------------------------------------------------------------------------------------
+
+/** One attendee found by the «Hospedaje» search: where they sleep. */
+export interface LodgingSearchHit { id: number; name: string; hotelId: number; hotelName: string; roomId: number; roomNumber: string }
+
+/**
+ * The «Hospedaje» search (the owner: «no tengo filtro para hoteles o para buscar un participante ya asignado en una
+ * habitación»). One box, accent- and case-blind, over the hotel's name, the room's number and who sleeps there:
+ *   - `hotelIds`: the hotels to show — the name matches, or one of its rooms / occupants does;
+ *   - `roomIds` per hotel: the rooms to show inside it — every room when the hotel's NAME matched, else the rooms
+ *     whose number or occupant matched;
+ *   - `people`: the attendees found, with their hotel and room, sorted by name (capped by `cap`).
+ * An empty query finds nothing and filters nothing (`active` false).
+ */
+export function searchLodging<H extends { id: number | string; name?: string | null; rooms?: { id: number | string; room_number?: string | number | null }[] | null }>(
+    hotels: readonly H[] | null | undefined,
+    occupants: OccupantIndex,
+    nameOf: (p: LvPerson) => string,
+    query: string,
+    cap = 50,
+): { active: boolean; hotelIds: Set<number>; roomIds: Map<number, Set<number> | null>; people: LodgingSearchHit[]; peopleTotal: number } {
+    const q = normalizeText(query);
+    const hotelIds = new Set<number>();
+    const roomIds = new Map<number, Set<number> | null>();
+    const people: LodgingSearchHit[] = [];
+    if (!q) return { active: false, hotelIds, roomIds, people, peopleTotal: 0 };
+    for (const h of hotels || []) {
+        const hid = Number(h.id);
+        const hotelHit = normalizeText(h.name).includes(q);
+        const rooms = new Set<number>();
+        for (const r of h.rooms || []) {
+            const rid = Number(r.id);
+            let hit = normalizeText(r.room_number).includes(q);
+            for (const p of occupants.get(rid) || []) {
+                const name = nameOf(p);
+                if (!normalizeText(name).includes(q)) continue;
+                hit = true;
+                people.push({ id: Number(p.id), name, hotelId: hid, hotelName: String(h.name || ''), roomId: rid, roomNumber: String(r.room_number ?? '') });
+            }
+            if (hit) rooms.add(rid);
+        }
+        if (hotelHit) { hotelIds.add(hid); roomIds.set(hid, null); }
+        else if (rooms.size) { hotelIds.add(hid); roomIds.set(hid, rooms); }
+    }
+    people.sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }) || a.hotelName.localeCompare(b.hotelName, 'es'));
+    return { active: true, hotelIds, roomIds, people: people.slice(0, cap), peopleTotal: people.length };
+}
+
+/**
+ * The review board's filter (2.36.56): the locations whose name holds the query (accent- and case-blind) and whose
+ * lodging status is `status` ('' = any; a location without one counts as draft, as its badge shows).
+ */
+export function filterReviewLocations<L extends { name?: string | null; lodging_status?: string | null }>(
+    locations: readonly L[] | null | undefined, query: string, status: string,
+): L[] {
+    const q = normalizeText(query);
+    return (locations || []).filter((l) => (!q || normalizeText(l.name).includes(q)) && (!status || (l.lodging_status || 'draft') === status));
+}

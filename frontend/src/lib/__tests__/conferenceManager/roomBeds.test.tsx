@@ -208,7 +208,8 @@ describe('the screens show the split', () => {
 
     it('Alojamiento lists the hotels with a summary; a hotel\'s rooms (and their tools) only once it is entered', () => {
         const page = read('../../../../../marketplace/plugins/conference-manager/client/admin/page.tsx');
-        expect(page).toContain('return (open ? [open] : hotels).map(hotel => (');
+        // 2.36.56: the list honours the «Hospedaje» search (a hotel whose name, rooms or guests match).
+        expect(page).toContain('return (open ? [open] : hotels.filter(h => !found.active || found.hotelIds.has(Number(h.id)))).map(hotel => (');
         // The rooms and the allotment tools live in the entered hotel only.
         expect(page).toContain('{open ? (\n                    <div className="p-4 sm:p-8 bg-gray-50/30">'.split('\n').join(page.includes('\r\n') ? '\r\n' : '\n'));
         // The list: the summary (hotelStats) and the way in; back to all hotels from inside.

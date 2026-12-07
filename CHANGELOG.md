@@ -15,6 +15,20 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
     already has. Each refusal shows as a message.
   - A room's buttons now sit in a column on the right of its tile, so three of them never hide its number.
 
+### Added
+- **conference-manager 2.36.56: search «Hospedaje» and filter the review board.**
+  - «Hospedaje» has a search box above the hotels. It finds a hotel by name, a room by number and an attendee by name,
+    ignoring accents and case. The hotel list keeps only the hotels that match, and inside a hotel only the matching
+    rooms show, with «Ver todas» to clear it. Each attendee found is listed with their hotel and room, and opens that
+    hotel.
+  - In «Asignación», «Revisión del hospedaje por localidad» can be searched by location name and filtered by
+    lodging status (draft, sent for validation, validated).
+
+### Changed
+- **conference-manager 2.36.56: a room's buttons in one row.** The pencil, «Repartir camas» and the bin now sit side
+  by side along the bottom of the room's tile, under its beds bar, instead of stacked in a column on the right. The
+  room's number and names keep the tile's full width.
+
 ### Fixed
 - **conference-manager 2.36.54: «Sugerir reparto» after «Limpiar» and «Aplicar» on a large conference.**
   - «Sugerir reparto» no longer shows a plan that «Aplicar» then refuses as worse than the current arrangement.

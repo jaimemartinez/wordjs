@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { translations } from '../../../../../marketplace/plugins/conference-manager/client/lib/i18n';
+import { filterReviewLocations, indexOccupants, searchLodging } from '../../../../../marketplace/plugins/conference-manager/client/lib/lodgingView';
 
 const CM = path.resolve(__dirname, '../../../../../marketplace/plugins/conference-manager/client');
 const PAGE = fs.readFileSync(path.join(CM, 'admin/page.tsx'), 'utf8');
@@ -24,6 +25,15 @@ describe('«Editar habitación»', () => {
         expect(TILE).toMatch(/\{onEdit && <button[\s\S]*?onClick=\{onEdit\}[\s\S]*?data-room-edit=\{room\.id\}/);
         expect(PAGE).toContain('onEdit={canManage && !selecting ? () => openEditRoom(room, hotel.id) : undefined}');
         expect(PAGE).toMatch(/const openEditRoom = \(room: Room, hotelId: number\) => \{[\s\S]*?setEditRoomId\(Number\(room\.id\)\);[\s\S]*?setIsBulk\(false\);[\s\S]*?room_number: room\.room_number, capacity: room\.capacity/);
+    });
+
+    it('the tile buttons sit in one row along the bottom (2.36.56), none placed on its own', () => {
+        const row = TILE.slice(TILE.indexOf('data-room-actions'), TILE.lastIndexOf('</div>}'));
+        expect(TILE).toContain('<div className="absolute bottom-3 right-4 sm:bottom-4 sm:right-5 z-10 flex items-center gap-1" data-room-actions="">');
+        for (const b of ['onClick={onEdit}', 'onClick={onSplit}', 'onClick={onDelete}']) expect(row).toContain(b);
+        expect(row).not.toMatch(/className=\{?[`"]absolute/);
+        expect(TILE).toContain("${onSplit || onDelete || onEdit ? 'pb-12 sm:pb-14' : ''}");
+        expect(TILE).not.toContain('pr-11 sm:pr-12');
     });
 
     it('editing saves with updateRoom, never creates, and shows no bulk mode', () => {
@@ -42,6 +52,61 @@ describe('«Editar habitación»', () => {
 
     it('every new string exists in es, en and pt', () => {
         for (const key of ['room.edit', 'room.edit.subtitle', 'room.add.subtitle', 'room.save', 'room.saving', 'room.updated']) {
+            for (const lang of ['es', 'en', 'pt'] as const) expect((translations as any)[lang][key], `${lang} ${key}`).toBeTruthy();
+        }
+    });
+});
+
+/*
+ * 2.36.56 — the owner: «en las acomodaciones no tengo filtro para hoteles o para buscar un participante ya asignado en
+ * una habitación, igual para las localidades en la sección de asignación».
+ */
+describe('«Hospedaje» search and the review board filter', () => {
+    const hotels = [
+        { id: 1, name: 'Caribe Plaza', rooms: [{ id: 11, room_number: '101' }, { id: 12, room_number: '102' }] },
+        { id: 2, name: 'Casa de Colportores', rooms: [{ id: 21, room_number: '201' }, { id: 22, room_number: '202' }] },
+    ];
+    const people = [
+        { id: 7, room_id: 22, first_name: 'José', last_name: 'Pérez' },
+        { id: 8, room_id: 11, first_name: 'Ana', last_name: 'Gómez' },
+        { id: 9, room_id: null, first_name: 'Josefa', last_name: 'Ruiz' },
+    ];
+    const occ = indexOccupants(people as any);
+    const nameOf = (p: any) => `${p.first_name} ${p.last_name}`;
+
+    it('finds an attendee by name, accent- and case-blind, with hotel and room; only that room shows', () => {
+        const r = searchLodging(hotels, occ, nameOf, 'jose');
+        expect(r.active).toBe(true);
+        expect(r.people).toEqual([{ id: 7, name: 'José Pérez', hotelId: 2, hotelName: 'Casa de Colportores', roomId: 22, roomNumber: '202' }]);
+        expect([...r.hotelIds]).toEqual([2]);
+        expect([...(r.roomIds.get(2) as Set<number>)]).toEqual([22]);
+    });
+
+    it('a hotel name keeps all its rooms; a room number finds the room; no query filters nothing', () => {
+        const byHotel = searchLodging(hotels, occ, nameOf, 'caribe');
+        expect([...byHotel.hotelIds]).toEqual([1]);
+        expect(byHotel.roomIds.get(1)).toBeNull();
+        const byRoom = searchLodging(hotels, occ, nameOf, '201');
+        expect([...(byRoom.roomIds.get(2) as Set<number>)]).toEqual([21]);
+        expect(searchLodging(hotels, occ, nameOf, '  ').active).toBe(false);
+        expect(searchLodging(hotels, occ, nameOf, 'zzz').hotelIds.size).toBe(0);
+    });
+
+    it('the review board filters locations by name and lodging status (none = draft)', () => {
+        const locs = [{ name: 'Cúcuta', lodging_status: 'submitted' }, { name: 'Cepev', lodging_status: null }, { name: 'Ocaña', lodging_status: 'validated' }];
+        expect(filterReviewLocations(locs, 'cucuta', '').map((l) => l.name)).toEqual(['Cúcuta']);
+        expect(filterReviewLocations(locs, '', 'draft').map((l) => l.name)).toEqual(['Cepev']);
+        expect(filterReviewLocations(locs, 'c', 'validated').map((l) => l.name)).toEqual(['Ocaña']);
+        expect(filterReviewLocations(locs, '', '')).toHaveLength(3);
+    });
+
+    it('the page wires both: the search box above the hotels, hotels and rooms filtered, the board filtered', () => {
+        expect(PAGE).toContain('data-lodging-search-input=""');
+        expect(PAGE).toContain('hotels.filter(h => !found.active || found.hotelIds.has(Number(h.id)))');
+        expect(PAGE).toContain('{shownRooms(hotel).map(room => {');
+        expect(PAGE).toContain('onClick={() => enterHotel(hit.hotelId)}');
+        expect(PAGE).toContain('{filterReviewLocations(locations, boardQuery, boardStatus).map(loc => (');
+        for (const key of ['lodging.search', 'lodging.search.clear', 'lodging.search.none', 'lodging.search.count', 'lodging.search.room', 'lodging.search.more', 'lodging.search.rooms', 'lodging.search.all', 'lodging.review.search', 'lodging.review.status.filter', 'lodging.review.status.any', 'lodging.review.search.none']) {
             for (const lang of ['es', 'en', 'pt'] as const) expect((translations as any)[lang][key], `${lang} ${key}`).toBeTruthy();
         }
     });
