@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.59',
+    version: '2.36.60',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -10352,18 +10352,35 @@ exports.init = async function (wordjs) {
     // released. 2.36.52 (the owner, a room of 2 with one person of Valledupar and one of Cúcuta: «borré a uno … y ese
     // cupo aún sigue en Valledupar»; «no quiero que pase a Cúcuta, quiero que quede libre»): whatever the count, and
     // the bed stays FREE — no mark — so the administrator may put anyone there (whoever takes it marks it again, see
-    // allotRunBeds). Beds given by hand («Dar camas»), whole rooms, a room left empty (it keeps the plan's beds and
-    // class for the coordinators), and the beds of a location under review or validated stay as they are.
+    // allotRunBeds). 2.36.60 (the owner, a room the plan gave whole to Rionegro: «había una pareja de esposos, saqué al
+    // esposo y quiero meter a una mujer de la misma localidad y otra de otra localidad pero no me deja»): the bed of
+    // the person taken out is free even when others of their location stay — a whole room the plan gave becomes a
+    // shared one (their location keeps the beds of those who stay, at least capacity − 1), a plan share loses that
+    // one bed. Beds given by hand («Dar camas», a room allotted by hand), a room left empty (it keeps the plan's beds
+    // and class for the coordinators), and the beds of a location under review or validated stay as they are.
     async function releaseAutoShare(roomId, locationId) {
         if (!roomId || locationId == null) return;
         const lid = Number(locationId);
-        const share = await db.get(`SELECT id, beds, allot_source FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [roomId, lid]);
-        if (!share || share.allot_source !== 'plan') return;
         const loc = await db.get(`SELECT id, lodging_status FROM ${T.locations} WHERE id = ?`, [lid]);
         if (!loc || isFrozen(loc)) return;
         const left = await db.all(`SELECT location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${occupiedSql()} AND ${BED_SQL()}`, [roomId]);
-        if (!left.length || left.some(o => o.location_id != null && Number(o.location_id) === lid)) return;
-        await db.run(`DELETE FROM ${T.roomBeds} WHERE id = ?`, [share.id]);
+        if (!left.length) return;
+        const ownLeft = left.filter(o => o.location_id != null && Number(o.location_id) === lid).length;
+        const room = await db.get(`SELECT id, capacity, location_id, allot_source FROM ${T.rooms} WHERE id = ?`, [roomId]);
+        if (room && room.location_id != null && Number(room.location_id) === lid) {
+            if (room.allot_source !== 'plan') return;
+            const keep = ownLeft ? Math.max(ownLeft, Math.max(1, Number(room.capacity) || 1) - 1) : 0;
+            const writes = [[`UPDATE ${T.rooms} SET location_id = NULL, share_lock = NULL, allot_source = NULL WHERE id = ?`, [roomId]],
+                [`DELETE FROM ${T.roomBeds} WHERE room_id = ?`, [roomId]]];
+            if (keep) writes.push([`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [roomId, lid, keep]]);
+            await runBatched(writes);
+            return;
+        }
+        const share = await db.get(`SELECT id, beds, allot_source FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [roomId, lid]);
+        if (!share || share.allot_source !== 'plan') return;
+        const beds = ownLeft ? Math.max(ownLeft, (Number(share.beds) || 0) - 1) : 0;
+        if (beds <= 0) await db.run(`DELETE FROM ${T.roomBeds} WHERE id = ?`, [share.id]);
+        else if (beds < Number(share.beds)) await db.run(`UPDATE ${T.roomBeds} SET beds = ? WHERE id = ?`, [beds, share.id]);
     }
     async function applyPlanChanges(changes, placements = []) {
         const writes = [];
