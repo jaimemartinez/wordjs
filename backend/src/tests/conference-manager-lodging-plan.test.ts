@@ -2034,7 +2034,7 @@ test('taking someone out of a room the plan gave WHOLE to their location frees t
     await unassign(own2);
     assert.deepStrictEqual(roomRow(w.room.G3), { location_id: a, allot_source: 'manual' });
     const other2 = await w.person('BF21', w.F, b);
-    assert.strictEqual((await w.p.call('post', `/inscriptions/${other2}/assign`, { body: { room_id: w.room.G3 } })).status >= 400, true, 'refused');
+    assert.ok(Number((await w.p.call('post', `/inscriptions/${other2}/assign`, { body: { room_id: w.room.G3 } })).status) >= 400, 'refused');
 });
 
 test('«Hotel preferido»: the automatic run and «Sugerir reparto» put a location in its preferred hotel first, without reserving it (2.36.53)', async () => {
