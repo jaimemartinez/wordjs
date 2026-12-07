@@ -74,7 +74,7 @@ export default function PreferredHotelsCard({ conferenceId, canManage, hotels, l
                                         <div className="flex items-center gap-2">
                                             <Select value={String(l.preferred_hotel_id)} disabled={busy !== null} className={field}
                                                 aria-label={tx('prefhotel.for', 'Hotel preferido de {loc}', { loc: l.name })}
-                                                onChange={(e) => save(l.id, Number(e.target.value), l.id)} data-prefhotel-select={l.id}>
+                                                onChange={(e: { target: { value: string } }) => save(l.id, Number(e.target.value), l.id)} data-prefhotel-select={l.id}>
                                                 {data.hotels.map((h) => <option key={h.id} value={String(h.id)}>{h.name}</option>)}
                                             </Select>
                                             <button type="button" onClick={() => save(l.id, null, l.id)} disabled={busy !== null}
@@ -89,12 +89,12 @@ export default function PreferredHotelsCard({ conferenceId, canManage, hotels, l
                     )}
                 {canManage && free.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 pt-1" data-prefhotel-add="">
-                        <Select value={loc} onChange={(e) => setLoc(e.target.value)} disabled={busy !== null} className={field}
+                        <Select value={loc} onChange={(e: { target: { value: string } }) => setLoc(e.target.value)} disabled={busy !== null} className={field}
                             aria-label={tx('prefhotel.loc', 'Localidad')} data-prefhotel-add-loc="">
                             <option value="">{tx('prefhotel.loc.pick', 'Elige una localidad')}</option>
                             {free.map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
                         </Select>
-                        <Select value={hotel} onChange={(e) => setHotel(e.target.value)} disabled={busy !== null} className={field}
+                        <Select value={hotel} onChange={(e: { target: { value: string } }) => setHotel(e.target.value)} disabled={busy !== null} className={field}
                             aria-label={tx('prefhotel.hotel', 'Hotel')} data-prefhotel-add-hotel="">
                             <option value="">{tx('prefhotel.hotel.pick', 'Elige un hotel')}</option>
                             {data.hotels.map((h) => <option key={h.id} value={String(h.id)}>{h.name}</option>)}
