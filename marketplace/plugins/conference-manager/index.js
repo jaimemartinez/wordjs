@@ -9902,11 +9902,12 @@ exports.init = async function (wordjs) {
     // manualmente de una habitación que hacía que se marcara de una localidad esa marca no se quita?»). Taking someone
     // out of a room by hand used to leave their location's beds there: the next run or plan filled the freed bed with
     // that location again. Now, when nobody of their location sleeps in that room any more and others still do, the
-    // beds the system gave it there (allot_source 'plan': «Sugerir reparto», or the beds that follow the people) are released. When the people
-    // left in the room are all of ONE location holding beds there, those beds become theirs (the 2.36.48 rule: the
-    // free bed of a room of one location belongs to that location); otherwise they go back to the pool. Beds given by
-    // hand («Dar camas»), whole rooms, a room left empty, and the beds of a location under review or validated stay as
-    // they are.
+    // beds the system gave it there (allot_source 'plan': «Sugerir reparto», or the beds that follow the people) are
+    // released. 2.36.52 (the owner, a room of 2 with one person of Valledupar and one of Cúcuta: «borré a uno … y ese
+    // cupo aún sigue en Valledupar»; «no quiero que pase a Cúcuta, quiero que quede libre»): whatever the count, and
+    // the bed stays FREE — no mark — so the administrator may put anyone there (whoever takes it marks it again, see
+    // allotRunBeds). Beds given by hand («Dar camas»), whole rooms, a room left empty (it keeps the plan's beds and
+    // class for the coordinators), and the beds of a location under review or validated stay as they are.
     async function releaseAutoShare(roomId, locationId) {
         if (!roomId || locationId == null) return;
         const lid = Number(locationId);
@@ -9915,20 +9916,8 @@ exports.init = async function (wordjs) {
         const loc = await db.get(`SELECT id, lodging_status FROM ${T.locations} WHERE id = ?`, [lid]);
         if (!loc || isFrozen(loc)) return;
         const left = await db.all(`SELECT location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${occupiedSql()} AND ${BED_SQL()}`, [roomId]);
-        if (left.some(o => o.location_id != null && Number(o.location_id) === lid)) return;
-        // Someone else must still sleep there: a room left empty keeps the arrangement the plan gave it — its beds and
-        // its class — for the coordinators to fill. 2.36.52 (the owner, a room of 2 with one person of Valledupar and one
-        // of Cúcuta: «borré a uno … y ese cupo aún sigue en Valledupar»): no «minority» condition any more — whenever the
-        // last person of a location is taken out by hand and others stay, its mark goes.
-        if (!left.length) return;
+        if (!left.length || left.some(o => o.location_id != null && Number(o.location_id) === lid)) return;
         await db.run(`DELETE FROM ${T.roomBeds} WHERE id = ?`, [share.id]);
-        const others = new Set(left.map(o => (o.location_id == null ? null : Number(o.location_id))));
-        if (others.size !== 1 || others.has(null)) return;
-        const [heir] = [...others];
-        const heirLoc = await db.get(`SELECT id, lodging_status FROM ${T.locations} WHERE id = ?`, [heir]);
-        if (!heirLoc || isFrozen(heirLoc)) return;
-        const heirShare = await db.get(`SELECT id, beds FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [roomId, heir]);
-        if (heirShare) await db.run(`UPDATE ${T.roomBeds} SET beds = ? WHERE id = ?`, [(Number(heirShare.beds) || 0) + (Number(share.beds) || 0), heirShare.id]);
     }
     async function applyPlanChanges(changes, placements = []) {
         const writes = [];
