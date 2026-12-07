@@ -2149,7 +2149,7 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
                     title={tx('room.edit', 'Editar habitación')}
                     aria-label={`${tx('room.edit', 'Editar habitación')} ${room.room_number}`}
                     data-room-edit={room.id}
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-blue-600 hover:bg-blue-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 [@media(hover:none)]:opacity-100`}
+                    className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-gray-300 hover:text-blue-600 hover:bg-blue-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 [@media(hover:none)]:opacity-100`}
                 >
                     <i className="fa-solid fa-pen text-[9px]" aria-hidden="true"></i>
                 </button>}
@@ -2158,7 +2158,7 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
                     onClick={onSplit}
                     title={t('beds.split.open') || 'Repartir camas'}
                     aria-label={`${t('beds.split.open') || 'Repartir camas'} ${room.room_number}`}
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 [@media(hover:none)]:opacity-100`}
+                    className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 [@media(hover:none)]:opacity-100`}
                 >
                     <i className="fa-solid fa-people-arrows text-[10px]" aria-hidden="true"></i>
                 </button>}
@@ -2167,7 +2167,7 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
                     onClick={onDelete}
                     title={t('delete.room') || 'Eliminar habitación'}
                     aria-label={`${t('delete.room') || 'Eliminar habitación'} ${room.room_number}`}
-                    className="w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-rose-600 hover:bg-rose-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 [@media(hover:none)]:opacity-100"
+                    className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-gray-300 hover:text-rose-600 hover:bg-rose-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 [@media(hover:none)]:opacity-100"
                 >
                     <i className="fa-solid fa-trash-can text-[9px]" aria-hidden="true"></i>
                 </button>}
