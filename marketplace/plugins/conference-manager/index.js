@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.45',
+    version: '2.36.46',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -8499,6 +8499,86 @@ exports.init = async function (wordjs) {
         const supply = inventory.reduce((n, x) => n + x.cap, 0) + partials.reduce((n, x) => n + x.free, 0);
         const shortage = demand > supply;
         const rankOfGroup = new Map(groups.map((g, i) => [g.id, i]));
+        // FEWEST HOTELS PER LOCALITY (2.36.46; the owner: «que se dividan en la menor cantidad de hoteles posibles, si 1
+        // no es posible entonces 2»). Before any room is chosen, each waiting location gets its HOTELS. The beds go in
+        // the plan's order (beds short: the locations' order, and whoever is past the free beds gets none); then the
+        // largest location first, each into the hotel where it fits whole with the fewest beds to spare — a hotel it
+        // already sleeps in first, then the hotels' priority — else the hotel with the most free beds, and its rest the
+        // same way. Every room chosen for a location then looks at its hotels first, in that order (freeFor, tryPack,
+        // fillRooms), and among the plan's arrangements the one that keeps the locations in fewer hotels wins, right
+        // after the hard rules and the people without a bed (`hotelSpreadOf` in the score). Last, «CONSOLIDATE» trades
+        // pieces between hotels while that puts their locations in fewer. With one hotel nothing changes.
+        const homeOf = new Map();
+        const freeBy = new Map();
+        // The rooms that plan gives each location (room id → location id): theirs first, never another's.
+        const reservedFor = new Map();
+        let homesPlanned = false;
+        // Room by room, as the attempts pack (`fits`: the hard rules and the room's sex — a room is never divided, so 7
+        // women and 5 men need 16 beds in rooms of 4, not 12): each location, the largest first, into the hotel whose
+        // free rooms hold it whole with the fewest beds to spare (a hotel it already sleeps in first, then the hotels'
+        // priority); else the hotel that holds the most of it, and the rest the same way.
+        const planHomes = (fits) => {
+            homesPlanned = true;
+            const roomsBy = new Map();
+            for (const x of inventory) { if (!roomsBy.has(x.hotel)) roomsBy.set(x.hotel, []); roomsBy.get(x.hotel).push(x); }
+            if (roomsBy.size <= 1) return;
+            const tierBy = new Map();
+            for (const x of inventory) tierBy.set(x.hotel, Math.min(tierBy.has(x.hotel) ? tierBy.get(x.hotel) : Infinity, x.room.tier || 0));
+            const roomHotel = new Map(snap.rooms.map(r => [r.id, Number(r.hotel_id)]));
+            const itemsOf = (g) => g.classes.flatMap(cls => cls.parts.flatMap(whole => piecesOf(whole).map(part => ({ people: part.people, group: part.group, size: part.size, g }))));
+            const order = groups.filter(g => g.id != null).sort((a, b) => b.people.length - a.people.length || rankOfGroup.get(a.id) - rankOfGroup.get(b.id));
+            for (const g of order) {
+                const sleeps = new Set(probe.people.filter(p => p.room_id != null && p.location_id === g.id && live(p)).map(p => roomHotel.get(p.room_id)));
+                const mine = (h) => (sleeps.has(h) ? 0 : 1);
+                const hotelsOf = [];
+                let rest = itemsOf(g);
+                while (rest.length) {
+                    let best = null;
+                    for (const [h, rooms] of roomsBy) {
+                        if (hotelsOf.includes(h) || !rooms.length) continue;
+                        const res = pack.packNew(rest, rooms.map(x => ({ x, free: x.cap })), fits);
+                        const held = res.placed.reduce((n, [it]) => n + it.size, 0);
+                        if (!held) continue;
+                        const used = [...new Set(res.placed.map(([, b]) => b))];
+                        const spare = used.reduce((n, b) => n + b.x.cap, 0) - held;
+                        const whole = res.left.length === 0;
+                        const key = whole ? [0, mine(h), tierBy.get(h) || 0, spare, h] : [1, mine(h), -held, spare, h];
+                        if (!best || lexLess(key, best.key)) best = { h, res, used, key };
+                    }
+                    if (!best) break;
+                    const usedRooms = new Set(best.used.map(b => b.x));
+                    for (const x of usedRooms) reservedFor.set(x.room.id, g.id);
+                    roomsBy.set(best.h, roomsBy.get(best.h).filter(x => !usedRooms.has(x)));
+                    hotelsOf.push(best.h);
+                    rest = best.res.left;
+                }
+                if (hotelsOf.length) homeOf.set(g.id, hotelsOf);
+            }
+            for (const [h, rooms] of roomsBy) freeBy.set(h, rooms.reduce((n, x) => n + x.cap, 0));
+        };
+        // 0 for a location's first hotel, 1 for its second…, then the hotels the plan left beds free in, then the rest
+        // (another location's); 0 for everyone without hotels.
+        const homeTier = (g, hotel) => {
+            const o = g && g.id != null ? homeOf.get(g.id) : null;
+            if (!o) return 0;
+            const i = o.indexOf(Number(hotel));
+            return i >= 0 ? i : o.length + ((freeBy.get(Number(hotel)) || 0) > 0 ? 0 : 1);
+        };
+        const inHome = (g, hotel) => { const o = g && g.id != null ? homeOf.get(g.id) : null; return !o || o.includes(Number(hotel)); };
+        const soleGroup = (items) => { const gs = new Set(items.map(it => it.g)); return gs.size === 1 ? [...gs][0] : null; };
+        // How many hotels more than one the locations sleep in (the touched people of an arrangement).
+        const hotelSpreadOf = (S) => {
+            const hotelOfRoom = new Map(S.rooms.map(r => [r.id, Number(r.hotel_id)]));
+            const by = new Map();
+            for (const p of S.people) {
+                if (p.room_id == null || p.location_id == null || !isTouched(p)) continue;
+                if (!by.has(p.location_id)) by.set(p.location_id, new Set());
+                by.get(p.location_id).add(hotelOfRoom.get(p.room_id));
+            }
+            let n = 0;
+            for (const hs of by.values()) n += hs.size - 1;
+            return n;
+        };
 
         const attempt = (level, exact = false) => {
             // level: Map(group key → 0 normal | 1 its own rooms only | 2 … plus a spare bed per class | 3 … two)
@@ -8523,6 +8603,7 @@ exports.init = async function (wordjs) {
             // The room's sex (2.36.28, see roomTakes): who joins, beside everyone already planned or sleeping there.
             const sexOk = (room, members, joining) => roomTakes(room, joining.flatMap(m => m.people), members.flatMap(m => m.people),
                 [...new Set(members.flatMap(m => (m.g && m.g.ctx && m.g.ctx.keepRules) || []))]);
+            if (!homesPlanned && hotelId == null) planHomes((bin, it, inside) => composedOk(inside.concat([it])) && sexOk(bin.x.room, inside.concat([it]), [it]));
             // HARD «Requiere acompañante» (2.36.33): the rules of `members`' groups a room of them breaks — someone the rule
             // is about (a child) without the companions it needs (an adult). The plan places by arithmetic, so it checks
             // this itself (the run compares its strategies and keeps one that breaks no hard rule).
@@ -8544,14 +8625,29 @@ exports.init = async function (wordjs) {
             const companionOk = (members, it) => !it.people.length || companionUnmetOf(members.concat([it])).length === 0
                 || !companionUnmetOf(members.concat([it])).some(({ rule }) => it.people.some(o => condMatches(rule.params.subject, o)));
             // Free rooms for `g`, best first: rooms it had, then rooms in a hotel it already uses, then hotel order.
-            const freeFor = (g) => {
+            // With hotels of its own (2.36.46) only rooms there, unless `anywhere` (what is left after, see «SPILL»).
+            const freeFor = (g, anywhere = false) => {
                 const hotels = new Set(bins.filter(b => b.members.some(m => m.g === g)).map(b => b.hotel));
                 const rank = (x) => (g && prevOwners(x.room.id).includes(g.id) ? 0 : g && hotels.has(x.hotel) ? 1 : 2);
-                return inventory.filter(x => !taken.has(x.room.id)).sort((a, b) => (a.room.tier || 0) - (b.room.tier || 0) || rank(a) - rank(b) || a.order - b.order || a.room.id - b.room.id);
+                const mineR = (x) => (g && g.id != null && reservedFor.get(x.room.id) === g.id ? 0 : 1);
+                const allowed = (x) => anywhere || (inHome(g, x.hotel) && (!reservedFor.has(x.room.id) || mineR(x) === 0));
+                return inventory.filter(x => !taken.has(x.room.id) && allowed(x)).sort((a, b) => homeTier(g, a.hotel) - homeTier(g, b.hotel) || mineR(a) - mineR(b) || (a.room.tier || 0) - (b.room.tier || 0) || rank(a) - rank(b) || a.order - b.order || a.room.id - b.room.id);
             };
-            // `items` into new rooms by the engine's arithmetic; nothing is committed yet.
+            // `items` into new rooms by the engine's arithmetic; nothing is committed yet. One location's items: its
+            // hotels first, in order (each a tier of its own, above the hotels' priority).
             const tryPack = (items, free, prefer) => {
-                const res = packNewTiered(items, free.map(x => ({ x, free: x.cap })), (bin, it, inside) => composedOk(inside.concat([it])) && sexOk(bin.x.room, inside.concat([it]), [it]), prefer, (b) => b.x.room);
+                const sole = soleGroup(items);
+                let tierOfBin = (b) => b.x.room;
+                if (sole && homeOf.has(sole.id)) {
+                    // Past its hotels, ONE more at a time: the one with the most free beds here, then the next.
+                    const o = homeOf.get(sole.id);
+                    const bedsBy = new Map();
+                    for (const x of free) if (!o.includes(x.hotel)) bedsBy.set(x.hotel, (bedsBy.get(x.hotel) || 0) + x.cap);
+                    const others = [...bedsBy].sort((p, q) => q[1] - p[1] || p[0] - q[0]).map(([h]) => h);
+                    const hotelTier = (h) => { const i = o.indexOf(h); return i >= 0 ? i : o.length + others.indexOf(h); };
+                    tierOfBin = (b) => ({ tier: hotelTier(b.x.hotel) * 1000 + (b.x.room.tier || 0) });
+                }
+                const res = packNewTiered(items, free.map(x => ({ x, free: x.cap })), (bin, it, inside) => composedOk(inside.concat([it])) && sexOk(bin.x.room, inside.concat([it]), [it]), prefer, tierOfBin);
                 const binOf = new Map();
                 for (const [it, b] of res.placed) {
                     if (!binOf.has(b)) binOf.set(b, { room: b.x.room, cap: b.x.cap, hotel: b.x.hotel, members: [] });
@@ -8586,10 +8682,24 @@ exports.init = async function (wordjs) {
                 }
                 return { bins: [], left: items };
             };
+            // A location's rooms to fill: in its first hotel alone when they fill one there, then its first two…, then any.
+            const fillHome = (items, free) => {
+                const g = soleGroup(items);
+                const o = g && g.id != null ? homeOf.get(g.id) : null;
+                if (o) for (let k = 1; k <= o.length; k++) {
+                    const hs = new Set(o.slice(0, k));
+                    const r = fillRooms(items, free.filter(x => hs.has(x.hotel)));
+                    if (r.bins.length) return r;
+                }
+                // Its hotels have no set of rooms it fills: the rest goes the usual way (tryPack, its hotels first).
+                return o ? { bins: [], left: items } : fillRooms(items, free);
+            };
             // Spare beds before any new room: rooms the plan already fills, and the free beds of rooms that hold
             // people — where the rules allow; a location shares a room (or takes beds of a pool room) only with `share`.
-            const fillSpare = (items) => {
+            // `anywhere` (2.36.46): also in hotels that are not the location's — the last call, beds before hotels.
+            const fillSpare = (items, anywhere = false) => {
                 if (!items.length) return items;
+                const homeOk = (b, it) => anywhere || inHome(it.g, b.hotel);
                 const cands = bins.concat(partialBins).filter(b => spareOf(b) > 0 && !groupsIn(b).some(g => lvOf(g) >= 1));
                 if (!cands.length) return items;
                 const mixOk = (b, it, inside) => (b.partial ? it.g.id == null || share : share || b.members.concat(inside).every(m => m.g === it.g));
@@ -8605,14 +8715,14 @@ exports.init = async function (wordjs) {
                             if (!view.some(o => condMatches(rule.params.subject, o))) continue;
                             if (view.filter(o => condMatches(rule.params.needs, o)).length >= (Number(rule.params.min) || 1)) continue;
                             const k = items.findIndex(it => it.g === g && it.size === 1 && condMatches(rule.params.needs, it.people[0]) && spareOf(b) >= 1
-                                && mixOk(b, it, []) && lockOk(b, it) && composedOk(b.members.concat([it])) && sexOk(b.room, b.members.concat([it]), [it]));
+                                && homeOk(b, it) && mixOk(b, it, []) && lockOk(b, it) && composedOk(b.members.concat([it])) && sexOk(b.room, b.members.concat([it]), [it]));
                             if (k >= 0) { b.members.push(items[k]); items.splice(k, 1); }
                         }
                     }
                 }
                 const res = pack.packInto(items, cands.map(b => ({ b, free: spareOf(b) })),
-                    (x, it, inside) => mixOk(x.b, it, inside) && lockOk(x.b, it) && composedOk(x.b.members.concat(inside, [it])) && sexOk(x.b.room, x.b.members.concat(inside, [it]), [it]) && companionOk(x.b.members.concat(inside), it),
-                    (x, it) => (x.b.members.some(m => m.g === it.g) ? 0 : 1));
+                    (x, it, inside) => homeOk(x.b, it) && mixOk(x.b, it, inside) && lockOk(x.b, it) && composedOk(x.b.members.concat(inside, [it])) && sexOk(x.b.room, x.b.members.concat(inside, [it]), [it]) && companionOk(x.b.members.concat(inside), it),
+                    (x, it) => homeTier(it.g, x.b.hotel) * 2 + (x.b.members.some(m => m.g === it.g) ? 0 : 1));
                 for (const [it, x] of res.placed) x.b.members.push(it);
                 return res.left;
             };
@@ -8655,7 +8765,7 @@ exports.init = async function (wordjs) {
                     const rest = [];
                     for (const items of mine) {
                         const open = fillSpare(items);
-                        if (open.length) rest.push(...commit(fillRooms(open, freeFor(g))));
+                        if (open.length) rest.push(...commit(fillHome(open, freeFor(g))));
                     }
                     restOf.set(g, rest);
                 }
@@ -8878,12 +8988,21 @@ exports.init = async function (wordjs) {
                 if (share && groupOrder(open).length > 1) {
                     const together = tryPack(open, freeFor(null), (bin, it, inside) => (inside.some(m => m.g === it.g) ? 0 : inside.length ? 2 : 1));
                     const outOwn = own.left.reduce((n, it) => n + it.size, 0), outTog = together.left.reduce((n, it) => n + it.size, 0);
-                    if (outTog < outOwn || (outTog === outOwn && (together.rooms < own.rooms || (together.rooms === own.rooms && together.empty < own.empty)))) pick = together;
+                    // The locations in fewer hotels (2.36.46) before fewer rooms.
+                    const pairs = (res) => new Set(bins.concat(res.bins).flatMap(b => b.members.filter(m => m.g && m.g.id != null).map(m => `${m.g.id}\u0001${b.hotel}`))).size;
+                    const pOwn = pairs(own), pTog = pairs(together);
+                    if (outTog < outOwn || (outTog === outOwn && (pTog < pOwn || (pTog === pOwn && (together.rooms < own.rooms || (together.rooms === own.rooms && together.empty < own.empty)))))) pick = together;
                 }
                 for (const it of commit(pick)) it.g.unpacked.push(it);
             }
+            // SPILL (2.36.46): what of a location its hotels could not hold (their rooms and its sexes do not match bed for
+            // bed) — in order, into ONE more hotel at a time (tryPack: the one with the most free beds first).
+            if (homeOf.size) for (const g of groups) {
+                if (lvOf(g) >= 1 || !g.unpacked.length || !homeOf.has(g.id)) continue;
+                g.unpacked = commit(tryPack(g.unpacked, freeFor(g, true)));
+            }
             // Whatever is still out: the spare beds left anywhere (a class the rules allow there).
-            for (const g of groups) if (lvOf(g) < 1 && g.unpacked.length) g.unpacked = fillSpare(g.unpacked);
+            for (const g of groups) if (lvOf(g) < 1 && g.unpacked.length) g.unpacked = fillSpare(g.unpacked, true);
             // A room where a child has no adult (a HARD «Requiere acompañante», 2.36.33; the owner's «habitación con
             // menores»: under 12 needs someone of 20 or more): a waiting adult takes a free bed there; or takes the bed
             // of someone who is neither (a teenager), who waits instead; or, when nobody can, the child waits — never a
@@ -8923,7 +9042,7 @@ exports.init = async function (wordjs) {
                         for (const m of kids) m.g.unpacked.push(m);
                     }
                 }
-                for (const g of groups) if (lvOf(g) < 1 && g.unpacked.length) g.unpacked = fillSpare(g.unpacked);
+                for (const g of groups) if (lvOf(g) < 1 && g.unpacked.length) g.unpacked = fillSpare(g.unpacked, true);
             }
             // SOMEONE WAITS WHILE A BED IS FREE (2.36.34; the owner: as many beds as people, two left without one — and an
             // arrangement with everyone in a bed existed): the free bed is in a room they cannot join (two boys who need a
@@ -8987,13 +9106,87 @@ exports.init = async function (wordjs) {
                         if (!softWaiting(w)) continue;
                         const pieces = piecesOf(w);
                         if (pieces.length < 2) continue;
-                        const rest = fillSpare(pieces).filter(p => !trySwap(p));
+                        const rest = fillSpare(pieces, true).filter(p => !trySwap(p));
                         const left = w.people.filter(o => rest.some(p => p.people.includes(o)));
                         if (left.length === w.people.length) continue;
                         const at = g.unpacked.indexOf(w);
                         if (left.length) g.unpacked.splice(at, 1, { ...w, people: left, size: left.length });
                         else g.unpacked.splice(at, 1);
                     }
+                }
+            }
+            // CONSOLIDATE (2.36.46, «la menor cantidad de hoteles»): the last beds filled (a child's adult, a piece of a
+            // family, the spare beds anywhere) leave a location with a few people in a hotel of its own. Pieces then trade
+            // rooms between hotels while that puts their locations in fewer hotels; every room keeps every hard rule
+            // (composedOk, the room's sex, the companions) and nobody loses a bed.
+            if (homeOf.size) {
+                const live3 = bins.filter(b => !b.partial && b.members.length);
+                // People of each location per hotel.
+                const cnt = new Map();
+                const bump = (gid, h, n) => { if (!cnt.has(gid)) cnt.set(gid, new Map()); const c = cnt.get(gid); c.set(h, (c.get(h) || 0) + n); };
+                for (const b of live3) for (const m of b.members) if (!m.spare && m.g && m.g.id != null) bump(m.g.id, b.hotel, m.size);
+                const oneLoc2 = (members) => share || new Set(members.filter(m => !m.spare).map(m => m.g)).size <= 1;
+                const roomOk2 = (b, members) => oneLoc2(members) && composedOk(members) && sexOk(b.room, members, members) && companionUnmetOf(members).length === 0;
+                // Pieces trade places between hotels: a piece (a person, a family, a child with their adult) or every piece of
+                // one location in a room, against a piece or such a block of another location in another room — or into
+                // free beds. A trade is taken when it leaves fewer (location, hotel) pairs or, with the same number, people
+                // more gathered (Σ count²) so the next trade can close a pair; each room keeps every hard rule.
+                // A hard group moves only whole: every piece of it in this one room.
+                const roomsOfGroup = new Map();
+                for (const b of live3) for (const m of b.members) if (m.group) { if (!roomsOfGroup.has(m.group)) roomsOfGroup.set(m.group, new Set()); roomsOfGroup.get(m.group).add(b); }
+                const free2 = (m) => !m.spare && !m.fixed && m.g && m.g.id != null && !(m.group && m.group.rule && m.group.rule.hard && roomsOfGroup.get(m.group).size > 1);
+                const pairs2 = (gid, h) => cnt.get(gid).get(h) || 0;
+                // Moving n people of a location from one hotel to another: the change in its hotels, and in Σ count².
+                const dPairs = (gid, from, to, n) => (pairs2(gid, from) === n ? -1 : 0) + (pairs2(gid, to) === 0 ? 1 : 0);
+                const dSq = (gid, from, to, n) => 2 * n * (n + pairs2(gid, to) - pairs2(gid, from));
+                // The pieces of a room: each member alone, a hard group's members together, and every piece of one
+                // location in the room as one block. Kept per room, renewed only for the two rooms of a trade.
+                const piecesOf = (b) => {
+                    const units = new Map();
+                    for (const m of b.members) {
+                        if (!free2(m)) continue;
+                        const k = m.group && m.group.rule && m.group.rule.hard ? m.group : m;
+                        if (!units.has(k)) units.set(k, []);
+                        units.get(k).push(m);
+                    }
+                    const list = [...units.values()];
+                    const blocks = [...new Set(list.map(u => u[0].g))].map(g => list.filter(u => u[0].g === g)).filter(x => x.length > 1).map(x => x.flat());
+                    return [...list, ...blocks].map(xs => ({ xs, g: xs[0].g, size: xs.reduce((n, m) => n + m.size, 0) }));
+                };
+                const pieces = new Map(live3.map(b => [b, piecesOf(b)]));
+                const usedOf = new Map(live3.map(b => [b, used(b)]));
+                const none = { xs: [], g: null, size: 0 };
+                // Steepest first: each step takes the best trade of all, so a big gain is never blocked by a small one.
+                for (let step = 0; step < 2000; step++) {
+                    let best = null, bestKey = null;
+                    for (const a of live3) {
+                        const ua = usedOf.get(a);
+                        for (const P of pieces.get(a)) {
+                            for (const b of live3) {
+                                if (b === a || b.hotel === a.hotel) continue;
+                                const ub = usedOf.get(b);
+                                const p1 = dPairs(P.g.id, a.hotel, b.hotel, P.size), q1 = dSq(P.g.id, a.hotel, b.hotel, P.size);
+                                for (const Q of [none, ...pieces.get(b)]) {
+                                    if (Q.g === P.g) continue;
+                                    if (ub - Q.size + P.size > b.cap || ua - P.size + Q.size > a.cap) continue;
+                                    const dp = p1 + (Q.g ? dPairs(Q.g.id, b.hotel, a.hotel, Q.size) : 0);
+                                    if (dp > 0) continue;
+                                    const dq = q1 + (Q.g ? dSq(Q.g.id, b.hotel, a.hotel, Q.size) : 0);
+                                    if (dp > 0 || (dp === 0 && dq <= 0)) continue;
+                                    if (bestKey && (dp > bestKey[0] || (dp === bestKey[0] && -dq >= bestKey[1]))) continue;
+                                    const newA = a.members.filter(m => !P.xs.includes(m)).concat(Q.xs), newB = b.members.filter(m => !Q.xs.includes(m)).concat(P.xs);
+                                    if ((newA.length && !roomOk2(a, newA)) || !roomOk2(b, newB)) continue;
+                                    best = { a, b, P, Q, newA, newB }; bestKey = [dp, -dq];
+                                }
+                            }
+                        }
+                    }
+                    if (!best) break;
+                    const { a, b, P, Q, newA, newB } = best;
+                    a.members = newA; b.members = newB;
+                    bump(P.g.id, a.hotel, -P.size); bump(P.g.id, b.hotel, P.size);
+                    if (Q.g) { bump(Q.g.id, b.hotel, -Q.size); bump(Q.g.id, a.hotel, Q.size); }
+                    for (const x of [a, b]) { pieces.set(x, piecesOf(x)); usedOf.set(x, used(x)); }
                 }
             }
             // A room holding only reserved spare beds is no room for anyone: left free.
@@ -9105,7 +9298,7 @@ exports.init = async function (wordjs) {
             // Beds short: someone is left out whatever the plan; only a broken hard rule is worth another attempt.
             const trouble = groups.filter(g => (!shortage && outOf(g) > 0) || m.audit.hard.some(v => (v.room_id != null ? inRoom(v.room_id).has(g.id) : (v.location_ids || []).includes(g.id))));
             // Beds short: the locations in order — fewer without a bed in an earlier one wins before rooms and empty beds.
-            const score = [m.hard, m.unplaced, ...(shortage ? groups.map(outOf) : []), m.rooms, m.empty_beds];
+            const score = [m.hard, m.unplaced, ...(shortage ? groups.map(outOf) : []), hotelSpreadOf(done), m.rooms, m.empty_beds];
             if (!best || lexLess(score, best.score)) best = { ...a, m, done, score };
             if (!trouble.length) break;
             let raised = false;
@@ -9136,7 +9329,7 @@ exports.init = async function (wordjs) {
         const runExact = async (how) => {
             const a = attempt(new Map(), how);
             const { done, m } = await settle(a.cand);
-            return { ...a, m, done, score: [m.hard, m.unplaced, m.rooms, m.empty_beds] };
+            return { ...a, m, done, score: [m.hard, m.unplaced, hotelSpreadOf(done), m.rooms, m.empty_beds] };
         };
         if (!shortage && best.m.unplaced > 0) {
             for (const how of ['grouped', 'flat']) exactRuns.push(await runExact(how));
@@ -9333,7 +9526,7 @@ exports.init = async function (wordjs) {
         const movesOf = (c) => { const at = new Map(c.done.people.map(p => [p.id, p.room_id])); return movedIds.filter(x => at.get(x.inscription_id) !== x.room_id).length; };
         const outToday = (g) => today.done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
         const todayC = { today: true, cand: original, done: today.done, m: today.m, plannedRooms: [], placements: [],
-            score: [today.m.hard, today.m.unplaced, ...(shortage ? groups.map(outToday) : []), today.m.rooms, today.m.empty_beds] };
+            score: [today.m.hard, today.m.unplaced, ...(shortage ? groups.map(outToday) : []), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
         const orToday = (c, key) => {
             if (offAllotOf(todayC) > offAllotOf(c)) return c;
             const kt = key(todayC), kc = key(c);

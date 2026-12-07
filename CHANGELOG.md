@@ -6,6 +6,18 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Changed
+- **conference-manager 2.36.46: «Sugerir reparto» keeps each location in as few hotels as it can.** Before, the
+  plan filled one hotel's rooms before the next, so many locations ended up spread over several hotels and houses.
+  - After the fewest people without a bed, the plan now looks for the fewest hotels per location: one hotel if the
+    location fits, else two, and so on. Fewer rooms, fewer empty beds and the hotel priority come after that.
+  - Each location first gets the rooms of the hotels that hold most of it. The people left over go where their
+    location already is.
+  - At the end, people, families and whole rooms trade places between hotels when that puts their locations in
+    fewer hotels. Every hard rule is kept, and nobody loses a bed.
+  - In a live conference (782 people, 760 beds) this took the plan from 37 locations split between hotels to 22,
+    with the same 22 people without a bed. With all beds used, at least 20 had to be split.
+
 ### Fixed
 - **conference-manager 2.36.45: «Sugerir reparto» no longer leaves beds empty while people wait for one.** With fewer
   beds than people, mixed couples could end up in rooms of 3 whose third bed only their family may take under a hard
