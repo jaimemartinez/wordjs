@@ -1855,3 +1855,30 @@ for (const swap of [false, true]) test(`«Sugerir reparto», beds short: a waiti
     assert.strictEqual(namesIn(w, w.room.R3).length, 3, 'with a man of the waiting family');
     assert.strictEqual(w.gendersIn(w.room.R3).size, 1);
 });
+
+for (const short of [false, true]) test(`«Sugerir reparto»: each location in the fewest hotels — the plan trades rooms so no location is split between two hotels${short ? ', beds short' : ''} (2.36.46)`, async () => {
+    // Two hotels and three locations (men only; with beds short, men and women under a hard gender rule). 2.36.45 put
+    // one location in both hotels (the rooms of one hotel were filled before the next). The fewest hotels per location now comes right after the fewest people without a bed:
+    // here every location fits in one hotel, so each gets one — and nobody loses a bed for it.
+    const w = await world(short ? [['A2', 2], ['A4', 4], ['A2b', 2]] : [['A2', 2], ['A3', 3], ['A3b', 3]]);
+    const other = ok(await w.p.call('post', '/hotels', { body: { conference_id: w.cid, name: 'Otro' } })).id as number;
+    for (const [n, c] of (short ? [['B4', 4], ['B2', 2], ['B2b', 2]] : [['B2', 2], ['B3', 3], ['B2b', 2]]) as [string, number][])
+        ok(await w.p.call('post', '/rooms', { body: { hotel_id: other, room_number: n, capacity: c } }), n);
+    await w.hardGender();
+    const sizes = short ? [[3, 3], [4, 4], [4, 3]] : [[4, 0], [4, 0], [1, 0]];
+    const people: Record<string, number[]> = {};
+    for (const [i, [m, f]] of sizes.entries()) {
+        const l = await w.loc(`L${i}`);
+        people[l] = [];
+        for (let k = 0; k < m; k++) people[l].push(await w.person(`M${i}${k}`, w.M, l));
+        for (let k = 0; k < f; k++) people[l].push(await w.person(`F${i}${k}`, w.F, l));
+    }
+    const plan = await w.plan();
+    const total = sizes.reduce((n, [m, f]) => n + m + f, 0);
+    assert.deepStrictEqual([plan.after.unplaced, plan.after.hard], [short ? total - 16 : 0, 0], JSON.stringify(plan.rooms));
+    ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
+    for (const [l, ids] of Object.entries(people)) {
+        const hotels = new Set(ids.map(w.roomOf).filter(r => r != null).map(r => w.p.one(`SELECT hotel_id FROM ${T('rooms')} WHERE id = ?`, r).hotel_id));
+        assert.strictEqual(hotels.size, 1, `location ${l} in ${hotels.size} hotels`);
+    }
+});
