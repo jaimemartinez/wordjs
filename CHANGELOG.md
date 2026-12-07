@@ -7,6 +7,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.48: a free bed in a room of one location goes to that location first.** With beds
+  short, «Sugerir reparto» gave the free bed in a room of three women of one location to a woman of a location
+  earlier in the order. That left a woman of the room's own location without a bed and apart from her people.
+  - Before the location order applies, each location now fills the free beds of rooms holding only its own people.
+  - The location earlier in the order then takes the next free bed. The same number of people get a bed.
 - **conference-manager 2.36.47: the locations' order in «Sugerir reparto» moves without waiting.** With beds short,
   each ↑ or ↓ saved the order and calculated the whole plan again, so moving one location to the top meant dozens of
   waits.

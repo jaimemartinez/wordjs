@@ -1882,3 +1882,21 @@ for (const short of [false, true]) test(`«Sugerir reparto»: each location in t
         assert.strictEqual(hotels.size, 1, `location ${l} in ${hotels.size} hotels`);
     }
 });
+
+test('«Sugerir reparto», beds short: a free bed in a room of one location goes to that location first, before the order (2.36.48)', async () => {
+    // The live case: a room of 4 at Puerta de Oro with three women of Ocaña and one free bed; a woman of Ocaña and a
+    // woman of Cúcuta (earlier in the order) waiting. The bed went to Cúcuta and Ocaña's woman stayed out of her room.
+    // Now each location fills the free beds of its own rooms first; the location earlier in the order takes the next one.
+    const w = await world([['R4', 4], ['R1', 1]]);
+    await w.hardGender();
+    const first = await w.loc('A Primera'), own = await w.loc('B Dueña'), last = await w.loc('C Última');
+    for (let i = 0; i < 3; i++) ok(await w.p.call('post', `/inscriptions/${await w.person(`BF${i}`, w.F, own)}/assign`, { body: { room_id: w.room.R4 } }), 'seat');
+    const ownWoman = await w.person('BF3', w.F, own);
+    const firstWoman = await w.person('AF0', w.F, first);
+    await w.person('CM0', w.M, last);
+    const plan = await w.plan();
+    assert.deepStrictEqual([plan.after.unplaced, plan.after.hard], [1, 0], JSON.stringify(plan.rooms));
+    ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
+    assert.strictEqual(w.roomOf(ownWoman), w.room.R4, 'the woman of B with the three women of B');
+    assert.strictEqual(w.roomOf(firstWoman), w.room.R1, 'the woman of A, first in the order, still gets a bed');
+});
