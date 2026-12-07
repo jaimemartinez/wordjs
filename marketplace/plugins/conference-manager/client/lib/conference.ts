@@ -248,6 +248,8 @@ export interface Location {
     lodging_opens?: string | null;
     /** Its own lodging closing: null = the general one, LODGING_NO_CLOSE, or a date (the 2.8.0 permission became one). */
     lodging_closes?: string | null;
+    /** «Hotel preferido» (2.36.53): the plan and the automatic run put it there first; null = none. */
+    preferred_hotel_id?: number | null;
     /** The window its dates make with the general ones. */
     lodging_window?: LodgingWindow;
     /** Can the coordinator change the lodging right now (window open and still a draft)? */
@@ -771,6 +773,8 @@ export const conferenceApi = {
     deleteAssignmentRule: (id: number) => apiDelete(`/plugin/conference-manager/assignment/rules/${id}`),
     getInfants: (conferenceId: number) => apiGet<InfantsReport>(`/plugin/conference-manager/assignment/infants?conference_id=${conferenceId}`),
     setInfantsAge: (conferenceId: number, age: number) => apiPut<InfantsReport & { success: boolean }>('/plugin/conference-manager/assignment/infants', { conference_id: conferenceId, age }),
+    // «Hotel preferido» (2.36.53): through the location-order route; each location's is in getLocations.
+    setPreferredHotel: (conferenceId: number, locationId: number, hotelId: number | null) => apiPost<{ success: boolean }>('/plugin/conference-manager/assignment/location-order', { conference_id: conferenceId, preferred_hotel: { location_id: locationId, hotel_id: hotelId } }),
     runAssignment: (conferenceId: number) => apiPost<AssignmentRunReport>('/plugin/conference-manager/assignment/run', { conference_id: conferenceId }),
     // «Sugerir reparto» (2.20.0): the allotment of free rooms that uses the fewest rooms and keeps every rule,
     // checked by running the automatic assignment on a copy; /apply writes it only while it is the same plan.

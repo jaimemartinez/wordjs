@@ -38,6 +38,7 @@ import { LocationName } from "./LocationName";
 // imports this file.
 import LodgingExplorer from "./LodgingExplorer";
 import InfantsCard from "./InfantsCard";
+import PreferredHotelsCard from "./PreferredHotelsCard";
 import { fillVars, genderKey, hotelStats, lodgingStatusMeta, personDisplayName, indexOccupants, moveAdjustments, occupantLocationIds, reviewedLocationOf, reviewedLocationsAmong, runSummaryOf, sharedBedFree, lockMismatch, lockText, pinnedHere, needsLodging } from "../lib/lodgingView";
 // Staff & permissions (2.15.0): who sees which view and which controls (perms.tsx); «Equipo y permisos».
 import { PermsProvider, usePerms, hasAnySection, ReadOnlyNotice, canReadRoster, canReadHotels } from "./perms";
@@ -5355,6 +5356,10 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
 
             {/* «Bebés sin cama» (2.36.44): the setting and where each infant sleeps. */}
             <InfantsCard conferenceId={conferenceId} canManage={canManage} refreshKey={inscriptions} onChanged={() => loadData(true)} />
+
+            {/* «Hotel preferido» (2.36.53): a location's hotel first, without reserving rooms. */}
+            <PreferredHotelsCard conferenceId={conferenceId} canManage={canManage} hotels={hotels} locations={locations}
+                onChanged={(id, hotelId) => setLocations((ls) => ls.map((l) => (l.id === id ? { ...l, preferred_hotel_id: hotelId } : l)))} />
 
             <div className="bg-white rounded-3xl border border-gray-100 overflow-hidden shadow-xl shadow-gray-100/30">
                 <div className="bg-gray-50/50 border-b border-gray-100 px-8 py-6 flex justify-between items-center">

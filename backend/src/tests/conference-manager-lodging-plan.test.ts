@@ -2003,3 +2003,36 @@ test('taking the last person of a location out of a room by hand frees the beds 
     for (const id of [...ownR.slice(1)]) await unassign(id);
     assert.deepStrictEqual(beds(w.room.R4), [[b, 3]]);
 });
+
+test('«Hotel preferido»: the automatic run and «Sugerir reparto» put a location in its preferred hotel first, without reserving it (2.36.53)', async () => {
+    for (const how of ['run', 'plan'] as const) {
+        const w = await world([['D1', 4], ['D2', 4]]);
+        await w.hardGender();
+        const other = ok(await w.p.call('post', '/hotels', { body: { conference_id: w.cid, name: 'Zafiro' } })).id as number;
+        const z1 = ok(await w.p.call('post', '/rooms', { body: { hotel_id: other, room_number: 'Z1', capacity: 4 } })).id as number;
+        const a = await w.loc('A'), b = await w.loc('B');
+        const aPeople = [], bPeople = [];
+        for (let i = 0; i < 4; i++) aPeople.push(await w.person(`AF${i}`, w.F, a));
+        for (let i = 0; i < 4; i++) bPeople.push(await w.person(`BF${i}`, w.F, b));
+        const prefOf = async (id: number) => ok(await w.p.call('get', `/locations?conference_id=${w.cid}`)).locations.find((l: any) => l.id === id).preferred_hotel_id;
+        assert.strictEqual(await prefOf(b), null);
+        ok(await w.p.call('post', '/assignment/location-order', { body: { conference_id: w.cid, preferred_hotel: { location_id: b, hotel_id: other } } }), 'prefer');
+        assert.strictEqual(await prefOf(b), other, 'GET /locations shows it');
+        if (how === 'run') await w.run();
+        else { const plan = await w.plan(); ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply'); }
+        assert.deepStrictEqual(bPeople.map(w.roomOf), [z1, z1, z1, z1], `${how}: B in its preferred hotel`);
+        assert.ok(aPeople.every(id => w.roomOf(id) != null && w.roomOf(id) !== z1), `${how}: A elsewhere, everyone with a bed`);
+    }
+});
+
+test('«Hotel preferido»: only a hotel of the conference; deleting the hotel clears it (2.36.53)', async () => {
+    const w = await world([['D1', 2]]);
+    const a = await w.loc('A');
+    const bad = await w.p.call('post', '/assignment/location-order', { body: { conference_id: w.cid, preferred_hotel: { location_id: a, hotel_id: 999999 } } });
+    assert.strictEqual(bad.status, 404);
+    ok(await w.p.call('post', '/assignment/location-order', { body: { conference_id: w.cid, preferred_hotel: { location_id: a, hotel_id: w.hotel } } }), 'prefer');
+    // The location order is untouched by a preference.
+    assert.strictEqual(w.p.one(`SELECT lodging_order FROM ${T('locations')} WHERE id = ?`, a).lodging_order, null);
+    ok(await w.p.call('delete', `/hotels/${w.hotel}`), 'delete hotel');
+    assert.strictEqual(w.p.one(`SELECT preferred_hotel_id FROM ${T('locations')} WHERE id = ?`, a).preferred_hotel_id, null);
+});
