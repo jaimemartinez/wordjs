@@ -7,6 +7,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.52: the mark leaves with the last person of a location whatever the count.** 2.36.51
+  only released a location's beds in a room when it had been the minority there (fewer beds than the people still in
+  it). In a room of two with one person of each location, taking one out by hand kept their bed for their location.
+  Now the beds the system gave a location in a room are released whenever its last person there is taken out (or
+  moved) by hand and someone else still sleeps in the room. A room left empty still keeps its arrangement.
 - **conference-manager 2.36.51: taking someone out of a room by hand also takes away their location's mark there.**
   Before, removing (or moving) a person by hand only emptied their bed. The bed stayed reserved for their location, so
   the next plan or automatic assignment filled it with that location again.

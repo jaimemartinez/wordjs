@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.51',
+    version: '2.36.52',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -9901,12 +9901,12 @@ exports.init = async function (wordjs) {
     // THE MARK LEAVES WITH THE LAST PERSON (2.36.51; the owner: «¿por qué si el administrador quita a alguien
     // manualmente de una habitación que hacía que se marcara de una localidad esa marca no se quita?»). Taking someone
     // out of a room by hand used to leave their location's beds there: the next run or plan filled the freed bed with
-    // that location again. Now, when nobody of their location sleeps in that room any more and they were the minority
-    // there (fewer beds than the people still in it), the beds the system gave it there (allot_source 'plan': «Sugerir reparto», or the beds that follow the people) are released. When the people
+    // that location again. Now, when nobody of their location sleeps in that room any more and others still do, the
+    // beds the system gave it there (allot_source 'plan': «Sugerir reparto», or the beds that follow the people) are released. When the people
     // left in the room are all of ONE location holding beds there, those beds become theirs (the 2.36.48 rule: the
     // free bed of a room of one location belongs to that location); otherwise they go back to the pool. Beds given by
-    // hand («Dar camas»), whole rooms, a room emptied or left with fewer people than those beds, and the beds of a
-    // location under review or validated stay as they are.
+    // hand («Dar camas»), whole rooms, a room left empty, and the beds of a location under review or validated stay as
+    // they are.
     async function releaseAutoShare(roomId, locationId) {
         if (!roomId || locationId == null) return;
         const lid = Number(locationId);
@@ -9916,10 +9916,11 @@ exports.init = async function (wordjs) {
         if (!loc || isFrozen(loc)) return;
         const left = await db.all(`SELECT location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${occupiedSql()} AND ${BED_SQL()}`, [roomId]);
         if (left.some(o => o.location_id != null && Number(o.location_id) === lid)) return;
-        // Only a location that was the minority there: its beds fewer than the people still in the room (one person of
-        // Cúcuta beside three of Ocaña). A room emptied one by one, or left empty, keeps the arrangement the plan gave
-        // it — its beds and its class — for the coordinators to fill.
-        if ((Number(share.beds) || 0) >= left.length) return;
+        // Someone else must still sleep there: a room left empty keeps the arrangement the plan gave it — its beds and
+        // its class — for the coordinators to fill. 2.36.52 (the owner, a room of 2 with one person of Valledupar and one
+        // of Cúcuta: «borré a uno … y ese cupo aún sigue en Valledupar»): no «minority» condition any more — whenever the
+        // last person of a location is taken out by hand and others stay, its mark goes.
+        if (!left.length) return;
         await db.run(`DELETE FROM ${T.roomBeds} WHERE id = ?`, [share.id]);
         const others = new Set(left.map(o => (o.location_id == null ? null : Number(o.location_id))));
         if (others.size !== 1 || others.has(null)) return;

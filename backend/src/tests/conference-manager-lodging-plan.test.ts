@@ -1031,8 +1031,9 @@ test('a room «Sugerir reparto» shares keeps its gender: no run, coordinator or
     const hotelRoom = (ok(await p.call('get', `/hotels?conference_id=${w.cid}`)) as any[]).flatMap(h => h.rooms).find((r: any) => r.id === roomId);
     assert.deepStrictEqual([hotelRoom.lock, hotelRoom.share_lock], [[{ field: 'gender', value: w.M }], undefined], 'the admin sees it');
 
-    // Everyone leaves the room: its beds are free (Norte 3, Sur 1), and Sur has a woman without a bed.
-    for (const id of [...men, sm]) ok(await p.call('post', `/inscriptions/${id}/assign`, { body: { room_id: null } }), 'unassign');
+    // Everyone leaves the room at once: its beds are free (Norte 3, Sur 1), and Sur has a woman without a bed. (Out one
+    // by one by hand, the last of a location would hand its beds to the location still there — 2.36.51.)
+    for (const id of [...men, sm]) p.exec(`UPDATE ${T('inscriptions')} SET room_id = NULL WHERE id = ?`, id);
     const sf = await w.person('SF3', w.F, sur);
     const token = await tokenOf(w, sur);
     const view = ok(await portalCall(p, 'get', '/portal/lodging', token), 'portal view');
@@ -1981,6 +1982,13 @@ test('taking the last person of a location out of a room by hand releases the be
     w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 2, 'manual'), (?, ?, 2, 'plan')`, w.room.K4, a, w.room.K4, b);
     await unassign(aK);
     assert.deepStrictEqual(beds(w.room.K4), [[a, 2], [b, 2]], 'a reservation made by hand is the administrator\'s');
+    // A room of two, one of A and one of B (2.36.52): A's person out, A's bed is B's.
+    const tie = await w.person('AF9', w.F, a); seat(tie, w.room.M4);
+    w.p.exec(`DELETE FROM ${T('room_beds')} WHERE room_id = ?`, w.room.M4);
+    w.p.exec(`UPDATE ${T('inscriptions')} SET room_id = NULL WHERE id = ?`, cM);
+    w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 1, 'plan'), (?, ?, 1, 'plan')`, w.room.M4, a, w.room.M4, b);
+    await unassign(tie);
+    assert.deepStrictEqual(beds(w.room.M4), [[b, 2]], 'one beside one: the bed goes too');
     // Moved by hand to another room: the mark leaves the old one too.
     const aR2 = await w.person('AF3', w.F, a); seat(aR2, w.room.R4);
     w.p.exec(`UPDATE ${T('room_beds')} SET beds = 3 WHERE room_id = ? AND location_id = ?`, w.room.R4, b);
