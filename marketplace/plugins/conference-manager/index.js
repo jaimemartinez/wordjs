@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.44',
+    version: '2.36.45',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -8957,6 +8957,42 @@ exports.init = async function (wordjs) {
                     for (const w of g.unpacked.slice()) {
                         if (!w.people.length) continue;
                         if (trySwap(w)) g.unpacked.splice(g.unpacked.indexOf(w), 1);
+                    }
+                }
+                // A WAITING FAMILY IN PIECES (2.36.45; the owner: «quedan camas sin asignar» — 679 waiting for 659 beds,
+                // and the plan left 30 without a bed and 10 beds empty: mixed couples in rooms of 3, whose third bed only
+                // their family may take, while men's and women's pairs slept in rooms of 2 and families of 5 and 6 waited
+                // whole for a room that size). A family the rules only PREFER together (never a hard group) that still
+                // waits whole goes in pieces: each child of a hard «Requiere acompañante» with an adult of the family it
+                // may count on, then everyone else one by one — adults first. Each piece takes a spare bed (fillSpare) or
+                // a bed a swap frees (trySwap: the couple to the pair's room of 2, the pair and the piece to the room of
+                // 3). A family nobody gives a bed to stays whole; what is left of one that got beds waits together. Only
+                // with beds short: with beds enough the exact arrangement beds everyone without mixing localities.
+                const softWaiting = (w) => shortage && w.size > 1 && !w.spare && w.people.length === w.size && !(w.group && w.group.rule && w.group.rule.hard);
+                const piecesOf = (w) => {
+                    const rules = w.g.ctx.companionRules.filter(r => r.hard);
+                    const isChild = (o) => rules.some(r => condMatches(r.params.subject, o));
+                    const isAdult = (o) => rules.some(r => condMatches(r.params.needs, o)) && !isChild(o);
+                    const adults = w.people.filter(isAdult), kids = w.people.filter(isChild);
+                    const withKids = adults.map(a => [a]);
+                    if (withKids.length) kids.forEach((k, i) => withKids[i % withKids.length].push(k));
+                    const pieces = withKids.filter(p => p.length > 1);
+                    const singles = w.people.filter(o => !pieces.some(p => p.includes(o)) && (withKids.length || !isChild(o)))
+                        .sort((x, y) => Number(isAdult(y)) - Number(isAdult(x)));
+                    return pieces.concat(singles.map(o => [o])).map(people => ({ people, group: w.group, size: people.length, g: w.g }));
+                };
+                for (const g of groups) {
+                    if (lvOf(g) >= 1 || !g.unpacked.length) continue;
+                    for (const w of g.unpacked.slice()) {
+                        if (!softWaiting(w)) continue;
+                        const pieces = piecesOf(w);
+                        if (pieces.length < 2) continue;
+                        const rest = fillSpare(pieces).filter(p => !trySwap(p));
+                        const left = w.people.filter(o => rest.some(p => p.people.includes(o)));
+                        if (left.length === w.people.length) continue;
+                        const at = g.unpacked.indexOf(w);
+                        if (left.length) g.unpacked.splice(at, 1, { ...w, people: left, size: left.length });
+                        else g.unpacked.splice(at, 1);
                     }
                 }
             }
