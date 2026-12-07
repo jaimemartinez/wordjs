@@ -7,6 +7,16 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.50: the automatic assignment gives a room's last bed to that room's location.**
+  The rule from 2.36.48 («the free bed of a room of one location belongs to that location») only applied to
+  «Sugerir reparto». The automatic assignment, which also runs after «Aplicar reparto» for whoever still has no bed,
+  could still give the free bed beside three people of one location to a single person of another. The fourth person
+  of the room's location then stayed without a bed, for example a woman whose family the sex rule divides.
+  - When beds run short, a room the run filled with people of one location plus one person of another now swaps that
+    person for someone of the room's location who is still waiting, when the rules allow it.
+  - The person who goes out takes any other free bed, or waits.
+  - The number of people with a bed does not change. On a copy of a live conference, rooms with one person of
+    another location went from 44 to 41 after «Aplicar reparto» and from 52 to 45 in the automatic assignment.
 - **conference-manager 2.36.49: a bed held for a location with nobody in that room no longer comes back to it.**
   After 2.36.48, an admin took a person of one location out of a room of another location's people and ran the plan
   again. The freed bed was still held for the first location, so the plan kept today's arrangement and the
