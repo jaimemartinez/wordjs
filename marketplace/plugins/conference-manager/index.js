@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.47',
+    version: '2.36.48',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -8697,10 +8697,12 @@ exports.init = async function (wordjs) {
             // Spare beds before any new room: rooms the plan already fills, and the free beds of rooms that hold
             // people — where the rules allow; a location shares a room (or takes beds of a pool room) only with `share`.
             // `anywhere` (2.36.46): also in hotels that are not the location's — the last call, beds before hotels.
-            const fillSpare = (items, anywhere = false) => {
+            // `own` (2.36.48): only the rooms whose people are all of the items' own location.
+            const fillSpare = (items, anywhere = false, own = null) => {
                 if (!items.length) return items;
                 const homeOk = (b, it) => anywhere || inHome(it.g, b.hotel);
-                const cands = bins.concat(partialBins).filter(b => spareOf(b) > 0 && !groupsIn(b).some(g => lvOf(g) >= 1));
+                const ownRoom = (b) => { const ms = b.members.filter(m => !m.spare); return ms.length > 0 && ms.every(m => m.g === own); };
+                const cands = bins.concat(partialBins).filter(b => spareOf(b) > 0 && !groupsIn(b).some(g => lvOf(g) >= 1) && (!own || ownRoom(b)));
                 if (!cands.length) return items;
                 const mixOk = (b, it, inside) => (b.partial ? it.g.id == null || share : share || b.members.concat(inside).every(m => m.g === it.g));
                 // First the companions: a room where a group's child (a hard require_companion subject) has no adult
@@ -8752,9 +8754,23 @@ exports.init = async function (wordjs) {
             // wait is a bed lost; then, in order again, whatever is still free goes class by class. So a location
             // never loses a room it fills to a later one, and no bed stays empty that someone could use.
             if (shortage) {
+                // A free bed in a room of one location's people is that location's first (2.36.48; the owner: a free bed
+                // beside three women of Ocaña went to a woman of Cúcuta, earlier in the order, while a woman of Ocaña
+                // waited): before the order, each location fills the free beds of its own rooms. The same people get a
+                // bed — one of its own instead of one of a location earlier in the order, who takes the next free bed.
+                const ownPlaced = new Set();
+                for (const g of groups) {
+                    if (g.id == null || lvOf(g) >= 1) continue;
+                    for (const cls of classList) {
+                        const items = cls.items.filter(it => it.g === g);
+                        if (!items.length) continue;
+                        const left = new Set(fillSpare(items, true, g));
+                        for (const it of items) if (!left.has(it)) ownPlaced.add(it);
+                    }
+                }
                 const restOf = new Map();
                 for (const g of groups) {
-                    const mine = classList.map(cls => cls.items.filter(it => it.g === g)).filter(items => items.length);
+                    const mine = classList.map(cls => cls.items.filter(it => it.g === g && !ownPlaced.has(it))).filter(items => items.length);
                     if (lvOf(g) >= 1) {
                         for (const items of mine) {
                             if (lvOf(g) >= 2) items.push({ people: [], size: lvOf(g) - 1, g, spare: true });
