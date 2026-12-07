@@ -38,6 +38,7 @@ import { LocationName } from "./LocationName";
 // imports this file.
 import LodgingExplorer from "./LodgingExplorer";
 import InfantsCard from "./InfantsCard";
+import UnlinkedMinorsCard from "./UnlinkedMinorsCard";
 import PreferredHotelsCard from "./PreferredHotelsCard";
 import { LODGING_STATUS_META, fillVars, filterReviewLocations, genderKey, hotelStats, searchLodging, lodgingStatusMeta, personDisplayName, indexOccupants, moveAdjustments, occupantLocationIds, reviewedLocationOf, reviewedLocationsAmong, runSummaryOf, sharedBedFree, lockMismatch, lockText, pinnedHere, needsLodging } from "../lib/lodgingView";
 // Staff & permissions (2.15.0): who sees which view and which controls (perms.tsx); «Equipo y permisos».
@@ -5525,6 +5526,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
 
             {/* «Bebés sin cama» (2.36.44): the setting and where each infant sleeps. */}
             <InfantsCard conferenceId={conferenceId} canManage={canManage} refreshKey={inscriptions} onChanged={() => loadData(true)} />
+            <UnlinkedMinorsCard conferenceId={conferenceId} refreshKey={inscriptions} />
 
             {/* «Hotel preferido» (2.36.53): a location's hotel first, without reserving rooms. */}
             <PreferredHotelsCard conferenceId={conferenceId} canManage={canManage} hotels={hotels} locations={locations}

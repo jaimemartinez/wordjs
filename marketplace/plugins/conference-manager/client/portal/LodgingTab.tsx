@@ -274,6 +274,7 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
     const rooms = Array.isArray(d.rooms) ? d.rooms : [];
     const unassigned = Array.isArray(d.unassigned) ? d.unassigned : [];
     const noLodging = Array.isArray(d.no_lodging) ? d.no_lodging : [];
+    const unlinked = Array.isArray(d.unlinked_minors) ? d.unlinked_minors : [];
     const elsewhere = Array.isArray(d.placed_elsewhere) ? d.placed_elsewhere : [];
     const violations = Array.isArray(d.violations) ? d.violations : [];
     const adminRules = Array.isArray(d.rules?.conference) ? d.rules.conference : [];
@@ -380,6 +381,15 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
                         <span className="font-black">{noLodging.length === 1 ? '1 participante no requiere hospedaje' : `${noLodging.length} participantes no requieren hospedaje`}:</span>{' '}
                         {noLodging.map((a) => String(a.display_name || [a.first_name, a.last_name].filter(Boolean).join(' ') || `#${a.id}`)).join(', ')}.
                         <span className="block text-xs opacity-70 mt-0.5">No entran en la asignación automática ni se les puede asignar habitación.</span>
+                    </Notice>
+                )}
+                {!notYet && unlinked.length > 0 && (
+                    // «Menores sin familia enlazada» (2.36.57): the location's children a «Requiere acompañante» rule
+                    // covers whose «Grupo familiar» links them to no adult of their family.
+                    <Notice tone="amber" icon="fa-children" data-testid="lodging-unlinked-minors">
+                        <span className="font-black">{unlinked.length === 1 ? '1 menor sin un adulto de su familia enlazado' : `${unlinked.length} menores sin un adulto de su familia enlazado`}:</span>{' '}
+                        {unlinked.map((m) => `${m.name}${m.family_group ? ` (${m.family_group})` : ''}`).join(', ')}.
+                        <span className="block text-xs opacity-70 mt-0.5">Irán con un adulto de tu localidad. Para que vayan con su familia, escribe en su «Grupo familiar» el mismo texto que el de su mamá o papá, o el nombre completo de ella o él.</span>
                     </Notice>
                 )}
             </HeroCard>

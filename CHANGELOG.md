@@ -6,6 +6,33 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Fixed
+- **conference-manager 2.36.57: families stay together, and a child goes with their family or their location.**
+  The automatic assignment and «Sugerir reparto» divided families and put children with adults of other locations.
+  - «Grupo familiar» is free text. A location's people are now one family when their texts are the same once
+    accents, case, spacing and a lead-in («familia», «grupo familiar de», «hijo de»…) are ignored, or when one text
+    names another person's full name («hace parte del grupo familiar de Dayana Paola Prieto Palacios»). Never
+    across locations: the same «Pérez» in two locations is two families. A blank or meaningless text («no»,
+    «ninguno») links nobody.
+  - A «Requiere acompañante» child goes with an adult of their family when the family has one. Otherwise they go
+    with an adult of their own location, when it has one who may share their room. Only a location with none
+    leaves the child to any adult, as before.
+  - When beds are short, the plan no longer leaves beds empty while people wait. When someone is left without a bed,
+    a last step of «Sugerir reparto» improves the plan's arrangement with small changes: move a person, swap two,
+    move a family, or a chain (someone moves to a free bed so someone waiting can take theirs). It keeps a change
+    only when no room breaks a hard rule more. The result must have fewer people without a bed; then fewer divided
+    families; then fewer rooms mixing locations. With families together, it never divides more families than the
+    plan; with «Dividir familias», it may divide a family by gender (a couple in the men's and the women's room).
+    Under a hard «Requiere acompañante» rule, a child is never parted from their family's adults. «Aplicar» makes
+    the same changes. On a copy of a live conference (779 people for 771 beds), the previous version left 8 people
+    without a bed, by dividing 47 families and placing 30 children with no adult of their location. The new rules
+    alone left 20; with this step, 16 with families together and 10 with «Dividir familias». An exact solver puts
+    the best possible at 8. The step uses the time left of about 25 seconds per suggestion.
+  - «Bebés sin cama» finds the mother through the same family links.
+  - New «Menores sin familia enlazada» list, in «Asignación» and in the coordinator's portal. It shows the children
+    a «Requiere acompañante» rule covers who are linked to no adult of their family, so their «Grupo familiar» can
+    be completed. Until it is, the engine places them with an adult of their location.
+
 ### Added
 - **conference-manager 2.36.55: edit a room.** Each room in «Hospedaje» has a pencil, next to «Repartir camas» and
   the bin. It opens the room sheet filled in, to change the room's number, beds, sex and notes. Until now a room

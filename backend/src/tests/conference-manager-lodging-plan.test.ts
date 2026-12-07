@@ -1150,7 +1150,9 @@ test('«Dividir familias» without a preferred family rule: no second answer', a
 });
 
 test('«Dividir familias» counts families per location and only of the family rule: two «Pérez» couples in two locations, each whole, are no divided family', async () => {
-    const w = await yieldWorld([['A2', 2], ['B2', 2], ['C6', 6]]);
+    // Two rooms of two for the couples: since 2.36.57 the two «Pérez» are two families (one per location), so they no
+    // longer share one mixed room as if they were one.
+    const w = await yieldWorld([['A2', 2], ['B2', 2], ['C2', 2], ['D2', 2], ['E2', 2]]);
     // A second preferred rule the gender rule outranks: its groups are no «familias».
     await addFields(w, { label: 'Iglesia', name: 'iglesia', type: 'text' });
     await w.rule({ name: 'Misma iglesia', type: 'keep_together', config: 'iglesia', hard: 0, priority: 5 });
@@ -1808,7 +1810,9 @@ const builtLocalities = async (seed0: number) => {
         } else {
             const g = pick([M, F]);
             await person(g, 20 + Math.floor(rnd() * 50), '', lo());
-            for (let i = 1; i < cap; i++) await person(g, Math.floor(rnd() * 30), '', lo());
+            // A child (under 12) is of the room's location: since 2.36.57 a child goes with an adult of their own
+            // location when it has one.
+            for (let i = 1; i < cap; i++) { const age = Math.floor(rnd() * 30), at = lo(); await person(g, age, '', age < 12 ? loc : at); }
         }
         rooms.push(cap);
     }
@@ -1816,7 +1820,8 @@ const builtLocalities = async (seed0: number) => {
     return { p, cid };
 };
 test('«Localidades juntas»: as many beds as people, the plan beds everyone and mixes no localities where none need to be mixed', async () => {
-    for (const seed0 of [2146025216, 54877440]) {
+    // Worlds whose children are of their room's location (2.36.57); seeds both the old and the new engine bed whole.
+    for (const seed0 of [1239319144, 126938844, 1347402587, 202142729]) {
         const { p, cid } = await builtLocalities(seed0);
         const plan = ok(await p.call('post', '/assignment/plan', { body: { conference_id: cid, replan: true, share: true } }), 'plan').plan;
         assert.deepStrictEqual([plan.after.hard, plan.after.unplaced], [0, 0], `seed ${seed0}: ${JSON.stringify(plan.after)}`);

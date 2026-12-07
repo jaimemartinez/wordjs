@@ -31,6 +31,9 @@ const { createPackages } = require('./server/transport-packages');
 const { createPush } = require('./server/transport-push');
 // Room packing (2.20.0): the fewest rooms and empty beds — the engine's and «Sugerir reparto»'s arithmetic.
 const pack = require('./server/lodging-pack');
+// Family links (2.36.57): «Grupo familiar» texts that name the same family, joined within a location.
+const { linkFamilies } = require('./server/family-links');
+const { improve: improveArrangement } = require('./server/lodging-improve');
 // «Condiciones de salud» and «Turnos de comida» (2.32.0).
 const healthMod = require('./server/health');
 const mailTplMod = require('./server/mail-templates');
@@ -128,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.56',
+    version: '2.36.57',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -928,11 +931,16 @@ exports.init = async function (wordjs) {
         return a != null && a < limit;
     };
     // The carer of `inf` among `rows` (the conference's inscriptions, with their computed no_bed): see above.
-    function carerOf(inf, rows) {
+    // `links` (2.36.57): linkFamilies over the conference — the infant's linked family first (texts that differ by
+    // accents or name the mother), else the exact same text as before.
+    function carerOf(inf, rows, links) {
         const key = familyKey(inf.family_group);
-        if (!key) return null;
-        const adults = rows.filter(o => Number(o.id) !== Number(inf.id) && o.status !== 'cancelled' && takesBed(o)
-            && familyKey(o.family_group) === key && (ageYears(o.age) ?? 0) >= INFANT_ADULT_AGE);
+        const fam = links && links.get(Number(inf.id));
+        const kin = fam ? new Set(fam.members.map(m => Number(m.id))) : null;
+        if (!key && !kin) return null;
+        const adultOk = (o) => Number(o.id) !== Number(inf.id) && o.status !== 'cancelled' && takesBed(o) && (ageYears(o.age) ?? 0) >= INFANT_ADULT_AGE;
+        let adults = kin ? rows.filter(o => adultOk(o) && kin.has(Number(o.id))) : [];
+        if (!adults.length && key) adults = rows.filter(o => adultOk(o) && familyKey(o.family_group) === key);
         const rank = (o) => [sexOfText(o.gender) === 'F' ? 0 : 1, o.room_id != null ? 0 : 1, Number(o.id)];
         adults.sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
         return adults[0] || null;
@@ -958,9 +966,10 @@ exports.init = async function (wordjs) {
             p.no_bed = flag;
         }
         const infants = [];
+        const links = rows.some(p => p.no_bed) ? linkFamilies(rows.filter(p => p.status !== 'cancelled')) : null;
         for (const p of rows) {
             if (!p.no_bed) continue;
-            const carer = carerOf(p, rows);
+            const carer = carerOf(p, rows, links);
             if (carer && needsLodging(p) && !isPinned(p)) {
                 const target = carer.room_id == null ? null : Number(carer.room_id);
                 if ((p.room_id == null ? null : Number(p.room_id)) !== target) {
@@ -6854,6 +6863,30 @@ exports.init = async function (wordjs) {
         out.sort((a, b) => order[a.state] - order[b.state] || String(a.location || '').localeCompare(String(b.location || '')) || a.id - b.id);
         return { age: limit, adult_age: INFANT_ADULT_AGE, max_age: MAX_INFANT_AGE, infants: out };
     }
+    // «Menores sin familia enlazada» (2.36.57): the children a «Requiere acompañante» rule covers whose «Grupo
+    // familiar» links them to no adult of that rule (family-links.js) — the engine then gives them an adult of their
+    // location. Listed so the administration (or the location's coordinator) completes the family's text.
+    async function unlinkedMinors(cid, onlyLocation = null) {
+        const rules = (await db.all(`SELECT * FROM ${T.rules} WHERE conference_id = ? AND enabled = 1 AND type = 'require_companion'`, [cid])).map(parseRuleRow);
+        if (!rules.length) return [];
+        const rows = (await db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND ${occupiedSql()} AND ${BED_SQL()} AND (room_id IS NOT NULL OR ${lodgingSql()}) ORDER BY id`, [cid]))
+            .map(p => ({ ...p, custom_data: parseCd(p.custom_data) }));
+        const links = linkFamilies(rows);
+        const locs = new Map((await db.all(`SELECT id, name FROM ${T.locations} WHERE conference_id = ?`, [cid])).map(l => [Number(l.id), l.name]));
+        const out = [];
+        for (const p of rows) {
+            if (onlyLocation != null && Number(p.location_id) !== Number(onlyLocation)) continue;
+            const mine = rules.filter(r => condMatches(r.params.subject, p));
+            if (!mine.length) continue;
+            const fam = links.get(Number(p.id));
+            if (fam && mine.every(r => fam.members.some(m => Number(m.id) !== Number(p.id) && condMatches(r.params.needs, m)))) continue;
+            out.push({ id: Number(p.id), name: (await personWithName(p)).name || `#${p.id}`, age: ageYears(p.age), family_group: p.family_group || '',
+                location_id: p.location_id == null ? null : Number(p.location_id), location: p.location_id != null ? locs.get(Number(p.location_id)) || null : null,
+                linked: fam ? fam.members.length : 0 });
+        }
+        out.sort((a, b) => String(a.location || '').localeCompare(String(b.location || '')) || String(a.name).localeCompare(String(b.name)));
+        return out;
+    }
     http.route('get', '/assignment/infants', { auth: true }, async (req, res) => {
         if (!await allow(req, res, 'lodging', 'view')) return;
         const cid = positiveInt(req.query.conference_id);
@@ -6861,7 +6894,7 @@ exports.init = async function (wordjs) {
         try {
             if (!await db.get(`SELECT id FROM ${T.conferences} WHERE id = ?`, [cid])) return res.status(404).json({ error: 'Conferencia no encontrada.' });
             const synced = await withAssignmentLock(() => syncInfants(cid));
-            res.json(await infantsReport(cid, synced));
+            res.json({ ...await infantsReport(cid, synced), unlinked_minors: await unlinkedMinors(cid) });
         } catch (e) { sendError(res, e); }
     });
     http.route('put', '/assignment/infants', { auth: true }, async (req, res) => {
@@ -7152,6 +7185,15 @@ exports.init = async function (wordjs) {
                 // Then the automatic assignment for whoever is still without a bed — the arrangement the plan measured.
                 const run = await runAssignment(cid);
                 await allotRunBeds(cid, before, { all: !!plan.options.fresh, arranged: true });
+                // The plan's last step (2.36.57): the same changes, each only where the person still is where the plan
+                // measured them; then the touched rooms' allotments.
+                if (plan.improved && plan.improved.moves.length) {
+                    await runBatched(plan.improved.moves.map(x => [x.from == null
+                        ? `UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ? AND room_id IS NULL AND ${lodgingSql()}`
+                        : `UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ? AND room_id = ?`,
+                    x.from == null ? [x.to, x.inscription_id] : [x.to, x.inscription_id, x.from]]));
+                    await applyPlanChanges(plan.improved.rooms, []);
+                }
                 await syncInfants(cid);
                 return { plan, run };
             });
@@ -7247,21 +7289,73 @@ exports.init = async function (wordjs) {
         const outranking = keepRules.filter(k => k.rank < sepRule.rank);
         if (!outranking.length) return members;
         const keyOf = (p) => { const v = ruleVal(p, sepRule.field); return v == null ? '' : String(v).trim().toLowerCase(); };
-        const valued = members.filter(m => keyOf(m) !== '');
+        const valued = [], keys = [];
+        for (const m of members) { const k = keyOf(m); if (k !== '') { valued.push(m); keys.push(k); } }
+        // One value (or none): nothing to judge — `members` and `[]` read alike (one distinct value at most).
+        if (keys.every(k => k === keys[0])) return members;
         for (let i = 0; i < valued.length; i++) {
             for (let j = i + 1; j < valued.length; j++) {
-                if (keyOf(valued[i]) !== keyOf(valued[j]) && !sameFamily(valued[i], valued[j], outranking)) return members;
+                if (keys[i] !== keys[j] && !sameFamily(valued[i], valued[j], outranking)) return members;
             }
         }
         return [];
     };
-    // Companion rules a room's occupants do not satisfy.
+    // Who counts as a child's companion (2.36.57, the owner: «a niños menores los manda para otros hoteles con personas
+    // de otras localidades»). Before, any occupant matching `needs` did — an adult of any location. Now, for each subject:
+    //   - their FAMILY's adults, when their family (linked by family-links.js) has anyone who could be one;
+    //   - else an adult of their LOCATION, when they have one;
+    //   - else (no location) anyone, as before.
+    // The tier of a child's companions under `rule`: 'fam', 'loc' or 'any' — remembered per annotation (the `__loc` list
+    // of the child's location, which annotateFamilies makes once per snapshot): judging a room asks it for every pair.
+    const companionTiers = new WeakMap();
+    const companionTier = (rule, s) => {
+        const fam = s.__family;
+        const memoOn = Array.isArray(s.__loc) ? s.__loc : fam ? fam.members : null;
+        let memo = memoOn && companionTiers.get(memoOn);
+        const key = memo ? `${rule.id}|${s.id}` : null;
+        if (memo && memo.has(key)) return memo.get(key);
+        let tier = 'any';
+        if (fam && fam.members.some(m => Number(m.id) !== Number(s.id) && condMatches(rule.params.needs, m))) tier = 'fam';
+        // Else an adult of their location — when the location has one who may share the child's room (the same sex, or
+        // either unknown); a location with none leaves the child to any adult, as before 2.36.57.
+        else if (s.location_id != null && Array.isArray(s.__loc)) {
+            const sx = sexOfText(s.gender);
+            const fits = (m) => { const mx = sexOfText(m.gender); return !sx || !mx || sx === mx; };
+            if (s.__loc.some(m => Number(m.id) !== Number(s.id) && condMatches(rule.params.needs, m) && fits(m))) tier = 'loc';
+        }
+        if (memoOn && s.id != null) { if (!memo) { memo = new Map(); companionTiers.set(memoOn, memo); } memo.set(`${rule.id}|${s.id}`, tier); }
+        return tier;
+    };
+    const companionOf = (rule, s, c) => {
+        if (c === s || (c.id != null && s.id != null && Number(c.id) === Number(s.id))) return false;
+        if (!condMatches(rule.params.needs, c)) return false;
+        const tier = companionTier(rule, s);
+        if (tier === 'fam') return !!c.__family && c.__family.key === s.__family.key;
+        if (tier === 'loc') return c.location_id != null && Number(c.location_id) === Number(s.location_id);
+        return true;
+    };
+    // How many companions the worst-off child of `list` still lacks under `rule` (0 = none, or no child there).
+    const missingCompanions = (rule, list) => {
+        const min = Number(rule.params.min) || 1;
+        let worst = 0;
+        for (const sub of list) {
+            if (!condMatches(rule.params.subject, sub)) continue;
+            worst = Math.max(worst, min - list.filter(o => companionOf(rule, sub, o)).length);
+        }
+        return worst;
+    };
+    // Is `p` a companion of some child of `list` who still lacks one?
+    const companionForSomeone = (rule, list, p) => list.some(sub => condMatches(rule.params.subject, sub)
+        && list.filter(o => companionOf(rule, sub, o)).length < (Number(rule.params.min) || 1) && companionOf(rule, sub, p));
+    // Companion rules a room's occupants do not satisfy: some subject in the room has fewer than `min` companions of
+    // their own (companionOf).
     const companionUnmetIn = (companionRules, occupants) => {
         const out = [];
         for (const rule of companionRules) {
             const min = Number(rule.params.min) || 1;
-            if (!occupants.some(o => condMatches(rule.params.subject, o))) continue;
-            if (occupants.filter(o => condMatches(rule.params.needs, o)).length < min) out.push(rule);
+            const subjects = occupants.filter(o => condMatches(rule.params.subject, o));
+            if (!subjects.length) continue;
+            if (subjects.some(sub => occupants.filter(o => companionOf(rule, sub, o)).length < min)) out.push(rule);
         }
         return out;
     };
@@ -7305,7 +7399,44 @@ exports.init = async function (wordjs) {
     // and know what the automatic assignment WOULD do, without writing anything. Every read is ordered (by id,
     // or by name where the sweep goes in name order; a location's rooms hotel by hotel, the order 2.19 walked
     // them), so a run is deterministic and its simulation identical.
+    // Family links (2.36.57): «Grupo familiar» is free text, so the engine joins a location's people whose texts are
+    // the same once accents/case/spacing are ignored, or that name each other (server/family-links.js). Every person
+    // the engine reads gets `family_group` = their linked family's label (unique per family, blank for nobody's) and
+    // `__family` (key + members) for the companion rules: a minor goes with an adult of their family, else of their
+    // location.
+    function familyAnnotator(people) {
+        const links = linkFamilies(people);
+        const labels = new Map(), used = new Map();
+        for (const fam of new Set(links.values())) {
+            const base = String(fam.display || '').trim() || fam.key;
+            const n = (used.get(base.toLowerCase()) || 0) + 1;
+            used.set(base.toLowerCase(), n);
+            labels.set(fam.key, n === 1 ? base : `${base} (${n})`);
+        }
+        const byLoc = new Map();
+        for (const p of people) { if (p.location_id == null) continue; const k = Number(p.location_id); if (!byLoc.has(k)) byLoc.set(k, []); byLoc.get(k).push(p); }
+        return (p) => {
+            const fam = links.get(Number(p.id));
+            return { ...p, family_group: fam ? labels.get(fam.key) : null, __family: fam ? { key: fam.key, members: fam.members } : null, __loc: p.location_id == null ? null : (byLoc.get(Number(p.location_id)) || []) };
+        };
+    }
+    function withFamilies(io, loadPeople) {
+        let annotate = null;
+        const tag = async (rows) => { if (!annotate) annotate = familyAnnotator(await loadPeople()); return rows.map(annotate); };
+        return {
+            ...io,
+            participants: async (lid) => tag(await io.participants(lid)),
+            poolParticipants: async () => tag(await io.poolParticipants()),
+            scopeOccupants: async (lid) => tag(await io.scopeOccupants(lid)),
+            placed: async () => tag(await io.placed()),
+        };
+    }
     function dbAssignmentIo(conferenceId) {
+        return withFamilies(dbAssignmentIoRaw(conferenceId), async () => (await db.all(
+            `SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND ${occupiedSql()} AND ${BED_SQL()} AND (room_id IS NOT NULL OR ${lodgingSql()})`, [conferenceId]))
+            .map(p => ({ ...p, custom_data: parseCd(p.custom_data) })));
+    }
+    function dbAssignmentIoRaw(conferenceId) {
         const inRooms = (lid) => (lid == null
             ? { sql: 'r.location_id IS NULL', params: [conferenceId] }
             : { sql: `(r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?))`, params: [conferenceId, lid, lid] });
@@ -7436,7 +7567,11 @@ exports.init = async function (wordjs) {
         const parts = [];
         units.sort((a, b) => b.people.length - a.people.length);
         for (const unit of units) {
-            const yields = !!(unit.group && !unit.group.rule.hard && wantsSplit(unit));
+            // A family with children yields (goes as its men and its women for beds) only when every child keeps an
+            // adult of the family in their part (2.36.57): splitting it sent children away from their parents.
+            const kidsKeepAdults = (people) => partitionBy(people, separateRules.filter(r => r.hard && r.field).map(r => r.field))
+                .every(part => companionRules.every(r => !part.some(p => cond(r.params.subject, p)) || missingCompanions(r, part) === 0));
+            const yields = !!(unit.group && !unit.group.rule.hard && wantsSplit(unit) && kidsKeepAdults(unit.people));
             const dividing = yields ? separateRules.filter(r => r.hard && r.field) : dividingRules(unit.group);
             const split = partitionBy(unit.people, dividing.map(r => r.field));
             // Expected under first match (the separate_by rule ranks first): information, not a broken rule.
@@ -7456,15 +7591,19 @@ exports.init = async function (wordjs) {
                 if (part.gone) continue;
                 const view = viewFor(rule, part.people);
                 if (!view.some(o => cond(rule.params.subject, o))) continue;
-                let have = view.filter(o => cond(rule.params.needs, o)).length;
+                // The fewest companions any child of the part has (companionOf: their family's, else their location's).
+                const haveOf = (list) => Math.min(...list.filter(o => cond(rule.params.subject, o)).map(sub => list.filter(o => companionOf(rule, sub, o)).length));
+                let have = haveOf(view);
                 for (const donor of parts) {
                     if (have >= min) break;
                     if (donor === part || donor.gone || donor.group || donor.people.length !== 1) continue;
                     const p = donor.people[0];
-                    if (!viewFor(rule, [p]).length || !cond(rule.params.needs, p) || cond(rule.params.subject, p)) continue;
+                    if (!viewFor(rule, [p]).length || cond(rule.params.subject, p)) continue;
+                    // A donor must be a companion of the part's children — of their family or location, never a stranger.
+                    if (!view.some(sub => cond(rule.params.subject, sub) && companionOf(rule, sub, p))) continue;
                     if (!mergedSeparateOk(part.people, [p])) continue;
                     if (part.people.length + 1 > maxRoom) break;
-                    part.people = part.people.concat([p]); part.donors = (part.donors || []).concat([p]); donor.gone = true; have++;
+                    part.people = part.people.concat([p]); part.donors = (part.donors || []).concat([p]); donor.gone = true; have = haveOf(viewFor(rule, part.people));
                 }
             }
         }
@@ -7707,7 +7846,7 @@ exports.init = async function (wordjs) {
                         if (!rule.hard) continue;
                         const view = viewFor(rule, after);
                         if (!view.some(o => cond(rule.params.subject, o))) continue;
-                        const missing = (Number(rule.params.min) || 1) - view.filter(o => cond(rule.params.needs, o)).length;
+                        const missing = missingCompanions(rule, view);
                         if (missing > 0 && left < missing) return true;
                     }
                     return false;
@@ -7918,17 +8057,16 @@ exports.init = async function (wordjs) {
                 const min = Number(rule.params.min) || 1;
                 for (const room of R) {
                     if (!viewFor(rule, room.occupants).some(o => cond(rule.params.subject, o))) continue;
-                    let have = viewFor(rule, room.occupants).filter(o => cond(rule.params.needs, o)).length;
-                    while (have < min && freeOf(room) >= 1) {
+                    // 2.36.57: the companion pulled in is of the child's family, else of the child's location (companionOf).
+                    while (missingCompanions(rule, viewFor(rule, room.occupants)) > 0 && freeOf(room) >= 1) {
                         let moved = false;
                         for (const donor of R) {
                             if (donor === room) continue;
                             const donorView = viewFor(rule, donor.occupants);
-                            const donorHasSubject = donorView.some(o => cond(rule.params.subject, o));
-                            const donorNeeds = donorView.filter(o => cond(rule.params.needs, o)).length;
-                            if (donorHasSubject && donorNeeds <= min) continue; // don't break the donor's own rule
-                            const cand = donorView.find(o => !o.fixed && cond(rule.params.needs, o) && compatible(room, [o]) && (legacy || leavesOk(donor, o)));
-                            if (cand) { moveTo(room, donor, cand); have++; moved = true; break; }
+                            const cand = donorView.find(o => !o.fixed && companionForSomeone(rule, viewFor(rule, room.occupants), o)
+                                && missingCompanions(rule, donorView.filter(x => x !== o)) === 0 // don't break the donor's own rule
+                                && compatible(room, [o]) && (legacy || leavesOk(donor, o)));
+                            if (cand) { moveTo(room, donor, cand); moved = true; break; }
                         }
                         if (!moved) break;
                     }
@@ -8219,8 +8357,14 @@ exports.init = async function (wordjs) {
             roomBeds: roomBeds.map(b => ({ id: Number(b.id), room_id: Number(b.room_id), location_id: Number(b.location_id), beds: Number(b.beds) || 0 })),
             // Whoever said they need no lodging and holds no bed is nobody's to place (dbAssignmentIo's lodgingSql).
             // «Bebés sin cama» (2.36.44): an infant is nobody's to place and takes no bed — they follow their carer.
-            people: people.filter(p => takesBed(p) && (p.room_id != null || needsLodging(p))).map(p => ({ ...p, id: Number(p.id), room_id: p.room_id == null ? null : Number(p.room_id), location_id: p.location_id == null ? null : Number(p.location_id) })),
+            people: annotateFamilies(people.filter(p => takesBed(p) && (p.room_id != null || needsLodging(p))).map(p => ({ ...p, id: Number(p.id), room_id: p.room_id == null ? null : Number(p.room_id), location_id: p.location_id == null ? null : Number(p.location_id) }))),
         };
+    }
+    // The snapshot's people with their linked families (familyAnnotator); members carry a parsed custom_data for
+    // the companion conditions. Cancelled people are no one's family here.
+    function annotateFamilies(people) {
+        const annotate = familyAnnotator(people.filter(p => p.status !== 'cancelled').map(p => ({ ...p, custom_data: parseCd(p.custom_data) })));
+        return people.map(annotate);
     }
     const cloneSnapshot = (s) => ({ ...s, rooms: s.rooms.map(r => ({ ...r })), roomBeds: s.roomBeds.map(b => ({ ...b })), people: s.people.map(p => ({ ...p })) });
     // Allotment edits on a copy (the planner's): a room whole to a location, split into shares, or pool.
@@ -8374,7 +8518,117 @@ exports.init = async function (wordjs) {
             for (const r of T2.rooms) if (roomsWith.has(r.id)) empty += roomCapacityOf(r) - (count.get(r.id) || 0);
             return { hard: a.hard.length, unplaced: T2.people.filter(p => who(p) && live(p) && p.room_id == null).length, rooms: roomsWith.size, empty_beds: empty, soft: a.soft.length, audit: a };
         };
-        return { allRules, ctxFor, audit, measure };
+        // One room's hard rules broken with `list` in it (2.36.57, the plan's last step): as audit() judges a room, and the
+        // room's sex («Solo hombres / mujeres»; «Mixta» only for one family of both sexes). The room's location is the
+        // one of everyone in it when they are of one location (the allotment the step then writes), else none.
+        const roomHard = (room, list) => {
+            if (!list.length) return 0;
+            let n = 0;
+            const sx = roomSexOf(room);
+            if (sx && list.some(p => sexOfText(p.gender) !== sx)) n++;
+            if (isMixedRoom(room)) {
+                const fams = new Set(list.map(p => (p.__family ? p.__family.key : null)));
+                if (fams.size !== 1 || fams.has(null) || new Set(list.map(p => sexOfText(p.gender))).size < 2) n++;
+            }
+            const locs = [...new Set(list.map(o => o.location_id))];
+            const owner = locs.length === 1 && locs[0] != null ? Number(locs[0]) : null;
+            for (const lid of locs) {
+                const c = ctxFor(lid);
+                for (const rule of c.separateRules) {
+                    if (!rule.field || !rule.hard) continue;
+                    if (distinctValues(judgedBy(rule, c.viewFor(rule, list), c.keepRules), rule.field).length > 1) n++;
+                }
+            }
+            for (const rule of allRules) {
+                if (rule.type !== 'require_companion' || !rule.hard) continue;
+                const own = rule.location_id == null ? null : Number(rule.location_id);
+                const view = own != null ? list.filter(o => o.location_id === own) : owner != null ? list.filter(o => o.location_id === owner) : list;
+                if (view.length && companionUnmetIn([rule], view).length) n++;
+            }
+            return n;
+        };
+        // roomHard for many calls on one set of people (the last step judges hundreds of thousands of rooms): the same
+        // verdict, every rule's reading of each person worked out once — values, family keys, who is a child, who may be
+        // their companion — so a room is judged by comparing numbers. `people`: the annotated people (custom_data parsed).
+        const roomHardFor = (people) => {
+            const ix = new Map(people.map((p, i) => [Number(p.id), i]));
+            const sexes = people.map(p => sexOfText(p.gender));
+            const fams = people.map(p => (p.__family ? p.__family.key : null));
+            const locOf = people.map(p => (p.location_id == null ? null : Number(p.location_id)));
+            const keyIn = (p, field) => { const v = ruleVal(p, field); return v == null ? '' : String(v).trim().toLowerCase(); };
+            // A hard separate_by rule: each person's value, and the outranking keep_together rules' keys (sameFamily).
+            const sepOf = new Map();
+            const sepRead = (rule, keepRules) => {
+                if (sepOf.has(rule)) return sepOf.get(rule);
+                const keeps = keepRules.filter(k => k.rank < rule.rank && k.field);
+                const r = {
+                    own: rule.location_id == null ? null : Number(rule.location_id),
+                    keys: people.map(p => keyIn(p, rule.field)),
+                    keeps: keeps.map(k => people.map(p => { if (!condMatches(k.params.when, p)) return ''; return keyIn(p, k.field); })),
+                };
+                sepOf.set(rule, r);
+                return r;
+            };
+            const sepByLoc = new Map();
+            const sepsFor = (lid) => {
+                const k = lid == null ? 'pool' : String(lid);
+                if (!sepByLoc.has(k)) { const c = ctxFor(lid); sepByLoc.set(k, c.separateRules.filter(r => r.field && r.hard).map(r => sepRead(r, c.keepRules))); }
+                return sepByLoc.get(k);
+            };
+            const comps = allRules.filter(r => r.type === 'require_companion' && r.hard).map(rule => ({
+                own: rule.location_id == null ? null : Number(rule.location_id),
+                min: Number(rule.params.min) || 1,
+                subject: people.map(p => condMatches(rule.params.subject, p)),
+                needs: people.map(p => condMatches(rule.params.needs, p)),
+                tier: people.map(p => (condMatches(rule.params.subject, p) ? companionTier(rule, p) : null)),
+            }));
+            const view = [], locs = [];
+            const sepBroken = (r, list) => {
+                view.length = 0;
+                for (const i of list) if (r.own == null || locOf[i] === r.own) if (r.keys[i] !== '') view.push(i);
+                let k0 = null, two = false;
+                for (const i of view) { if (k0 === null) k0 = r.keys[i]; else if (r.keys[i] !== k0) { two = true; break; } }
+                if (!two) return false;
+                for (let a = 0; a < view.length; a++) for (let b = a + 1; b < view.length; b++) {
+                    const x = view[a], y = view[b];
+                    if (r.keys[x] === r.keys[y]) continue;
+                    if (!r.keeps.some(kk => kk[x] !== '' && kk[x] === kk[y])) return true;
+                }
+                return false;
+            };
+            return (room, ids) => {
+                if (!ids.length) return 0;
+                const list = ids.map(id => ix.get(Number(id)));
+                let n = 0;
+                const sx = roomSexOf(room);
+                if (sx && list.some(i => sexes[i] !== sx)) n++;
+                if (isMixedRoom(room)) {
+                    const f0 = fams[list[0]];
+                    if (f0 == null || list.some(i => fams[i] !== f0) || list.every(i => sexes[i] === sexes[list[0]])) n++;
+                }
+                locs.length = 0;
+                for (const i of list) if (!locs.includes(locOf[i])) locs.push(locOf[i]);
+                const owner = locs.length === 1 && locs[0] != null ? locs[0] : null;
+                for (const lid of locs.slice()) for (const r of sepsFor(lid)) if (sepBroken(r, list)) n++;
+                for (const c of comps) {
+                    const scope = c.own != null ? c.own : owner;
+                    let unmet = false;
+                    for (const s of list) {
+                        if (!c.subject[s] || (scope != null && locOf[s] !== scope)) continue;
+                        let have = 0;
+                        for (const o of list) {
+                            if (o === s || !c.needs[o] || (scope != null && locOf[o] !== scope)) continue;
+                            const t = c.tier[s];
+                            if (t === 'fam' ? fams[o] === fams[s] : t === 'loc' ? locOf[o] === locOf[s] : true) have++;
+                        }
+                        if (have < c.min) { unmet = true; break; }
+                    }
+                    if (unmet) n++;
+                }
+                return n;
+            };
+        };
+        return { allRules, ctxFor, audit, measure, roomHard, roomHardFor };
     }
     // A finished sweep, for the choice of its mode: everyone not in a frozen location.
     const sweepScore = (S) => {
@@ -8471,7 +8725,11 @@ exports.init = async function (wordjs) {
     // «Aplicar» re-plans under the assignment lock and writes the allotments and the placements only when the
     // plan is still the same (`token`); nobody who has a bed is moved.
     const PLAN_ATTEMPTS = 4;
+    // The last step's time (2.36.57): what is left of PLAN_TOTAL_MS once the plan is made — a request may take 30 s, and
+    // the snapshot, the answer and «Aplicar»'s writes need some — never less than 1.5 s nor more than 12 s.
+    const PLAN_TOTAL_MS = 25000;
     async function planOnSnapshot(snap, opts = {}) {
+        const planStarted = Date.now();
         const replan = opts.replan !== false, share = opts.share !== false;
         const hotelId = opts.hotelId == null ? null : Number(opts.hotelId);
         // «Rehacer todo el reparto» (`fresh`, 2.21.0 — the owner: a second suggestion after a new rule did nothing,
@@ -8785,7 +9043,7 @@ exports.init = async function (wordjs) {
                         if (!rule.hard || out.some(x => x.rule === rule)) continue;
                         const view = g.ctx.viewFor(rule, people);
                         if (!view.some(o => condMatches(rule.params.subject, o))) continue;
-                        if (view.filter(o => condMatches(rule.params.needs, o)).length < (Number(rule.params.min) || 1)) out.push({ g, rule });
+                        if (missingCompanions(rule, view) > 0) out.push({ g, rule });
                     }
                 }
                 return out;
@@ -8884,8 +9142,8 @@ exports.init = async function (wordjs) {
                             const mine = b.members.filter(m => m.g === g).flatMap(m => m.people);
                             const view = g.ctx.viewFor(rule, mine);
                             if (!view.some(o => condMatches(rule.params.subject, o))) continue;
-                            if (view.filter(o => condMatches(rule.params.needs, o)).length >= (Number(rule.params.min) || 1)) continue;
-                            const k = items.findIndex(it => it.g === g && it.size === 1 && condMatches(rule.params.needs, it.people[0]) && spareOf(b) >= 1
+                            if (missingCompanions(rule, view) === 0) continue;
+                            const k = items.findIndex(it => it.g === g && it.size === 1 && companionForSomeone(rule, view, it.people[0]) && spareOf(b) >= 1
                                 && homeOk(b, it) && mixOk(b, it, []) && lockOk(b, it) && composedOk(b.members.concat([it])) && sexOk(b.room, b.members.concat([it]), [it]));
                             if (k >= 0) { b.members.push(items[k]); items.splice(k, 1); }
                         }
@@ -9067,7 +9325,7 @@ exports.init = async function (wordjs) {
                             // A companion: any part that brings one (an adult alone, or a family part with one) and is
                             // fine on its own; its own locality first, then the smallest.
                             const isCompanion = (c) => c !== it && items.includes(c) && c.people.length > 0 && companionUnmetOf([c]).length === 0
-                                && rules.every(r => c.people.filter(x => condMatches(r.params.needs, x)).length >= (Number(r.params.min) || 1));
+                                && rules.every(r => missingCompanions(r, it.people.concat(c.people)) === 0);
                             const joins = (b) => b.members.length && b.cap - used(b) >= it.size && composedOk(b.members.concat([it]))
                                 && sexOk(b.room, b.members.concat([it]), [it]) && companionUnmetOf(b.members.concat([it])).length === 0;
                             let home = binsOf().filter(joins).sort((a, b) => Number(!sameLoc(a, it.g)) - Number(!sameLoc(b, it.g)))[0];
@@ -9204,7 +9462,9 @@ exports.init = async function (wordjs) {
                         if (!un.length) break;
                         const { g, rule } = un[0];
                         const adult = (it) => it.size === 1 && it.people.length === 1 && condMatches(rule.params.needs, it.people[0])
-                            && !condMatches(rule.params.subject, it.people[0]) && g.ctx.viewFor(rule, it.people).length > 0;
+                            && !condMatches(rule.params.subject, it.people[0]) && g.ctx.viewFor(rule, it.people).length > 0
+                            // 2.36.57: an adult of the waiting child's family, else of their location.
+                            && companionForSomeone(rule, g.ctx.viewFor(rule, b.members.filter(m => !m.spare).flatMap(m => m.people)), it.people[0]);
                         let done = false;
                         if (spareOf(b) >= 1) {
                             const w = waiting().find(x => adult(x.it) && takes(b, b.members, x.it));
@@ -9279,7 +9539,12 @@ exports.init = async function (wordjs) {
                     const isAdult = (o) => rules.some(r => condMatches(r.params.needs, o)) && !isChild(o);
                     const adults = w.people.filter(isAdult), kids = w.people.filter(isChild);
                     const withKids = adults.map(a => [a]);
-                    if (withKids.length) kids.forEach((k, i) => withKids[i % withKids.length].push(k));
+                    // Each child with an adult of their own (their family's, else their location's — companionOf), the
+                    // least busy one first; round robin only when none of them is.
+                    if (withKids.length) kids.forEach((k, i) => {
+                        const own = withKids.filter(p => rules.some(r => companionOf(r, k, p[0]))).sort((x, y) => x.length - y.length)[0];
+                        (own || withKids[i % withKids.length]).push(k);
+                    });
                     const pieces = withKids.filter(p => p.length > 1);
                     const singles = w.people.filter(o => !pieces.some(p => p.includes(o)) && (withKids.length || !isChild(o)))
                         .sort((x, y) => Number(isAdult(y)) - Number(isAdult(x)));
@@ -9761,8 +10026,67 @@ exports.init = async function (wordjs) {
             return movesOf(c) > 0 || allotmentOf(c.done) === allotmentOf(today.done) ? todayC : c;
         };
         if (divideBest) divideBest = orToday(divideBest, divideKey);
-        const keepBest = orToday(bestBy(keepKey), keepKey);
+        let keepBest = orToday(bestBy(keepKey), keepKey);
         best = opts.divideFamilies && divideBest ? divideBest : keepBest;
+        // THE LAST STEP (2.36.57): when people are left without a bed, the chosen arrangement improved by small changes
+        // (server/lodging-improve.js) — more people in a bed, then fewer families divided, then fewer rooms mixing
+        // locations, never a hard rule more in any room; with families together (not «Dividir familias»), never more
+        // families divided than the plan's. Kept only with fewer people without a bed. «Aplicar» makes the same changes
+        // after the run (`improved`). Not on today's answer (it moves nobody), nor when everyone has a bed (the plan's
+        // rooms, shares and their genders stand).
+        let improved = null;
+        if (!best.today && best.m.unplaced > 0) {
+            const done = cloneSnapshot(best.done);
+            const before = new Map(original.people.map(p => [p.id, p.room_id]));
+            const isOpen = (r) => inHotel(r) && !isBlocked(r) && (r.location_id == null || targetIds.has(Number(r.location_id)))
+                && sharesOf(done, r.id).every(b => targetIds.has(Number(b.location_id)))
+                && done.people.every(p => p.room_id !== r.id || (isTouched(p) && !isPinned(p)));
+            const byId = new Map(done.people.map(p => [p.id, { ...p, custom_data: parseCd(p.custom_data) }]));
+            const roomById = new Map(done.rooms.map(r => [r.id, r]));
+            const res = improveArrangement({
+                rooms: done.rooms.map(r => ({ id: r.id, capacity: roomCapacityOf(r), open: isOpen(r) })),
+                people: done.people.filter(live).map(p => ({ id: p.id, room: p.room_id, movable: isTouched(p) && !isPinned(p) && before.get(p.id) == null })),
+                roomHard: (() => { const judge = auditor.roomHardFor([...byId.values()]); return (rid, ids) => judge(roomById.get(rid), ids); })(),
+                famOf: (id) => { const p = byId.get(id); return p && p.__family ? p.__family.key : null; },
+                locOf: (id) => { const p = byId.get(id); return p ? p.location_id : null; },
+                steps: Math.min(8000000, 8000 * done.people.length), seed: 7,
+                budgetMs: Math.max(1500, Math.min(12000, PLAN_TOTAL_MS - (Date.now() - planStarted))),
+                keepFamilies: !opts.divideFamilies,
+            });
+            if (res.after && res.after.hard <= res.before.hard && res.after.unplaced < res.before.unplaced) {
+                const moves = [];
+                for (const p of done.people) {
+                    const to = res.where.has(p.id) ? res.where.get(p.id) : p.room_id;
+                    if (to !== p.room_id) { moves.push({ inscription_id: p.id, from: p.room_id, to }); p.room_id = to; }
+                }
+                // The rooms the changes touch get the allotment of who is in them: one location's whole, several
+                // locations' shares (by heads), nobody's the pool.
+                const touchedRooms = [...new Set(moves.flatMap(x => [x.from, x.to]).filter(r => r != null))].sort((a, b) => a - b);
+                const allot = [];
+                for (const rid of touchedRooms) {
+                    const inRoom = done.people.filter(p => p.room_id === rid && live(p));
+                    const locs = new Map();
+                    for (const p of inRoom) if (p.location_id != null) locs.set(p.location_id, (locs.get(p.location_id) || 0) + 1);
+                    let after;
+                    if (!locs.size) { setRoomPool(done, rid); after = { kind: 'pool' }; }
+                    else if (locs.size === 1) { const lid = [...locs.keys()][0]; setRoomWhole(done, rid, lid); after = { kind: 'whole', location_id: lid }; }
+                    else {
+                        const shares = [...locs.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([lid, n]) => ({ location_id: lid, beds: n }));
+                        shares[0].beds += Math.max(0, roomCapacityOf(roomById.get(rid)) - inRoom.length);
+                        setRoomShares(done, rid, shares); after = { kind: 'shared', shares, lock: [] };
+                    }
+                    allot.push({ room_id: rid, after });
+                }
+                const m = auditor.measure(done, isTouched);
+                if (!lexLess([best.m.hard, best.m.unplaced], [m.hard, m.unplaced])) {
+                    improved = { moves, rooms: allot, before: res.before, after: res.after };
+                    const was = best;
+                    best = { ...best, done, m };
+                    if (keepBest === was) keepBest = best;
+                    if (divideBest === was) divideBest = best;
+                }
+            }
+        }
         // The rooms as the sheet shows them (2.21.0; the owner: «¿no deberían quedar las mismas camas vacías? Lo que debería
         // cambiar es el número de habitaciones vacías»), per answer: the rooms used and their empty beds, the rooms nobody
         // is in and their beds, all of one set — the rooms the plan may fill (in the hotel chosen, not blocked: a pool room,
@@ -9947,8 +10271,8 @@ exports.init = async function (wordjs) {
             after,
             worse: lexLess([current.hard, current.unplaced], [after.hard, after.unplaced]),
             skipped_frozen: snap.locations.filter(isFrozen).map(l => ({ location_id: l.id, name: l.name, status: lodgingStatusOf(l) })),
-            changes, placements: best.placements,
-            token: planToken({ changes, placements: best.placements, waiting: snap.people.filter(p => isTouched(p) && p.room_id == null).map(p => p.id), moved: movedOut }),
+            changes, placements: best.placements, improved,
+            token: planToken({ changes, placements: best.placements, waiting: snap.people.filter(p => isTouched(p) && p.room_id == null).map(p => p.id), moved: movedOut, improved }),
         };
     }
     // The plan's identity (FNV-1a over its changes, its placements and who was waiting): «Aplicar» writes only the
@@ -10847,6 +11171,7 @@ exports.init = async function (wordjs) {
                 // «Requiere hospedaje: No» (2.31.0): shown apart, never offered for a room.
                 no_lodging: view.no_lodging,
                 placed_elsewhere: view.placed_elsewhere,
+                unlinked_minors: (await unlinkedMinors(location.conference_id, location.id)).map(m => ({ id: m.id, name: m.name, age: m.age, family_group: m.family_group })),
                 rules: { conference: view.rules.conference.map(portalRuleProjection), location: view.rules.location.map(portalRuleProjection) },
                 fields: view.fields,
                 violations: view.violations,

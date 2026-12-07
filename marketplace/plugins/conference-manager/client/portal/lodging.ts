@@ -128,6 +128,8 @@ export type LodgingData = {
      */
     no_lodging?: LodgingAttendee[];
     placed_elsewhere?: PlacedElsewhere[];
+    /** conference-manager 2.36.57: the location's children a «Requiere acompañante» rule covers, linked to no adult of their family. */
+    unlinked_minors?: { id: number; name: string; age: number | null; family_group: string }[];
     rules?: { conference?: LodgingRule[]; location?: LodgingRule[] } | null;
     fields?: LodgingField[];
     violations?: LodgingViolation[];
