@@ -79,19 +79,28 @@ export default function LodgingPlan({ conferenceId, hotels, onClose, onApplied }
     // the one «Aplicar» sends).
     useEffect(() => { if (!applied) calculate(); }, [conferenceId, replan, share, hotelId, fresh, divide]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Beds short: move a location up or down the order, save it, calculate again.
-    const move = async (index: number, delta: number) => {
-        if (!plan || !plan.order || busy) return;
-        const ids = plan.order.map((o: any) => o.location_id);
-        const to = index + delta;
-        if (to < 0 || to >= ids.length) return;
-        [ids[index], ids[to]] = [ids[to], ids[index]];
+    // Beds short: the locations' order. A move shows at once and calculates nothing (2.36.47: the owner moved one
+    // location up more than 60 times, waiting for a calculation each time). The admin calculates when they choose
+    // («Calcular con este orden», or «Volver a calcular»): the order is saved, then the plan. Until then «Aplicar»
+    // waits (the plan shown is the one applied).
+    const [order, setOrder] = useState<any[] | null>(null);
+    const saveOrder = async () => {
+        const list = order;
+        if (!list) return calculate();
         setBusy('plan');
-        try { await conferenceApi.setLodgingOrder(conferenceId, ids); }
+        try { await conferenceApi.setLodgingOrder(conferenceId, list.map((o: any) => o.location_id)); }
         catch (e: any) { setBusy(''); setError(e?.message || 'Error'); return; }
-        setBusy('');
         await calculate();
+        setOrder(cur => (cur === list ? null : cur));
     };
+    const move = (index: number, to: number) => {
+        const list = [...(order || (plan && plan.order) || [])];
+        if (applied || to < 0 || to >= list.length || to === index) return;
+        const [item] = list.splice(index, 1);
+        list.splice(to, 0, item);
+        setOrder(list);
+    };
+    const shownOrder = order || (plan && plan.order) || [];
 
     const apply = async () => {
         if (!plan || busy || plan.worse) return;
@@ -176,7 +185,7 @@ export default function LodgingPlan({ conferenceId, hotels, onClose, onApplied }
                                 <option value="">{tx('plan.hotel.all', 'Todos los hoteles')}</option>
                                 {(hotels || []).map((h: any) => <option key={h.id} value={String(h.id)}>{h.name}</option>)}
                             </Select>
-                            {!applied && <button type="button" className={ghost} onClick={() => calculate()} disabled={!!busy} data-plan-calc="">
+                            {!applied && <button type="button" className={ghost} onClick={() => saveOrder()} disabled={!!busy} data-plan-calc="">
                                 <i className={`fa-solid ${busy === 'plan' ? 'fa-spinner animate-spin' : 'fa-rotate'}`} aria-hidden="true"></i>{tx('plan.calc', 'Volver a calcular')}
                             </button>}
                         </div>
@@ -344,17 +353,27 @@ export default function LodgingPlan({ conferenceId, hotels, onClose, onApplied }
                                         <i className="fa-solid fa-list-ol mr-1.5 text-gray-400" aria-hidden="true"></i>
                                         {tx('plan.order.hint', 'No alcanzan las camas: {people} personas esperan y hay {beds} camas libres. Se reparten por localidad, en este orden: la primera recibe todo lo que necesita, luego la siguiente. Cámbialo con las flechas.', { people: plan.short.people, beds: plan.short.beds })}
                                     </p>
+                                    {order && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2" role="status" data-plan-order-pending="">
+                                        <p className="flex-1 min-w-[12rem] text-[11px] font-bold text-indigo-800">{tx('plan.order.pending', 'Cambiaste el orden. El reparto de abajo es el del orden anterior: calcúlalo cuando termines.')}</p>
+                                        <button type="button" className={primary} onClick={() => saveOrder()} disabled={!!busy} data-plan-order-calc="">
+                                            <i className={`fa-solid ${busy === 'plan' ? 'fa-spinner animate-spin' : 'fa-rotate'}`} aria-hidden="true"></i>{tx('plan.order.calc', 'Calcular con este orden')}
+                                        </button>
+                                        <button type="button" className={ghost} onClick={() => setOrder(null)} disabled={!!busy} data-plan-order-undo="">{tx('plan.order.undo', 'Deshacer')}</button>
+                                    </div>}
                                     <ol className="divide-y divide-gray-100 rounded-xl border border-gray-100">
-                                        {plan.order.map((o: any, i: number) => (
+                                        {shownOrder.map((o: any, i: number) => (
                                             <li key={o.location_id} className="flex items-center gap-2 px-3 py-1.5" data-plan-order-item={o.location_id}>
                                                 <span className="w-6 text-[11px] font-black text-gray-400 text-right">{i + 1}.</span>
                                                 <span className="flex-1 min-w-0 truncate text-sm font-bold text-gray-800">{o.name}</span>
                                                 {o.state === 'settled' && <span className={`${chip} bg-emerald-50 text-emerald-700`}>{tx('plan.order.settled', 'Todos con cama')}</span>}
                                                 {o.state === 'frozen' && <span className={`${chip} bg-gray-100 text-gray-500`}>{tx('plan.order.frozen', 'Enviada')}</span>}
-                                                <button type="button" onClick={() => move(i, -1)} disabled={!!busy || applied || i === 0}
+                                                <button type="button" onClick={() => move(i, 0)} disabled={applied || i === 0}
+                                                    aria-label={tx('plan.order.top', 'Poner {name} de primera', { name: o.name })} title={tx('plan.order.top', 'Poner {name} de primera', { name: o.name })} data-plan-order-top={o.location_id}
+                                                    className="w-9 h-9 rounded-xl text-gray-500 hover:bg-gray-100 disabled:opacity-30"><i className="fa-solid fa-angles-up" aria-hidden="true"></i></button>
+                                                <button type="button" onClick={() => move(i, i - 1)} disabled={applied || i === 0}
                                                     aria-label={tx('plan.order.up', 'Subir {name}', { name: o.name })}
                                                     className="w-9 h-9 rounded-xl text-gray-500 hover:bg-gray-100 disabled:opacity-30"><i className="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
-                                                <button type="button" onClick={() => move(i, 1)} disabled={!!busy || applied || i === plan.order.length - 1}
+                                                <button type="button" onClick={() => move(i, i + 1)} disabled={applied || i === shownOrder.length - 1}
                                                     aria-label={tx('plan.order.down', 'Bajar {name}', { name: o.name })}
                                                     className="w-9 h-9 rounded-xl text-gray-500 hover:bg-gray-100 disabled:opacity-30"><i className="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
                                             </li>
@@ -483,7 +502,7 @@ export default function LodgingPlan({ conferenceId, hotels, onClose, onApplied }
                         <>
                             <button type="button" className={ghost} onClick={onClose} disabled={!!busy}>{tx('cancel', 'Cancelar')}</button>
                             {/* Nothing would change (no allotment, nobody placed, nobody moved): disabled. */}
-                            {plan && plan.people > 0 && <button type="button" className={primary} onClick={apply} disabled={!!busy || plan.worse || (!plan.totals.changed && !plan.placements.length && !plan.moved && !plan.outcome.run_placed)} data-plan-apply="">
+                            {plan && plan.people > 0 && <button type="button" className={primary} onClick={apply} disabled={!!busy || !!order || plan.worse || (!plan.totals.changed && !plan.placements.length && !plan.moved && !plan.outcome.run_placed)} data-plan-apply="">
                                 <i className={`fa-solid ${busy === 'apply' ? 'fa-spinner animate-spin' : 'fa-check'}`} aria-hidden="true"></i>{tx('plan.apply', 'Aplicar reparto')}
                             </button>}
                         </>

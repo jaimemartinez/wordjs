@@ -124,7 +124,7 @@ describe('the screens show the split', () => {
         expect(sheet).toContain('onEscape={busy || confirming ? undefined : onClose}');
         // Nobody to place: no «Aplicar»; a plan worse than today: disabled (the server refuses it too).
         expect(sheet).toContain('{plan && plan.people > 0 && <button');
-        expect(sheet).toContain('disabled={!!busy || plan.worse ||');
+        expect(sheet).toContain('disabled={!!busy || !!order || plan.worse ||');
         // The verdict is announced; today and the plan side by side.
         expect(sheet).toContain('role="status" aria-live="polite"');
         expect(sheet).toContain('data-plan-compare=""');
@@ -159,15 +159,21 @@ describe('the screens show the split', () => {
     it('«Sugerir reparto» with too few beds: the locations\' order, changed with the arrows and saved; a rule no room can keep is explained', () => {
         const sheet = read('../../../../../marketplace/plugins/conference-manager/client/admin/LodgingPlan.tsx');
         expect(sheet).toContain('{plan.short && plan.order && plan.order.length > 1 && (');
-        // ↑ ↓ swap two neighbours, save the order, then calculate again (the plan shown is the one applied).
-        expect(sheet).toContain('[ids[index], ids[to]] = [ids[to], ids[index]];');
-        expect(sheet).toContain('try { await conferenceApi.setLodgingOrder(conferenceId, ids); }');
-        expect(sheet).toContain('disabled={!!busy || applied || i === 0}');
-        expect(sheet).toContain('disabled={!!busy || applied || i === plan.order.length - 1}');
+        // ⇈ ↑ ↓ move a location at once and calculate nothing (2.36.47); the admin calculates when they choose — the
+        // order is saved, then the plan — and «Aplicar» waits for it (the plan shown is the one applied).
+        expect(sheet).toContain('list.splice(to, 0, item);');
+        expect(sheet).not.toContain('setTimeout(');
+        expect(sheet).toContain('try { await conferenceApi.setLodgingOrder(conferenceId, list.map((o: any) => o.location_id)); }');
+        expect(sheet).toContain('onClick={() => saveOrder()} disabled={!!busy} data-plan-order-calc=""');
+        expect(sheet).toContain('onClick={() => saveOrder()} disabled={!!busy} data-plan-calc=""');
+        expect(sheet).toContain('onClick={() => move(i, 0)} disabled={applied || i === 0}');
+        expect(sheet).toContain('onClick={() => move(i, i - 1)} disabled={applied || i === 0}');
+        expect(sheet).toContain('onClick={() => move(i, i + 1)} disabled={applied || i === shownOrder.length - 1}');
+        expect(sheet).toContain('onClick={apply} disabled={!!busy || !!order ||');
         expect(sheet).toContain('{misused.length > 0 && (');
         const lib = read('../../../../../marketplace/plugins/conference-manager/client/lib/conference.ts');
         expect(lib).toContain("'/plugin/conference-manager/assignment/location-order', { conference_id: conferenceId, location_ids: locationIds }");
-        for (const lang of ['es', 'en', 'pt'] as const) for (const k of ['plan.order.hint', 'plan.order.up', 'plan.order.down', 'plan.oversized']) {
+        for (const lang of ['es', 'en', 'pt'] as const) for (const k of ['plan.order.hint', 'plan.order.up', 'plan.order.down', 'plan.order.top', 'plan.order.pending', 'plan.order.calc', 'plan.order.undo', 'plan.oversized']) {
             expect(translations[lang][k], `${lang} ${k}`).toBeTruthy();
         }
         expect(translations.es['plan.oversized']).toContain('{rule}');

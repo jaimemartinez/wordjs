@@ -7,6 +7,14 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.47: the locations' order in «Sugerir reparto» moves without waiting.** With beds short,
+  each ↑ or ↓ saved the order and calculated the whole plan again, so moving one location to the top meant dozens of
+  waits.
+  - The arrows now move the location at once, and a new ⇈ button puts it first.
+  - Nothing is calculated until the admin chooses: «Calcular con este orden» (or «Volver a calcular») saves the order,
+    then calculates the plan. «Deshacer» puts the previous order back.
+  - Until then a note says the plan shown is still the previous order's, and «Aplicar» waits, so the plan applied is
+    always the one shown.
 - **conference-manager 2.36.46: «Sugerir reparto» keeps each location in as few hotels as it can.** Before, the
   plan filled one hotel's rooms before the next, so many locations ended up spread over several hotels and houses.
   - After the fewest people without a bed, the plan now looks for the fewest hotels per location: one hotel if the
