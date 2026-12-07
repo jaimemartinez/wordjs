@@ -1031,8 +1031,9 @@ test('a room «Sugerir reparto» shares keeps its gender: no run, coordinator or
     const hotelRoom = (ok(await p.call('get', `/hotels?conference_id=${w.cid}`)) as any[]).flatMap(h => h.rooms).find((r: any) => r.id === roomId);
     assert.deepStrictEqual([hotelRoom.lock, hotelRoom.share_lock], [[{ field: 'gender', value: w.M }], undefined], 'the admin sees it');
 
-    // Everyone leaves the room: its beds are free (Norte 3, Sur 1), and Sur has a woman without a bed.
-    for (const id of [...men, sm]) ok(await p.call('post', `/inscriptions/${id}/assign`, { body: { room_id: null } }), 'unassign');
+    // Everyone leaves the room at once: its beds are free (Norte 3, Sur 1), and Sur has a woman without a bed. (Out one
+    // by one by hand, the last of a location would hand its beds to the location still there — 2.36.51.)
+    for (const id of [...men, sm]) p.exec(`UPDATE ${T('inscriptions')} SET room_id = NULL WHERE id = ?`, id);
     const sf = await w.person('SF3', w.F, sur);
     const token = await tokenOf(w, sur);
     const view = ok(await portalCall(p, 'get', '/portal/lodging', token), 'portal view');
@@ -1055,8 +1056,8 @@ test('a room «Sugerir reparto» shares keeps its gender: no run, coordinator or
 
     // The admin frees it in «Repartir camas»: the same split, and anyone may take a free bed again.
     ok(await p.call('post', `/inscriptions/${sm}/assign`, { body: { room_id: null } }), 'Sur man out');
-    // 2.36.51: the only man of Sur beside three of Norte leaves by hand — his bed is Norte's now.
-    assert.deepStrictEqual(w.shares(roomId).map((x: any) => [x.location_id, x.beds]), [[norte, 4]]);
+    // 2.36.51: the only man of Sur beside three of Norte leaves by hand — his bed is free now (2.36.52).
+    assert.deepStrictEqual(w.shares(roomId).map((x: any) => [x.location_id, x.beds]), [[norte, 3]]);
     ok(await p.call('put', `/rooms/${roomId}/beds`, { body: { shares: [{ location_id: norte, beds: 3 }, { location_id: sur, beds: 1 }], release_lock: true } }), 'release');
     assert.strictEqual(lockOf(w, roomId), null);
     ok(await p.call('post', `/inscriptions/${sf}/assign`, { body: { room_id: roomId } }), 'the admin, freed');
@@ -1951,24 +1952,28 @@ test('the automatic run, beds short: the last bed of a room of one location goes
     assert.strictEqual(w.roomOf(firstWoman), null, 'the woman of A waits: nobody gained or lost a bed in total');
 });
 
-test('taking the last person of a location out of a room by hand releases the beds the system gave that location there (2.36.51)', async () => {
+test('taking the last person of a location out of a room by hand frees the beds the system gave that location there (2.36.51, 2.36.52)', async () => {
     const w = await world([['R4', 4], ['M4', 4], ['K4', 4]]);
     await w.hardGender();
     const a = await w.loc('A'), b = await w.loc('B'), c = await w.loc('C');
     const seat = (id: number, room: number) => w.p.exec(`UPDATE ${T('inscriptions')} SET room_id = ? WHERE id = ?`, room, id);
     const unassign = async (id: number) => ok(await w.p.call('post', `/inscriptions/${id}/assign`, { body: { room_id: null } }), 'unassign');
     const beds = (room: number) => w.shares(room).map((x: any) => [x.location_id, x.beds]);
-    // Three women of B and one of A, beds given by the plan: A's bed becomes B's.
+    // Three women of B and one of A, beds given by the plan: A's bed is free — anyone may take it.
     const ownR = [];
     for (let i = 0; i < 3; i++) { const id = await w.person(`BF${i}`, w.F, b); seat(id, w.room.R4); ownR.push(id); }
     const aR = await w.person('AF0', w.F, a); seat(aR, w.room.R4);
     w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 3, 'plan'), (?, ?, 1, 'plan')`, w.room.R4, b, w.room.R4, a);
     await unassign(aR);
-    assert.deepStrictEqual(beds(w.room.R4), [[b, 4]], 'the free bed is B\'s now');
+    assert.deepStrictEqual(beds(w.room.R4), [[b, 3]], 'the bed is nobody\'s now');
+    const cR = await w.person('CF5', w.F, c);
+    ok(await w.p.call('post', `/inscriptions/${cR}/assign`, { body: { room_id: w.room.R4 } }), 'a woman of C takes the free bed');
+    await unassign(cR);
+    assert.deepStrictEqual(beds(w.room.R4), [[b, 3]], 'and leaves it free again');
     // Taking one of B's women out (others of B stay) changes nothing.
     await unassign(ownR[0]);
-    assert.deepStrictEqual(beds(w.room.R4), [[b, 4]]);
-    // People of two locations left: A's bed goes back to the pool.
+    assert.deepStrictEqual(beds(w.room.R4), [[b, 3]]);
+    // People of two locations left: A's bed is free too.
     const aM = await w.person('AF1', w.F, a); seat(aM, w.room.M4);
     const bM = await w.person('BF9', w.F, b); seat(bM, w.room.M4);
     const cM = await w.person('CF0', w.F, c); seat(cM, w.room.M4);
@@ -1981,13 +1986,20 @@ test('taking the last person of a location out of a room by hand releases the be
     w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 2, 'manual'), (?, ?, 2, 'plan')`, w.room.K4, a, w.room.K4, b);
     await unassign(aK);
     assert.deepStrictEqual(beds(w.room.K4), [[a, 2], [b, 2]], 'a reservation made by hand is the administrator\'s');
+    // A room of two, one of A and one of B (2.36.52): A's person out, A's bed is free — not B's.
+    const tie = await w.person('AF9', w.F, a); seat(tie, w.room.M4);
+    w.p.exec(`DELETE FROM ${T('room_beds')} WHERE room_id = ?`, w.room.M4);
+    w.p.exec(`UPDATE ${T('inscriptions')} SET room_id = NULL WHERE id = ?`, cM);
+    w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 1, 'plan'), (?, ?, 1, 'plan')`, w.room.M4, a, w.room.M4, b);
+    await unassign(tie);
+    assert.deepStrictEqual(beds(w.room.M4), [[b, 1]], 'one beside one: the bed is freed too');
     // Moved by hand to another room: the mark leaves the old one too.
     const aR2 = await w.person('AF3', w.F, a); seat(aR2, w.room.R4);
     w.p.exec(`UPDATE ${T('room_beds')} SET beds = 3 WHERE room_id = ? AND location_id = ?`, w.room.R4, b);
     w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 1, 'plan')`, w.room.R4, a);
     ok(await w.p.call('post', `/inscriptions/${aR2}/assign`, { body: { room_id: w.room.K4 } }), 'move');
-    assert.deepStrictEqual(beds(w.room.R4), [[b, 4]]);
+    assert.deepStrictEqual(beds(w.room.R4), [[b, 3]]);
     // A room left empty keeps the beds the plan gave (the coordinators fill it).
     for (const id of [...ownR.slice(1)]) await unassign(id);
-    assert.deepStrictEqual(beds(w.room.R4), [[b, 4]]);
+    assert.deepStrictEqual(beds(w.room.R4), [[b, 3]]);
 });
