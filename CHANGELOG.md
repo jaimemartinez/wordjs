@@ -7,6 +7,17 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.51: taking someone out of a room by hand also takes away their location's mark there.**
+  Before, removing (or moving) a person by hand only emptied their bed. The bed stayed reserved for their location, so
+  the next plan or automatic assignment filled it with that location again.
+  - Now, when nobody of their location sleeps in that room any more and they were the minority there (fewer beds
+    than the people still in it, like one person beside three of another location), the beds the system gave that
+    location there («Sugerir reparto», or the beds that follow the people) are released.
+  - If the people left in the room are all of one location that holds beds there, those beds become theirs.
+    Otherwise they go back to the pool.
+  - These stay as they are: beds given by hand («Dar camas»), whole rooms, and the beds of a location under review or
+    validated. So does a room emptied one by one or left empty: it keeps the plan's beds and class for the
+    coordinators.
 - **conference-manager 2.36.50: the automatic assignment gives a room's last bed to that room's location.**
   The rule from 2.36.48 («the free bed of a room of one location belongs to that location») only applied to
   «Sugerir reparto». The automatic assignment, which also runs after «Aplicar reparto» for whoever still has no bed,
