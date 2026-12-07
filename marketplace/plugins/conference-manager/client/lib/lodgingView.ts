@@ -848,33 +848,46 @@ export interface LodgingSearchHit { id: number; name: string; hotelId: number; h
 
 /**
  * The «Hospedaje» search (the owner: «no tengo filtro para hoteles o para buscar un participante ya asignado en una
- * habitación»). One box, accent- and case-blind, over the hotel's name, the room's number and who sleeps there:
- *   - `hotelIds`: the hotels to show — the name matches, or one of its rooms / occupants does;
- *   - `roomIds` per hotel: the rooms to show inside it — every room when the hotel's NAME matched, else the rooms
- *     whose number or occupant matched;
- *   - `people`: the attendees found, with their hotel and room, sorted by name (capped by `cap`).
- * An empty query finds nothing and filters nothing (`active` false).
+ * habitación»), plus its location filter («¿en las acomodaciones puedo filtrar por localidad?»).
+ *   - The query, accent- and case-blind, looks at the hotel's name, the room's number and who sleeps there.
+ *   - `locationId` keeps only the rooms of that location: given to it whole (location_id), with beds shared to it, or
+ *     with someone of it sleeping there. Found attendees must then be of that location too.
+ * Returns:
+ *   - `hotelIds`: the hotels to show — at least one room left, or (query only) the hotel's name matched;
+ *   - `roomIds` per hotel: the rooms to show — null = all of them (the name matched and there is no location filter);
+ *   - `people`: the attendees found by the query, with hotel and room, sorted by name (capped by `cap`).
+ * No query and no location: nothing is filtered (`active` false).
  */
-export function searchLodging<H extends { id: number | string; name?: string | null; rooms?: { id: number | string; room_number?: string | number | null }[] | null }>(
+export function searchLodging<H extends { id: number | string; name?: string | null; rooms?: { id: number | string; room_number?: string | number | null; location_id?: number | string | null; shares?: { location_id: number | string }[] | null }[] | null }>(
     hotels: readonly H[] | null | undefined,
     occupants: OccupantIndex,
     nameOf: (p: LvPerson) => string,
     query: string,
     cap = 50,
+    locationId: number | null = null,
 ): { active: boolean; hotelIds: Set<number>; roomIds: Map<number, Set<number> | null>; people: LodgingSearchHit[]; peopleTotal: number } {
     const q = normalizeText(query);
+    const loc = locationId == null || (locationId as any) === '' ? null : Number(locationId);
     const hotelIds = new Set<number>();
     const roomIds = new Map<number, Set<number> | null>();
     const people: LodgingSearchHit[] = [];
-    if (!q) return { active: false, hotelIds, roomIds, people, peopleTotal: 0 };
+    if (!q && loc == null) return { active: false, hotelIds, roomIds, people, peopleTotal: 0 };
     for (const h of hotels || []) {
         const hid = Number(h.id);
-        const hotelHit = normalizeText(h.name).includes(q);
+        const hotelHit = !!q && normalizeText(h.name).includes(q);
         const rooms = new Set<number>();
         for (const r of h.rooms || []) {
             const rid = Number(r.id);
-            let hit = normalizeText(r.room_number).includes(q);
-            for (const p of occupants.get(rid) || []) {
+            const inRoom = occupants.get(rid) || [];
+            if (loc != null) {
+                const ofLoc = Number(r.location_id) === loc && r.location_id != null
+                    || (r.shares || []).some((s) => Number(s.location_id) === loc)
+                    || inRoom.some((p) => p.location_id != null && Number(p.location_id) === loc);
+                if (!ofLoc) continue;
+            }
+            let hit = !q || hotelHit || normalizeText(r.room_number).includes(q);
+            if (q) for (const p of inRoom) {
+                if (loc != null && Number(p.location_id) !== loc) continue;
                 const name = nameOf(p);
                 if (!normalizeText(name).includes(q)) continue;
                 hit = true;
@@ -882,7 +895,7 @@ export function searchLodging<H extends { id: number | string; name?: string | n
             }
             if (hit) rooms.add(rid);
         }
-        if (hotelHit) { hotelIds.add(hid); roomIds.set(hid, null); }
+        if (hotelHit && loc == null) { hotelIds.add(hid); roomIds.set(hid, null); }
         else if (rooms.size) { hotelIds.add(hid); roomIds.set(hid, rooms); }
     }
     people.sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }) || a.hotelName.localeCompare(b.hotelName, 'es'));

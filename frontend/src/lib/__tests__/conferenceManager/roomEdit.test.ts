@@ -64,11 +64,11 @@ describe('«Editar habitación»', () => {
 describe('«Hospedaje» search and the review board filter', () => {
     const hotels = [
         { id: 1, name: 'Caribe Plaza', rooms: [{ id: 11, room_number: '101' }, { id: 12, room_number: '102' }] },
-        { id: 2, name: 'Casa de Colportores', rooms: [{ id: 21, room_number: '201' }, { id: 22, room_number: '202' }] },
+        { id: 2, name: 'Casa de Colportores', rooms: [{ id: 21, room_number: '201', location_id: 5 }, { id: 22, room_number: '202', shares: [{ location_id: 6 }] }] },
     ];
     const people = [
-        { id: 7, room_id: 22, first_name: 'José', last_name: 'Pérez' },
-        { id: 8, room_id: 11, first_name: 'Ana', last_name: 'Gómez' },
+        { id: 7, room_id: 22, first_name: 'José', last_name: 'Pérez', location_id: 6 },
+        { id: 8, room_id: 11, first_name: 'Ana', last_name: 'Gómez', location_id: 5 },
         { id: 9, room_id: null, first_name: 'Josefa', last_name: 'Ruiz' },
     ];
     const occ = indexOccupants(people as any);
@@ -92,6 +92,23 @@ describe('«Hospedaje» search and the review board filter', () => {
         expect(searchLodging(hotels, occ, nameOf, 'zzz').hotelIds.size).toBe(0);
     });
 
+    it('the location filter keeps the rooms given to it, sharing beds with it or with its people; alone or with a query', () => {
+        const five = searchLodging(hotels, occ, nameOf, '', 50, 5);
+        expect(five.active).toBe(true);
+        expect([...five.hotelIds].sort()).toEqual([1, 2]);
+        expect([...(five.roomIds.get(1) as Set<number>)]).toEqual([11]);   // Ana (of 5) sleeps there
+        expect([...(five.roomIds.get(2) as Set<number>)]).toEqual([21]);   // given whole to 5
+        expect(five.people).toEqual([]);                                    // no query: nobody listed
+        const six = searchLodging(hotels, occ, nameOf, '', 50, 6);
+        expect([...six.hotelIds]).toEqual([2]);
+        expect([...(six.roomIds.get(2) as Set<number>)]).toEqual([22]);    // beds shared with 6
+        // A hotel name under a location filter shows only that location's rooms, never all of them.
+        expect([...(searchLodging(hotels, occ, nameOf, 'colportores', 50, 5).roomIds.get(2) as Set<number>)]).toEqual([21]);
+        // A name query under a location filter finds only that location's people.
+        expect(searchLodging(hotels, occ, nameOf, 'jose', 50, 5).people).toEqual([]);
+        expect(searchLodging(hotels, occ, nameOf, 'jose', 50, 6).people.map((p) => p.id)).toEqual([7]);
+    });
+
     it('the review board filters locations by name and lodging status (none = draft)', () => {
         const locs = [{ name: 'Cúcuta', lodging_status: 'submitted' }, { name: 'Cepev', lodging_status: null }, { name: 'Ocaña', lodging_status: 'validated' }];
         expect(filterReviewLocations(locs, 'cucuta', '').map((l) => l.name)).toEqual(['Cúcuta']);
@@ -106,7 +123,10 @@ describe('«Hospedaje» search and the review board filter', () => {
         expect(PAGE).toContain('{shownRooms(hotel).map(room => {');
         expect(PAGE).toContain('onClick={() => enterHotel(hit.hotelId)}');
         expect(PAGE).toContain('{filterReviewLocations(locations, boardQuery, boardStatus).map(loc => (');
-        for (const key of ['lodging.search', 'lodging.search.clear', 'lodging.search.none', 'lodging.search.count', 'lodging.search.room', 'lodging.search.more', 'lodging.search.rooms', 'lodging.search.all', 'lodging.review.search', 'lodging.review.status.filter', 'lodging.review.status.any', 'lodging.review.search.none']) {
+        expect(PAGE).toContain("lodgingQuery, 50, lodgingLoc ? Number(lodgingLoc) : null)");
+        expect(PAGE).toContain('data-lodging-search-location=""');
+        expect(PAGE).toContain('onClick={clearLodgingSearch}');
+        for (const key of ['lodging.search', 'lodging.search.clear', 'lodging.search.none', 'lodging.search.count', 'lodging.search.room', 'lodging.search.more', 'lodging.search.rooms', 'lodging.search.all', 'lodging.search.location', 'lodging.search.location.any', 'lodging.review.search', 'lodging.review.status.filter', 'lodging.review.status.any', 'lodging.review.search.none']) {
             for (const lang of ['es', 'en', 'pt'] as const) expect((translations as any)[lang][key], `${lang} ${key}`).toBeTruthy();
         }
     });

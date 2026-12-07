@@ -2379,14 +2379,19 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
     const occupantsByRoom = useMemo(() => indexOccupants(people), [people]);
     // The «Hospedaje» search (2.36.56): hotel name, room number or who sleeps there — filters the hotels, then the rooms.
     const [lodgingQuery, setLodgingQuery] = useState('');
+    // …and its location filter: the rooms given to a location, sharing beds with it, or with its people inside ('' = all).
+    const [lodgingLoc, setLodgingLoc] = useState('');
+    const clearLodgingSearch = () => { setLodgingQuery(''); setLodgingLoc(''); };
     const found = useMemo(
-        () => searchLodging(hotels, occupantsByRoom, (p) => personDisplayName(p as any, formFields), lodgingQuery),
-        [hotels, occupantsByRoom, formFields, lodgingQuery],
+        () => searchLodging(hotels, occupantsByRoom, (p) => personDisplayName(p as any, formFields), lodgingQuery, 50, lodgingLoc ? Number(lodgingLoc) : null),
+        [hotels, occupantsByRoom, formFields, lodgingQuery, lodgingLoc],
     );
     const shownRooms = (hotel: Hotel): Room[] => {
         const rooms = hotel.rooms || [];
-        const only = found.active ? found.roomIds.get(Number(hotel.id)) : null;
-        return only ? rooms.filter((r) => only.has(Number(r.id))) : rooms;
+        if (!found.active) return rooms;
+        // null = every room (the hotel's name matched); absent = none (a hotel entered before the filter changed).
+        const only = found.roomIds.get(Number(hotel.id));
+        return only === null ? rooms : only ? rooms.filter((r) => only.has(Number(r.id))) : [];
     };
 
     const fetchPeople = async () => {
@@ -2678,7 +2683,8 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
 
             {!loading && hotels.length > 0 && (
                 <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 sm:p-5 space-y-3" data-lodging-search="">
-                    <div className="relative">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1 min-w-0">
                         <i className="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 text-xs" aria-hidden="true"></i>
                         <input
                             type="text"
@@ -2696,12 +2702,22 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                             <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
                         </button>}
                     </div>
+                    {locations.length > 0 && (
+                        <Select value={lodgingLoc} onChange={(e: { target: { value: string } }) => setLodgingLoc(e.target.value)}
+                            className="sm:w-64 border-2 border-gray-100 rounded-2xl px-4 py-3 bg-gray-50/50 text-sm font-medium text-gray-900"
+                            aria-label={tx('lodging.search.location', 'Localidad')} data-lodging-search-location="">
+                            <option value="">{tx('lodging.search.location.any', 'Todas las localidades')}</option>
+                            {[...locations].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' }))
+                                .map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
+                        </Select>
+                    )}
+                    </div>
                     {found.active && (
                         <div className="space-y-2" data-lodging-search-results="">
                             <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
                                 {found.hotelIds.size === 0
                                     ? tx('lodging.search.none', 'Ningún hotel, habitación ni participante coincide.')
-                                    : tx('lodging.search.count', '{h} hoteles · {p} participantes', { h: found.hotelIds.size, p: found.peopleTotal })}
+                                    : tx('lodging.search.count', 'Hoteles: {h} · Participantes: {p}', { h: found.hotelIds.size, p: found.peopleTotal })}
                             </p>
                             {found.people.length > 0 && (
                                 <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
@@ -2941,8 +2957,8 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                             {shownRooms(hotel).length < hotel.rooms.length && (
                                 <p className="mb-3 text-[11px] font-bold text-blue-700" data-lodging-rooms-filtered="">
                                     <i className="fa-solid fa-filter mr-1.5" aria-hidden="true"></i>
-                                    {tx('lodging.search.rooms', 'Mostrando {n} de {m} habitaciones que coinciden con «{q}».', { n: shownRooms(hotel).length, m: hotel.rooms.length, q: lodgingQuery.trim() })}
-                                    <button type="button" onClick={() => setLodgingQuery('')} className="ml-2 underline hover:text-blue-900">{tx('lodging.search.all', 'Ver todas')}</button>
+                                    {tx('lodging.search.rooms', 'Mostrando {n} de {m} habitaciones que coinciden con el filtro.', { n: shownRooms(hotel).length, m: hotel.rooms.length })}
+                                    <button type="button" onClick={clearLodgingSearch} className="ml-2 underline hover:text-blue-900">{tx('lodging.search.all', 'Ver todas')}</button>
                                 </p>
                             )}
                             <div className="grid grid-cols-1 min-[440px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">

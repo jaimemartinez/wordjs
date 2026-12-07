@@ -21,6 +21,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
     ignoring accents and case. The hotel list keeps only the hotels that match, and inside a hotel only the matching
     rooms show, with «Ver todas» to clear it. Each attendee found is listed with their hotel and room, and opens that
     hotel.
+  - Next to it, a location filter keeps only the rooms of that location: given to it, with beds shared to it, or
+    with its people inside. It works alone or together with the search.
   - In «Asignación», «Revisión del hospedaje por localidad» can be searched by location name and filtered by
     lodging status (draft, sent for validation, validated).
 
