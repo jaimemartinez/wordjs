@@ -15,6 +15,28 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
     already has. Each refusal shows as a message.
   - A room's buttons now sit in a column on the right of its tile, so three of them never hide its number.
 
+### Added
+- **conference-manager 2.36.56: search «Hospedaje» and filter the review board.**
+  - «Hospedaje» has a search box above the hotels. It finds a hotel by name, a room by number and an attendee by name,
+    ignoring accents and case. The hotel list keeps only the hotels that match, and inside a hotel only the matching
+    rooms show, with «Ver todas» to clear it. Each attendee found is listed with their hotel and room, and opens that
+    hotel.
+  - Next to it, a location filter keeps only the rooms of that location: given to it, with beds shared to it, or
+    with its people inside. It works alone or together with the search.
+  - In «Asignación», «Revisión del hospedaje por localidad» can be searched by location name and filtered by
+    lodging status (draft, sent for validation, validated). It can also be minimised, which this device remembers;
+    folded, it shows how many locations there are and how many were sent for validation.
+  - In «Asignación», «Acomodación» has a search for attendees already placed on its hotels list (until now the
+    search lived inside a hotel). Each one found shows hotel and room and opens that room.
+  - In «Acomodación», picking a location now hides the hotels without its rooms. With «Solo con personas de esta
+    localidad», on by default, only the hotels and rooms where someone of that location sleeps show. Without it,
+    every pool room matched every location.
+
+### Changed
+- **conference-manager 2.36.56: a room's buttons in the tile's footer.** The pencil, «Repartir camas» and the bin now
+  sit side by side in their own footer under the beds bar, instead of stacked over the tile's right edge. They are
+  always shown and each has its colour (blue, violet, red), so they never cover the room's number, names or bar.
+
 ### Fixed
 - **conference-manager 2.36.54: «Sugerir reparto» after «Limpiar» and «Aplicar» on a large conference.**
   - «Sugerir reparto» no longer shows a plan that «Aplicar» then refuses as worse than the current arrangement.
