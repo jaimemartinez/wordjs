@@ -659,9 +659,9 @@ test('confirm «Sugerir reparto»: a plan that would divide a hard family kept t
     const f2 = await personF(w, { first_name: 'F2', gender: w.M, family_group: 'Perez', location_id: norte });
     const f3 = await personF(w, { first_name: 'F3', gender: w.M, family_group: 'Perez', location_id: norte });
     const alone = await w.plan({ share: false });
-    // Without sharing, Norte's two would go to a room of their own, away from F1: counted, so worse than today.
-    assert.deepStrictEqual([alone.after.hard, alone.worse], [1, true], JSON.stringify([alone.current, alone.after]));
-    assert.strictEqual((await p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: alone.token, share: false } })).status, 409);
+    // Without sharing, Norte's two would go to a room of their own, away from F1 — worse than today, so the plan
+    // suggests today instead (2.36.54: never a suggestion «Aplicar» would refuse as worse).
+    assert.deepStrictEqual([alone.after.hard, alone.worse, alone.keeps_today], [0, false, true], JSON.stringify([alone.current, alone.after]));
     const shared = await w.plan();
     assert.deepStrictEqual([shared.after.hard, shared.worse], [0, false]);
     ok(await p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: shared.token } }), 'apply');
@@ -2035,4 +2035,22 @@ test('«Hotel preferido»: only a hotel of the conference; deleting the hotel cl
     assert.strictEqual(w.p.one(`SELECT lodging_order FROM ${T('locations')} WHERE id = ?`, a).lodging_order, null);
     ok(await w.p.call('delete', `/hotels/${w.hotel}`), 'delete hotel');
     assert.strictEqual(w.p.one(`SELECT preferred_hotel_id FROM ${T('locations')} WHERE id = ?`, a).preferred_hotel_id, null);
+});
+
+test('«Sugerir reparto» never suggests what «Aplicar» refuses as worse: after «Limpiar», an allotment that beds fewer people loses to today (2.36.54)', async () => {
+    // The owner, after «Limpiar» (no room allotted to anyone): «me sale que el nuevo cálculo es peor que el actual».
+    // Two rooms of 4 for 12 people: today's automatic assignment beds 8 (two rooms by sex); the plan's best
+    // allotment beds one fewer, yet it won because today's beds are all off any location's allotment.
+    const w = await world([['A4', 4], ['B4', 4]]);
+    await w.hardGender();
+    const l0 = await w.loc('L0'), l1 = await w.loc('L1');
+    for (const [i, g] of ['F', 'F', 'F', 'M'].entries()) await w.person(`A${i}`, g === 'F' ? w.F : w.M, l0);
+    for (const [i, g] of ['M', 'M', 'M', 'M', 'F', 'M', 'F', 'M'].entries()) await w.person(`B${i}`, g === 'F' ? w.F : w.M, l1);
+    const plan = await w.plan();
+    assert.strictEqual(plan.worse, false, JSON.stringify({ current: plan.current, after: plan.after }));
+    assert.ok(plan.after.unplaced <= plan.current.unplaced && plan.after.hard <= plan.current.hard);
+    assert.strictEqual(plan.current.unplaced, 4, 'today: 8 of 12 in a bed');
+    const applied = ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
+    assert.strictEqual(applied.remaining, 4, 'the plan applied beds 8 too');
+    assert.strictEqual(Object.values(w.used()).reduce((n: number, [k]: any) => n + k, 0), 8);
 });

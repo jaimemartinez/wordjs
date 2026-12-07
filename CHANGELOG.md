@@ -6,6 +6,16 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Fixed
+- **conference-manager 2.36.54: «Sugerir reparto» after «Limpiar» and «Aplicar» on a large conference.**
+  - «Sugerir reparto» no longer shows a plan that «Aplicar» then refuses as worse than the current arrangement.
+    After «Limpiar», no room is allotted to any location. A plan that left more people without a bed could then win
+    only because the current beds were all off any location's allotment. Now the plan never beds fewer people or
+    breaks more hard rules than leaving things as they are.
+  - «Aplicar» uses the plan the admin saw when nothing changed since «Sugerir reparto», instead of planning again.
+    On a conference of about 950 people, planning again took 20–26 s. The whole request then went past the time
+    limit for a plugin request and was cut half written.
+
 ### Added
 - **conference-manager 2.36.53: «Hotel preferido» per location.** A new card in «Asignación» lets the administrator
   give a location a preferred hotel without allotting it rooms by hand.
