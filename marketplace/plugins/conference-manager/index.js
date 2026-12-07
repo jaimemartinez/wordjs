@@ -128,7 +128,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.50',
+    version: '2.36.51',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -6234,6 +6234,7 @@ exports.init = async function (wordjs) {
                     if (cur.room_id == null) return [];
                     // Out of the room, a fixed person is fixed nowhere (see «HELD BY THE ADMINISTRATION»).
                     await db.run(`UPDATE ${T.inscriptions} SET room_id = NULL, room_locked = NULL WHERE id = ?`, [id]);
+                    await releaseAutoShare(Number(cur.room_id), cur.location_id);
                     await syncInfants(Number(person.conference_id));
                     return stampAdminAdjustment(req, [cur.location_id]);
                 }
@@ -6276,6 +6277,8 @@ exports.init = async function (wordjs) {
                 // Plain UPDATE on purpose: the capacity check above runs under the assignment lock, and an
                 // UPDATE whose subquery reads the table being updated is refused by MySQL (error 1093).
                 await db.run(`UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ?`, [roomId, id]);
+                // Moved out of another room: that room's mark leaves with them as on «quitar» (2.36.51).
+                if (cur.room_id != null) await releaseAutoShare(Number(cur.room_id), cur.location_id);
                 // A pool bed becomes the person's locality's (2.36.36, see allotRunBeds; the owner: «sí puede moverla a
                 // menos de que yo la fije»): its coordinator may move them unless the administration fixes them there.
                 if (room.location_id == null && cur.location_id != null) await allotRunBeds(Number(person.conference_id), null, { only: id });
@@ -9894,6 +9897,37 @@ exports.init = async function (wordjs) {
         }
         if (writes.length) await runBatched(writes);
         return writes.length;
+    }
+    // THE MARK LEAVES WITH THE LAST PERSON (2.36.51; the owner: «¿por qué si el administrador quita a alguien
+    // manualmente de una habitación que hacía que se marcara de una localidad esa marca no se quita?»). Taking someone
+    // out of a room by hand used to leave their location's beds there: the next run or plan filled the freed bed with
+    // that location again. Now, when nobody of their location sleeps in that room any more and they were the minority
+    // there (fewer beds than the people still in it), the beds the system gave it there (allot_source 'plan': «Sugerir reparto», or the beds that follow the people) are released. When the people
+    // left in the room are all of ONE location holding beds there, those beds become theirs (the 2.36.48 rule: the
+    // free bed of a room of one location belongs to that location); otherwise they go back to the pool. Beds given by
+    // hand («Dar camas»), whole rooms, a room emptied or left with fewer people than those beds, and the beds of a
+    // location under review or validated stay as they are.
+    async function releaseAutoShare(roomId, locationId) {
+        if (!roomId || locationId == null) return;
+        const lid = Number(locationId);
+        const share = await db.get(`SELECT id, beds, allot_source FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [roomId, lid]);
+        if (!share || share.allot_source !== 'plan') return;
+        const loc = await db.get(`SELECT id, lodging_status FROM ${T.locations} WHERE id = ?`, [lid]);
+        if (!loc || isFrozen(loc)) return;
+        const left = await db.all(`SELECT location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${occupiedSql()} AND ${BED_SQL()}`, [roomId]);
+        if (left.some(o => o.location_id != null && Number(o.location_id) === lid)) return;
+        // Only a location that was the minority there: its beds fewer than the people still in the room (one person of
+        // Cúcuta beside three of Ocaña). A room emptied one by one, or left empty, keeps the arrangement the plan gave
+        // it — its beds and its class — for the coordinators to fill.
+        if ((Number(share.beds) || 0) >= left.length) return;
+        await db.run(`DELETE FROM ${T.roomBeds} WHERE id = ?`, [share.id]);
+        const others = new Set(left.map(o => (o.location_id == null ? null : Number(o.location_id))));
+        if (others.size !== 1 || others.has(null)) return;
+        const [heir] = [...others];
+        const heirLoc = await db.get(`SELECT id, lodging_status FROM ${T.locations} WHERE id = ?`, [heir]);
+        if (!heirLoc || isFrozen(heirLoc)) return;
+        const heirShare = await db.get(`SELECT id, beds FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [roomId, heir]);
+        if (heirShare) await db.run(`UPDATE ${T.roomBeds} SET beds = ? WHERE id = ?`, [(Number(heirShare.beds) || 0) + (Number(share.beds) || 0), heirShare.id]);
     }
     async function applyPlanChanges(changes, placements = []) {
         const writes = [];
