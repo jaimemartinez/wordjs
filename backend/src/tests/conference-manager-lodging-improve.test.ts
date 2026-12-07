@@ -39,6 +39,7 @@ const run = (people: Person[], rooms: { id: number; capacity: number; open?: boo
         famOf: (id: number) => people.find(p => p.id === id)!.fam ?? null,
         locOf: (id: number) => people.find(p => p.id === id)!.loc ?? null,
         steps: extra.steps ?? 20000, seed: 7, keepFamilies: !!extra.keepFamilies,
+        hotelOf: extra.hotelOf, prefHotelOf: extra.prefHotelOf, orderOf: extra.orderOf,
     });
     return res;
 };
@@ -72,7 +73,7 @@ test('lodging-improve: nobody takes a bed against the rules', () => {
     assert.strictEqual(res.after.unplaced, 1);
     const out = [...res.where].filter(([, r]) => r == null).map(([id]) => id);
     assert.ok([2, 3, 5].includes(out[0]), 'a man stays out: no bed he may take');
-    assert.deepStrictEqual(roomsOf(res.where).get(10)!.sort(), [1, 4]);
+    assert.deepStrictEqual(roomsOf(res.where).get(res.where.get(1)!)!.sort(), [1, 4], 'the two women together');
     assert.deepStrictEqual(roomsOf(res.where).get(res.where.get(6)!)!.sort(), [6, 7], 'the couple alone in their room');
 });
 
@@ -127,6 +128,32 @@ test('lodging-improve: with families together, no family is divided for a bed; w
     assert.strictEqual(divided.after.unplaced, 0);
     assert.strictEqual(divided.after.families, 1);
     assert.strictEqual(divided.after.hard, 0);
+});
+
+test('lodging-improve (2.36.58): a location gets its «Hotel preferido» — two rooms trade their people', () => {
+    // Hotel A: room 10 (2 beds) holds location 2's women; hotel B: room 20 (2 beds) holds location 1's, who prefer A.
+    const people: Person[] = [{ id: 1, sex: 'F', loc: 1 }, { id: 2, sex: 'F', loc: 1 }, { id: 3, sex: 'F', loc: 2 }, { id: 4, sex: 'F', loc: 2 }, { id: 5, sex: 'M', loc: 2 }];
+    const hotel: Record<number, string> = { 10: 'A', 20: 'B' };
+    const res = run(people, [{ id: 10, capacity: 2 }, { id: 20, capacity: 2 }], { 1: 20, 2: 20, 3: 10, 4: 10 }, {
+        hotelOf: (rid: number) => hotel[rid], prefHotelOf: (id: number) => (id <= 2 ? 'A' : null), orderOf: () => 0,
+    });
+    assert.strictEqual(res.before.away, 2);
+    assert.strictEqual(res.after.away, 0);
+    assert.deepStrictEqual(roomsOf(res.where).get(10)!.sort(), [1, 2]);
+    assert.strictEqual(res.after.hard, 0);
+});
+
+test('lodging-improve (2.36.58): with beds short, the first locations in the order get the beds', () => {
+    // One free bed; a woman of the first location and one of the last wait: the first one takes it.
+    const people: Person[] = [{ id: 1, sex: 'F', loc: 1 }, { id: 2, sex: 'F', loc: 1 }, { id: 3, sex: 'F', loc: 9 }];
+    const res = run(people, [{ id: 10, capacity: 2 }], { 1: 10 }, { orderOf: (id: number) => (id === 3 ? 5 : 0) });
+    assert.strictEqual(res.after.unplaced, 1);
+    assert.strictEqual(res.where.get(2), 10);
+    assert.strictEqual(res.where.get(3), null);
+    // … even when the last one had the bed first.
+    const again = run(people, [{ id: 10, capacity: 2 }], { 1: 10, 3: 10 }, { orderOf: (id: number) => (id === 3 ? 5 : 0) });
+    assert.strictEqual(again.where.get(2), 10);
+    assert.strictEqual(again.where.get(3), null);
 });
 
 test('lodging-improve: the same input gives the same answer', () => {

@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.57',
+    version: '2.36.58',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -10029,11 +10029,12 @@ exports.init = async function (wordjs) {
         let keepBest = orToday(bestBy(keepKey), keepKey);
         best = opts.divideFamilies && divideBest ? divideBest : keepBest;
         // THE LAST STEP (2.36.57): when people are left without a bed, the chosen arrangement improved by small changes
-        // (server/lodging-improve.js) — more people in a bed, then fewer families divided, then fewer rooms mixing
-        // locations, never a hard rule more in any room; with families together (not «Dividir familias»), never more
-        // families divided than the plan's. Kept only with fewer people without a bed. «Aplicar» makes the same changes
-        // after the run (`improved`). Not on today's answer (it moves nobody), nor when everyone has a bed (the plan's
-        // rooms, shares and their genders stand).
+        // (server/lodging-improve.js) in the plan's own order — more people in a bed; who waits by the locations' order;
+        // «Hotel preferido»; each location in the fewest hotels; then fewer families divided and fewer rooms mixing
+        // locations — never a hard rule more in any room; with families together (not «Dividir familias»), never more
+        // families divided than the plan's. Kept with fewer people without a bed, or as many and better in that order.
+        // «Aplicar» makes the same changes after the run (`improved`). Not on today's answer (it moves nobody), nor when
+        // everyone has a bed (the plan's rooms, shares and their genders stand).
         let improved = null;
         if (!best.today && best.m.unplaced > 0) {
             const done = cloneSnapshot(best.done);
@@ -10049,11 +10050,17 @@ exports.init = async function (wordjs) {
                 roomHard: (() => { const judge = auditor.roomHardFor([...byId.values()]); return (rid, ids) => judge(roomById.get(rid), ids); })(),
                 famOf: (id) => { const p = byId.get(id); return p && p.__family ? p.__family.key : null; },
                 locOf: (id) => { const p = byId.get(id); return p ? p.location_id : null; },
+                // The plan's own order when beds are short: who waits by the locations' order, then «Hotel preferido»
+                // (of the people the plan arranges, as prefAwayOf), then each location in the fewest hotels.
+                hotelOf: (rid) => { const r = roomById.get(rid); return r && r.hotel_id != null ? Number(r.hotel_id) : null; },
+                prefHotelOf: (id) => { const p = byId.get(id); return p && p.location_id != null && isTouched(p) && prefOf.has(Number(p.location_id)) ? prefOf.get(Number(p.location_id)) : null; },
+                orderOf: (id) => { const p = byId.get(id); if (!p) return null; const k = p.location_id == null ? null : p.location_id; return rankOfGroup.has(k) ? rankOfGroup.get(k) : null; },
                 steps: Math.min(8000000, 8000 * done.people.length), seed: 7,
                 budgetMs: Math.max(1500, Math.min(12000, PLAN_TOTAL_MS - (Date.now() - planStarted))),
                 keepFamilies: !opts.divideFamilies,
             });
-            if (res.after && res.after.hard <= res.before.hard && res.after.unplaced < res.before.unplaced) {
+            if (res.after && res.after.hard <= res.before.hard && (res.after.unplaced < res.before.unplaced
+                || (res.after.unplaced === res.before.unplaced && res.after.cost < res.before.cost))) {
                 const moves = [];
                 for (const p of done.people) {
                     const to = res.where.has(p.id) ? res.where.get(p.id) : p.room_id;

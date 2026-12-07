@@ -7,6 +7,24 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Fixed
+- **conference-manager 2.36.58: «Sugerir reparto»'s last step keeps the hotel preferences and the locations' order.**
+  The last step of 2.36.57 moved people between hotels without looking at them. On the live conference, after
+  «Aplicar», 42 of Valledupar's 54 people slept outside their «Hotel preferido», and locations were spread over
+  up to 8 hotels. It now weighs what the plan weighs when beds are short, in the same order:
+  1. A bed.
+  2. No room where one person of a location sleeps beside two or more of another.
+  3. A room's beds kept to one location: a bed of a location's room is that location's before the order (2.36.48),
+     so nobody takes it for someone of an earlier location.
+  4. Who waits, by the locations' order (the first ones get the beds first).
+  5. The location's «Hotel preferido».
+  6. Each location in the fewest hotels.
+  7. Families together.
+  - A new move trades two rooms' people, so a location can take the rooms of its preferred hotel.
+  - Its result is also kept when as many people get a bed but these come out better.
+  - On a copy of the live conference: outside the preferred hotel, Valledupar 1 of 54, Ubaté and PAC none,
+    Ocaña 2 to 4 of 18 (people pinned by hand elsewhere stay where they are). The extra hotels per location go from
+    122 to 42–45, and the rooms mixing locations from 59 to 31–37. 11 people wait with families together and 9
+    with «Dividir familias», mostly of the last locations in the order.
 - **conference-manager 2.36.57: families stay together, and a child goes with their family or their location.**
   The automatic assignment and «Sugerir reparto» divided families and put children with adults of other locations.
   - «Grupo familiar» is free text. A location's people are now one family when their texts are the same once
