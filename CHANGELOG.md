@@ -6,6 +6,15 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **conference-manager 2.36.55: edit a room.** Each room in «Hospedaje» has a pencil, next to «Repartir camas» and
+  the bin. It opens the room sheet filled in, to change the room's number, beds, sex and notes. Until now a room
+  could only be created or deleted.
+  - The server's checks stay the same. A room never has fewer beds than the people in it, or than the beds given to
+    locations. It is never set for one sex while someone of another sleeps there. Its number is never one the hotel
+    already has. Each refusal shows as a message.
+  - A room's buttons now sit in a column on the right of its tile, so three of them never hide its number.
+
 ### Fixed
 - **conference-manager 2.36.54: «Sugerir reparto» after «Limpiar» and «Aplicar» on a large conference.**
   - «Sugerir reparto» no longer shows a plan that «Aplicar» then refuses as worse than the current arrangement.
