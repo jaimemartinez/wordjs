@@ -29,6 +29,7 @@ import { canAutoFocus, LAYER } from "../lib/overlay";
 import { DECO_LAYER_CLASS, HERO_HEAD_CLASS, SHELL_CSS, STAT_GRID_CLASS } from "../lib/phoneLayout";
 import { capacityTotals } from "../lib/locationFilter";
 import { LocationsExcelModal } from "./LocationsExcel";
+import { LodgingExcelModal } from "./LodgingExcel";
 import { SectionPicker } from "./SectionPicker";
 import { WithdrawDeadlineSetting } from "./WithdrawDeadline";
 import { RegistrationClosesSetting, LocationRegistrationCloses } from "./RegistrationCloses";
@@ -2318,6 +2319,8 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
     const canManage = perms.can('lodging', 'manage');
     const canExcel = perms.can('reports');
     const [reportBusy, setReportBusy] = useState<number | 'all' | null>(null);
+    // «Excel de hospedaje» (2.36.67): who sleeps where, with the columns the admin picks.
+    const [showLodgingExcel, setShowLodgingExcel] = useState(false);
     const hotelReport = async (hotelId: number | null) => {
         setReportBusy(hotelId ?? 'all');
         try { await downloadHotelReport(conferenceId, lodgingConf?.slug, hotelId, perms.can('inscriptions')); }
@@ -2653,6 +2656,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
         <div className="space-y-10 animate-in fade-in duration-500">
             <ReadOnlyNotice section="lodging" />
             {showPlan && <LodgingPlan conferenceId={conferenceId} hotels={hotels} onClose={() => setShowPlan(false)} onApplied={() => { fetchHotels(true); fetchPeople(); }} />}
+            {showLodgingExcel && <LodgingExcelModal conferenceId={conferenceId} slug={lodgingConf?.slug} onClose={() => setShowLodgingExcel(false)} />}
             <div className="flex flex-wrap items-center justify-between gap-4 bg-gray-50/50 p-5 sm:p-8 rounded-[32px] border-2 border-white shadow-sm">
                 <div className="min-w-0">
                     <h2 className="text-3xl font-black text-gray-900 italic tracking-tighter">{t('hotels.and.rooms')}</h2>
@@ -2665,6 +2669,14 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                     className="bg-white border-2 border-gray-100 text-emerald-700 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-emerald-500 transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                     <i className={`fa-solid ${reportBusy === 'all' ? 'fa-spinner animate-spin' : 'fa-file-excel'} text-[10px]`}></i> {t('excel.hotels') || 'Reporte de hoteles (Excel)'}
+                </button>}
+                {canExcel && <button
+                    type="button"
+                    onClick={() => setShowLodgingExcel(true)}
+                    className="bg-white border-2 border-gray-100 text-emerald-700 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-emerald-500 transition-all flex items-center gap-2"
+                    data-testid="lodging-excel-open"
+                >
+                    <i className="fa-solid fa-file-excel text-[10px]"></i> {tx('lodgingx.open', 'Excel de hospedaje')}
                 </button>}
                 {canManage && hotels.length > 0 && <button
                     onClick={() => setShowPlan(true)}
@@ -5107,6 +5119,10 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
     // Hospedaje › gestionar = run / reset the engine, edit its rules, and move people in the explorer
     // (drag & drop and pickers); «ver» explores who sleeps where without changing anything.
     const canManage = usePerms().can('lodging', 'manage');
+    // «Excel de hospedaje» (2.36.67): who sleeps where, with the columns the admin picks (Reportes permission).
+    const canExcel = usePerms().can('reports');
+    const [showLodgingExcel, setShowLodgingExcel] = useState(false);
+    const { currentConference: assignConf } = useConference();
     // «Ajustar en Asignación» from the review board (2.36.27): the explorer below, filtered by that locality.
     const [reviewFocus, setReviewFocus] = useState<{ locationId: number } | null>(null);
     const [rules, setRules] = useState<AssignmentRule[]>([]);
@@ -5374,6 +5390,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
             <ReadOnlyNotice section="lodging" />
             {showPlan && <LodgingPlan conferenceId={conferenceId} hotels={hotels} onClose={() => setShowPlan(false)} onApplied={() => loadData(true)} />}
             {showReset && <ResetAssignmentsDialog conferenceId={conferenceId} onClose={() => setShowReset(false)} onDone={afterReset} />}
+            {showLodgingExcel && <LodgingExcelModal conferenceId={conferenceId} slug={assignConf?.slug} onClose={() => setShowLodgingExcel(false)} />}
             {/* Premium Header & Summary */}
             <div className="relative overflow-hidden bg-white rounded-3xl p-8 border border-gray-100 shadow-xl shadow-gray-100/50">
                 <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-indigo-50/50 rounded-full blur-3xl"></div>
@@ -5408,8 +5425,16 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
                         </div>
                     </div>
 
-                    {canManage && <div className="flex flex-wrap items-center gap-4">
-                        {hotels.length > 0 && <button
+                    {(canManage || canExcel) && <div className="flex flex-wrap items-center gap-4">
+                        {canExcel && <button
+                            type="button"
+                            onClick={() => setShowLodgingExcel(true)}
+                            className="px-6 py-4 bg-white text-emerald-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border-2 border-gray-100 hover:border-emerald-500 transition-all flex items-center gap-2"
+                            data-testid="lodging-excel-open"
+                        >
+                            <i className="fa-solid fa-file-excel text-[10px]"></i> {tx('lodgingx.open', 'Excel de hospedaje')}
+                        </button>}
+                        {canManage && <>{hotels.length > 0 && <button
                             type="button"
                             onClick={() => setShowPlan(true)}
                             className="px-6 py-4 bg-white text-blue-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border-2 border-gray-100 hover:border-blue-500 transition-all flex items-center gap-2"
@@ -5434,7 +5459,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
                         >
                             {running ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-play text-[8px]"></i>}
                             {t('run.auto.assignment')}
-                        </button>
+                        </button></>}
                     </div>}
                 </div>
             </div>
