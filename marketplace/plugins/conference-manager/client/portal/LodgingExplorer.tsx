@@ -61,6 +61,7 @@ import {
     genderKey,
     lockLabel,
     genderLabel,
+    roomSexHint,
     groupRoomsByHotel,
     hotelStats,
     isTypingTarget,
@@ -259,11 +260,15 @@ const occupancyWord = (st: RoomStats): string => {
 const unlistedLine = (n: number): string =>
     (n === 1 ? '1 cama ocupada por alguien que no aparece en tu lista' : `${n} camas ocupadas por personas que no aparecen en tu lista`);
 
+// 2.36.72: the room's set sex, else who sleeps there now of ANY location — also when the coordinator emptied it or
+// shares it — so its free beds say whom they are for.
 function RoomGenderBadge({ room }: { room: LodgingRoom }) {
-    const g = roomGender(room);
-    if (g === 'none') return null;
-    if (g === 'mixed') return <Badge tone="gray" size="xs" icon="fa-venus-mars">Mixta</Badge>;
-    return <Badge tone={g === 'F' ? 'rose' : 'blue'} size="xs" icon={g === 'F' ? 'fa-venus' : 'fa-mars'}>{g === 'F' ? 'Mujeres' : 'Hombres'}</Badge>;
+    const h = roomSexHint(room);
+    if (!h) return null;
+    if (h.sex === 'mixed') return <Badge tone="gray" size="xs" icon="fa-venus-mars">Mixta</Badge>;
+    const word = h.sex === 'F' ? 'Mujeres' : 'Hombres';
+    const title = h.fixed ? `Habitación solo para ${word.toLowerCase()}.` : `Hoy duermen ${word.toLowerCase()}: sus camas libres son para ${word.toLowerCase()}.`;
+    return <span title={title}><Badge tone={h.sex === 'F' ? 'rose' : 'blue'} size="xs" icon={h.sex === 'F' ? 'fa-venus' : 'fa-mars'}>{h.fixed ? `Solo ${word.toLowerCase()}` : word}</Badge></span>;
 }
 
 function FamilyBadge({ room }: { room: LodgingRoom }) {

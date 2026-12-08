@@ -10569,6 +10569,25 @@ exports.init = async function (wordjs) {
         const ruleRows = await db.all(`SELECT * FROM ${T.rules} WHERE conference_id = ? AND (location_id IS NULL OR location_id = ?) ORDER BY priority DESC, id ASC`, [cid, L.id]);
 
         const roomIds = new Set(roomRows.map(r => Number(r.id)));
+        // Who sleeps in each room, by sex, counting EVERY location (2.36.72): a coordinator sees only their own people,
+        // so a shared room or one they emptied said nothing about whether its free beds are for men or for women.
+        const sexesByRoom = new Map();
+        if (roomIds.size) {
+            const ids = [...roomIds];
+            const rows = await db.all(
+                `SELECT room_id, gender FROM ${T.inscriptions} WHERE room_id IN (${ids.map(() => '?').join(',')}) AND status <> 'cancelled' AND ${BED_SQL('')}`, ids);
+            for (const row of rows) {
+                const k = Number(row.room_id);
+                if (!sexesByRoom.has(k)) sexesByRoom.set(k, new Set());
+                sexesByRoom.get(k).add(sexOfText(row.gender) || '?');
+            }
+        }
+        const occupantsSexOf = (id) => {
+            const set = sexesByRoom.get(Number(id));
+            if (!set || !set.size) return null;
+            if (set.has('M') && set.has('F')) return 'mixed';
+            return set.has('M') ? 'M' : set.has('F') ? 'F' : null;
+        };
         const occByRoom = new Map();
         const unassignedRows = [], elsewhereRows = [], noLodgingRows = [];
         for (const p of people) {
@@ -10619,6 +10638,8 @@ exports.init = async function (wordjs) {
             if (isBlocked(r)) base.blocked = true;
             // The room's sex (2.36.68), for the coordinators' Excel: 'M' / 'F', or null when anyone may sleep there.
             base.sex = roomSexOf(r) || null;
+            // 2.36.72: 'M' / 'F' when only men / only women sleep there now (any location), 'mixed', or null when empty.
+            base.occupants_sex = occupantsSexOf(r.id);
             if (forAdmin) { base.gender = r.gender; base.notes = r.notes; }
             base.occupants = (occByRoom.get(Number(r.id)) || []).map(projectAttendee);
             return base;

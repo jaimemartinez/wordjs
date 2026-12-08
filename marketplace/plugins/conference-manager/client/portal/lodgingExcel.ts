@@ -9,6 +9,7 @@
  */
 import type { XlsxCell, XlsxSheet } from '../lib/xlsx';
 import { attendeeName, type LodgingAttendee, type LodgingData, type LodgingRoom } from './lodging';
+import { roomSexHint } from './lodgingView';
 
 export const LODGING_EXCEL_HEADERS = ['Localidad', 'Nombre', 'Sexo', 'Edad', 'Grupo familiar', 'Hotel', 'Dirección', 'Habitación'] as const;
 
@@ -101,7 +102,9 @@ export const roomBeds = (r: LodgingRoom): number => Math.max(0, Number(r.shared 
 
 /** «Hotel Caribe 79 · Hab-05-2 · 3 camas · Hombres» — the room as the list offers it, with its beds («el cupo»). */
 export function roomOptionLabel(r: LodgingRoom, rooms: LodgingRoom[]): string {
-    const sx = r.sex === 'M' || r.sex === 'F' ? ` · ${sexWord(r.sex)}` : '';
+    // 2.36.72: a room without a set sex says who sleeps there now (any location), so its free beds say whom they are for.
+    const h = roomSexHint(r);
+    const sx = h && h.sex !== 'mixed' ? ` · ${sexWord(h.sex)}` : '';
     const shared = r.shared ? ' (compartida)' : '';
     return `${roomBaseLabel(r, rooms)} · ${bedsWord(roomBeds(r))}${shared}${sx}`;
 }

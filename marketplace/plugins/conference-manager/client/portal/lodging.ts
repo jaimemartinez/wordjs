@@ -59,6 +59,12 @@ export type LodgingRoom = {
     } | null;
     /** conference-manager 2.36.68: the room's sex — 'M' / 'F', or null when anyone may sleep there. */
     sex?: 'M' | 'F' | null;
+    /**
+     * conference-manager 2.36.72: who sleeps there now, counting every location — 'M' / 'F' when only men / only
+     * women, 'mixed' (a family), null when nobody. A shared room's other people are not listed, so this is the
+     * only way the coordinator knows whom its free beds are for.
+     */
+    occupants_sex?: 'M' | 'F' | 'mixed' | null;
     /** conference-manager 2.21.0: blocked by the administration — nobody goes in or out from the portal (see heldBy). */
     blocked?: boolean | null;
 };

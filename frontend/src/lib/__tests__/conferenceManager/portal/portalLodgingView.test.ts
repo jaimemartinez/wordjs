@@ -622,3 +622,26 @@ describe("held by the administration (conference-manager 2.21.0)", () => {
         expect(assignCandidates({ roomId: 11, rooms: [r], unassigned: [{ id: 1 }] }).blocked).toBe('blocked');
     });
 });
+
+// conference-manager 2.36.72: «cuando un encargado quita a las personas de una habitación compartida no le dice si es
+// solo hombres o mujeres; igual para los de casa».
+describe("roomSexHint", () => {
+    it("the set sex first, then who sleeps there now of any location, then the coordinator's own people", async () => {
+        const { roomSexHint } = await import("../../../../../../marketplace/plugins/conference-manager/client/portal/lodgingView");
+        const { roomOptionLabel } = await import("../../../../../../marketplace/plugins/conference-manager/client/portal/lodgingExcel");
+        const house = { id: 1, hotel_name: "Casa Hna Ana", room_number: "Hab", capacity: 2, sex: "F", occupants_sex: null, occupants: [] } as LodgingRoom;
+        const shared = { id: 2, hotel_name: "Hotel Sol", room_number: "S", capacity: 1, sex: null, occupants_sex: "M", occupants: [], shared: { beds: 1, room_capacity: 3 } } as LodgingRoom;
+        const family = { id: 3, hotel_name: "Hotel Sol", room_number: "F", capacity: 3, sex: null, occupants_sex: "mixed", occupants: [] } as LodgingRoom;
+        const empty = { id: 4, hotel_name: "Hotel Sol", room_number: "E", capacity: 2, sex: null, occupants_sex: null, occupants: [] } as LodgingRoom;
+        const older = { id: 5, hotel_name: "Hotel Sol", room_number: "O", capacity: 2, occupants: [{ id: 9, gender: "F" } as LodgingAttendee] } as LodgingRoom;
+        expect(roomSexHint(house)).toEqual({ sex: "F", fixed: true });
+        expect(roomSexHint(shared)).toEqual({ sex: "M", fixed: false });
+        expect(roomSexHint(family)).toEqual({ sex: "mixed", fixed: false });
+        expect(roomSexHint(empty)).toBeNull();
+        expect(roomSexHint(older)).toEqual({ sex: "F", fixed: false });
+        const all = [house, shared, family, empty];
+        expect(roomOptionLabel(shared, all)).toBe("Hotel Sol · S · 1 cama (compartida) · Hombres");
+        expect(roomOptionLabel(house, all)).toBe("Casa Hna Ana · Hab · 2 camas · Mujeres");
+        expect(roomOptionLabel(empty, all)).toBe("Hotel Sol · E · 2 camas");
+    });
+});

@@ -235,6 +235,21 @@ export const roomGender = (room: LodgingRoom | null | undefined): RoomGender => 
     return m && f ? 'mixed' : m ? 'M' : f ? 'F' : 'none';
 };
 
+/**
+ * Whom a room is for (2.36.72): the sex the administration set on it («Solo hombres» / «Solo mujeres»), else the sex
+ * of whoever sleeps there now, of ANY location («Hombres» / «Mujeres»: its free beds are for them), else a family
+ * («Mixta»), else nothing (an empty room without a set sex takes anyone).
+ */
+export type RoomSexHint = { sex: 'M' | 'F' | 'mixed'; fixed: boolean } | null;
+export const roomSexHint = (room: LodgingRoom | null | undefined): RoomSexHint => {
+    if (!room) return null;
+    if (room.sex === 'M' || room.sex === 'F') return { sex: room.sex, fixed: true };
+    const occ = room.occupants_sex;
+    if (occ === 'M' || occ === 'F' || occ === 'mixed') return { sex: occ, fixed: false };
+    const own = roomGender(room);
+    return own === 'none' ? null : { sex: own, fixed: false };
+};
+
 // ---------------------------------------------------------------------------------------------------
 // Filters (level 2) and «Anterior / Siguiente» (level 3)
 // ---------------------------------------------------------------------------------------------------
