@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.60',
+    version: '2.36.61',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -10551,7 +10551,8 @@ exports.init = async function (wordjs) {
         // `occupied` counts its own occupants. `shared` says how big the room really is.
         const shareOf = (r) => {
             if (r.location_id != null || r.share_beds == null) return null;
-            const own = (occByRoom.get(Number(r.id)) || []).filter(p => p.status !== 'cancelled').length;
+            // An infant without a bed («Bebés sin cama») takes none of the location's beds (2.36.61).
+            const own = (occByRoom.get(Number(r.id)) || []).filter(p => p.status !== 'cancelled' && takesBed(p)).length;
             return { beds: Number(r.share_beds) || 0, own, capacity: Math.max(Number(r.share_beds) || 0, own) };
         };
         const auditRooms = roomRows.map(r => {

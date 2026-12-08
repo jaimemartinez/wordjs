@@ -117,6 +117,13 @@ describe("roomStats / hotelStats", () => {
         expect(roomStats(room({ id: 3, capacity: 2, occupants: [person(1, 'A', 'B'), person(2, 'C', 'D')] })).occupancy).toBe('full');
     });
 
+    it("shows an infant without a bed apart: a couple and their baby in a room of 2 is 2 / 2, not 3 (2.36.61)", () => {
+        const baby = { ...person(3, 'Josué', 'E'), no_bed: 1 };
+        const st = roomStats(room({ id: 1, capacity: 2, occupied: 2, occupants: [person(1, 'A', 'B'), person(2, 'C', 'D'), baby] }));
+        expect(st).toMatchObject({ capacity: 2, occupied: 2, free: 0, listed: 2, unlisted: 0, infants: 1, occupancy: 'full', percent: 100 });
+        expect(roomStats({ id: 2, capacity: 2, occupants: [person(1, 'A', 'B'), baby] })).toMatchObject({ occupied: 1, free: 1, infants: 1 });
+    });
+
     it("falls back to the listed occupants when `occupied` is missing", () => {
         const st = roomStats({ id: 1, capacity: 4, occupants: [person(1, 'A', 'B')] });
         expect(st).toMatchObject({ occupied: 1, free: 3, unlisted: 0 });

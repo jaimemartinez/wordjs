@@ -7,6 +7,7 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Fixed
+- **conference-manager 2.36.61: a location's lodging view shows an infant without a bed («Bebés sin cama») apart.** The portal listed the baby as one more person in the room (a couple and their baby looked like three people in a room of two), and in a shared room the location's count took a bed for the baby. The baby now carries a «Bebé · sin cama» tag, the room shows «+1 bebé sin cama» beside its beds, and no count takes a bed for them.
 - **conference-manager 2.36.60: a bed freed by hand is free for anyone, also in a room the plan gave whole to a location.** Taking someone out of such a room left the whole room reserved to their location, so the administrator could not put a person of another location in the freed bed. Now the room becomes shared: the location keeps the beds of those who stay and the freed bed has no owner. A plan share also loses the bed of the person taken out. Rooms reserved by hand are unchanged.
 - **conference-manager 2.36.59: «Sugerir reparto» no longer puts a child without a companion in a bed.**
   On the live conference the suggestion put two siblings with no adult in their family (a girl of 9, a boy of 13)

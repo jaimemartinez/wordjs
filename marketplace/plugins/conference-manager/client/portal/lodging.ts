@@ -157,7 +157,8 @@ const count = (v: unknown, fallback = 0): number => {
 export const freeBeds = (room: LodgingRoom | null | undefined): number => {
     if (!room) return 0;
     const cap = count(room.capacity);
-    const occ = count(room.occupied, Array.isArray(room.occupants) ? room.occupants.length : 0);
+    // An infant without a bed («Bebés sin cama») takes none (2.36.61).
+    const occ = count(room.occupied, Array.isArray(room.occupants) ? room.occupants.filter((a) => Number(a?.no_bed) !== 1).length : 0);
     return Math.max(0, cap - occ);
 };
 

@@ -47,6 +47,9 @@ export const normalizeSearch = (v: unknown): string =>
 export const compareRoomNumbers = (a: unknown, b: unknown): number =>
     String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true, sensitivity: 'base' });
 
+/** «Bebés sin cama» (2.36.44): an infant listed in a room takes no bed — they sleep with their mother (2.36.61). */
+export const takesNoBed = (a: LodgingAttendee | null | undefined): boolean => Number(a?.no_bed) === 1;
+
 /** The listed occupants of a room (defensive: a missing or malformed list is empty). */
 export const roomOccupants = (room: LodgingRoom | null | undefined): LodgingAttendee[] =>
     (Array.isArray(room?.occupants) ? room.occupants : []).filter((a): a is LodgingAttendee => !!a && typeof a === 'object');
@@ -112,10 +115,14 @@ export type RoomStats = {
     /** 0–100, for the capacity bar. */
     percent: number;
     occupancy: Occupancy;
+    /** Listed infants who take no bed («Bebés sin cama»): shown apart, never counted in `occupied` (2.36.61). */
+    infants: number;
 };
 
 export const roomStats = (room: LodgingRoom | null | undefined): RoomStats => {
-    const listed = roomOccupants(room).length;
+    const all = roomOccupants(room);
+    const infants = all.filter(takesNoBed).length;
+    const listed = all.length - infants;
     const capacity = count(room?.capacity);
     const occupied = count(room?.occupied, listed);
     const free = freeBeds(room);
@@ -128,6 +135,7 @@ export const roomStats = (room: LodgingRoom | null | undefined): RoomStats => {
         unlisted: Math.max(0, occupied - listed),
         percent: capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : (occupied > 0 ? 100 : 0),
         occupancy,
+        infants,
     };
 };
 
