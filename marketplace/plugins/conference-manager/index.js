@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.67',
+    version: '2.36.68',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -10617,6 +10617,8 @@ exports.init = async function (wordjs) {
                 if (lock.length) base.shared.lock = lock;
             }
             if (isBlocked(r)) base.blocked = true;
+            // The room's sex (2.36.68), for the coordinators' Excel: 'M' / 'F', or null when anyone may sleep there.
+            base.sex = roomSexOf(r) || null;
             if (forAdmin) { base.gender = r.gender; base.notes = r.notes; }
             base.occupants = (occByRoom.get(Number(r.id)) || []).map(projectAttendee);
             return base;
@@ -11255,7 +11257,117 @@ exports.init = async function (wordjs) {
     // allotted to L (a pool room or another location's room is "not found"); a cancelled attendee is
     // never placed; capacity is enforced. Unassigning only works out of L's own rooms — an attendee the
     // admin placed in a pool room is read-only for the coordinator (placed_elsewhere).
+    // 8b. «Subir Excel con mi reparto» (2.36.68; the owner: «que los encargados de localidad el excel que descargan solo
+    // puedan modificar quien va en cada habitación pero no puedan modificar más nada ni añadir personas, suban su excel a
+    // la plataforma con su reparto y se aplique»). The portal reads the file in the browser and sends only who goes in
+    // which room: [{ inscription_id, room_id | null }]. Nothing else of the file is read, so nothing else can change.
+    // The same checks as one «assign», on the WHOLE arrangement at once — a swap between two full rooms is a valid
+    // file — and all or nothing: any refused row and nobody moves (409 with `errors`, one per person). Only the
+    // location's own people (never a new one), only its rooms (only its beds in a shared room), the room's sex and
+    // class, a bed per person, never someone the administration fixed, a blocked room, an infant without a bed (it
+    // follows its family) or someone placed outside the location's rooms.
+    const PORTAL_APPLY_MAX = 3000;
+    const PORTAL_OUTSIDE_MSG = 'La administración ubicó a esta persona fuera de las habitaciones de tu localidad: solo la administración puede cambiarla.';
+    // No route of its own (the plugin keeps headroom under the host's route cap): `POST /portal/lodging/assign` with a
+    // `moves` array comes here.
+    async function applyPortalMoves(req, res) {
+        const location = await resolvePortalLocation(req);
+        if (!location) return res.status(401).json({ error: 'No token' });
+        const raw = req.body && req.body.moves;
+        try {
+            if (isFrozen(location)) return res.status(409).json({ error: PORTAL_FROZEN_MSG });
+            await assertLodgingWindowOpen(location);
+            if (!Array.isArray(raw) || !raw.length) throw httpError(400, 'No hay cambios para aplicar.');
+            if (raw.length > PORTAL_APPLY_MAX) throw httpError(400, 'El archivo tiene demasiadas filas.');
+            const moves = [];
+            const seen = new Set();
+            for (const m of raw) {
+                const id = positiveInt(m && m.inscription_id);
+                if (!id) throw httpError(400, 'Identificador inválido.');
+                if (seen.has(id)) throw httpError(400, 'Una persona aparece dos veces en el archivo.');
+                seen.add(id);
+                const r = m.room_id;
+                const roomId = r === null || r === undefined || r === '' ? null : positiveInt(r);
+                if (r !== null && r !== undefined && r !== '' && !roomId) throw httpError(400, 'Habitación inválida.');
+                moves.push({ id, roomId });
+            }
+            let out = null;
+            await withAssignmentLock(async () => {
+                await assertPortalDraft(location);
+                const cid = Number(location.conference_id), lid = Number(location.id);
+                const people = new Map((await db.all(`SELECT * FROM ${T.inscriptions} WHERE location_id = ? AND conference_id = ?`, [lid, cid])).map(p => [Number(p.id), p]));
+                const rooms = new Map((await db.all(
+                    `SELECT r.*, (SELECT b.beds FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?) AS share_beds
+                     FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id
+                     WHERE (r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b2 WHERE b2.room_id = r.id AND b2.location_id = ?)) AND h.conference_id = ?`,
+                    [lid, lid, lid, cid])).map(r => [Number(r.id), r]));
+                const infants = new Set((await syncInfants(cid)).infants.map(x => Number(x.person.id)));
+                const errors = [];
+                const fail = (id, error) => errors.push({ inscription_id: id, error });
+                const changes = [];
+                for (const m of moves) {
+                    const p = people.get(m.id);
+                    if (!p) { fail(m.id, 'Esta persona no es de tu localidad: el archivo no puede añadir personas.'); continue; }
+                    const from = p.room_id == null ? null : Number(p.room_id);
+                    if (from === m.roomId) continue;
+                    if (p.status === 'cancelled') { fail(m.id, 'Un participante cancelado no ocupa habitación.'); continue; }
+                    if (m.roomId != null && !needsLodging(p)) { fail(m.id, NO_LODGING_MSG); continue; }
+                    if (infants.has(m.id)) { fail(m.id, INFANT_FOLLOWS_MSG); continue; }
+                    if (from != null) {
+                        if (!rooms.has(from)) { fail(m.id, PORTAL_OUTSIDE_MSG); continue; }
+                        if (isPinned(p)) { fail(m.id, HELD_PERSON_MSG); continue; }
+                        if (isBlocked(rooms.get(from))) { fail(m.id, HELD_ROOM_MSG); continue; }
+                        if (await holdsAdminPoolBeds(from, lid)) { fail(m.id, PORTAL_POOL_BEDS_MSG); continue; }
+                    }
+                    if (m.roomId != null) {
+                        const room = rooms.get(m.roomId);
+                        if (!room) { fail(m.id, 'Esa habitación no es de tu localidad.'); continue; }
+                        if (isBlocked(room)) { fail(m.id, HELD_ROOM_MSG); continue; }
+                        if (!sexAllows(room, p)) { fail(m.id, roomSexMsg(room)); continue; }
+                        try { await assertShareLock(room, p, cid); } catch (e) { fail(m.id, e && e.message ? e.message : 'Habitación no permitida.'); continue; }
+                    }
+                    changes.push({ p, from, to: m.roomId });
+                }
+                // A bed per person in the arrangement that results: a room may not end up with more people than beds
+                // (in a shared room, the location's people than its beds) — unless it already had them before and
+                // does not get more (an overfill the administration made is not the coordinator's to fix here).
+                if (!errors.length) {
+                    const moving = new Set(changes.map(c => Number(c.p.id)));
+                    const targets = new Set(changes.map(c => c.to).filter(x => x != null));
+                    for (const rid of targets) {
+                        const room = rooms.get(rid);
+                        const before = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [rid]);
+                        const incoming = changes.filter(c => c.to === rid);
+                        const after = before.filter(o => !moving.has(Number(o.id))).length + incoming.length;
+                        const label = `La habitación ${room.room_number}`;
+                        if (after > Number(room.capacity) && after > before.length) {
+                            for (const c of incoming) fail(Number(c.p.id), `${label} quedaría con ${after} personas y tiene ${Number(room.capacity)} camas.`);
+                            continue;
+                        }
+                        if (room.location_id == null) {
+                            const ownBefore = before.filter(o => Number(o.location_id) === lid);
+                            const ownAfter = ownBefore.filter(o => !moving.has(Number(o.id))).length + incoming.length;
+                            const beds = Number(room.share_beds) || 0;
+                            if (ownAfter > beds && ownAfter > ownBefore.length) {
+                                for (const c of incoming) fail(Number(c.p.id), `${label} es compartida: tu localidad tiene ${beds} ${beds === 1 ? 'cama' : 'camas'} y quedaría con ${ownAfter} personas.`);
+                            }
+                        }
+                    }
+                }
+                if (errors.length) { out = { status: 409, body: { error: 'No se aplicó ningún cambio: corrige las filas marcadas y vuelve a subir el archivo.', errors } }; return; }
+                for (const c of changes) {
+                    await db.run(`UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ? AND location_id = ? AND conference_id = ?`, [c.to, c.p.id, lid, cid]);
+                }
+                if (changes.length) await syncInfants(cid);
+                out = { status: 200, body: { success: true, applied: changes.length } };
+            });
+            res.status(out.status).json(out.body);
+        } catch (e) { sendError(res, e); }
+    }
+
     http.route('post', '/portal/lodging/assign', async (req, res) => {
+        // «Subir Excel con mi reparto» (2.36.68): the whole arrangement at once.
+        if (req.body && Array.isArray(req.body.moves)) return applyPortalMoves(req, res);
         const location = await resolvePortalLocation(req);
         if (!location) return res.status(401).json({ error: 'No token' });
         const { inscription_id, room_id: rawRoomId } = req.body || {};

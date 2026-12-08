@@ -57,6 +57,8 @@ export type LodgingRoom = {
         /** conference-manager 2.21.0: the value «Sugerir reparto» fixed for the whole room (the gender, usually) — see lockRefuses. */
         lock?: { field: string; value: string }[] | null;
     } | null;
+    /** conference-manager 2.36.68: the room's sex — 'M' / 'F', or null when anyone may sleep there. */
+    sex?: 'M' | 'F' | null;
     /** conference-manager 2.21.0: blocked by the administration — nobody goes in or out from the portal (see heldBy). */
     blocked?: boolean | null;
 };
