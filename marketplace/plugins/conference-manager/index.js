@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.63',
+    version: '2.36.64',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -8734,7 +8734,8 @@ exports.init = async function (wordjs) {
     // may take, and the plugin was stopped. The attempts now share a budget of work counted in people placed (an
     // exact attempt counts four times: it costs that much more), by the event's size and never by the clock, so
     // «Aplicar» re-planning finds the very same answer. The first set of attempts always runs; then the exact ones,
-    // the split levels and the «Dividir familias» tries, in that order, while work is left.
+    // the split levels and the «Dividir familias» tries, in that order, while work is left (the «Dividir familias»
+    // answer itself always: see 2.36.64).
     const PLAN_WORK = 8000;
     async function planOnSnapshot(snap, opts = {}) {
         const planStarted = Date.now();
@@ -9943,7 +9944,10 @@ exports.init = async function (wordjs) {
         for (const e of exactRuns) consider(e);
         const bestBy = (key) => candidates.reduce((a, b) => (lexLess(key(b), key(a)) ? b : a));
         let divideBest = null;
-        if (!shortage && yieldRules.length && (workLeft > 0 || splitRuns[splitLevels.length - 1] !== undefined)) {
+        // «Dividir familias» is always offered when it can be (2.36.64; the owner: «¿y hace lo de las familias divididas?
+        // no veo que me dé la opción»): its one set of attempts runs whatever work is left; only the searches over how
+        // many families stay whole share the budget.
+        if (!shortage && yieldRules.length) {
             const all = await runSplit(splitLevels.length - 1);
             consider(all && all.run);
             divideBest = bestBy(divideKey);
