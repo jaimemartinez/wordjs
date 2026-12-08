@@ -158,7 +158,9 @@ describe('the screens show the split', () => {
 
     it('«Sugerir reparto» with too few beds: the locations\' order, changed with the arrows and saved; a rule no room can keep is explained', () => {
         const sheet = read('../../../../../marketplace/plugins/conference-manager/client/admin/LodgingPlan.tsx');
-        expect(sheet).toContain('{plan.short && plan.order && plan.order.length > 1 && (');
+        // Also when beds are enough but the rules leave someone without one (2.36.63).
+        expect(sheet).toContain('{(plan.short || (plan.outcome && Number(plan.outcome.unplaced) > 0)) && plan.order && plan.order.length > 1 && (');
+        expect(sheet).toContain("tx('plan.order.hint.rules',");
         // ⇈ ↑ ↓ move a location at once and calculate nothing (2.36.47); the admin calculates when they choose — the
         // order is saved, then the plan — and «Aplicar» waits for it (the plan shown is the one applied).
         expect(sheet).toContain('list.splice(to, 0, item);');

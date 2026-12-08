@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.62',
+    version: '2.36.63',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -9779,6 +9779,13 @@ exports.init = async function (wordjs) {
         // Lexicographic: fewer hard breaches, then fewer people without a bed, then fewer rooms, then fewer empty beds.
         const lexLess = (a, b) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] < b[k]; return false; };
         const groupKey = (g) => (g.id == null ? 'pool' : String(g.id));
+        // WHO WAITS, BY THE LOCATIONS' ORDER (2.36.63; the owner, with exactly as many beds as people and a few still
+        // without one by the rules: «¿por qué ahora en sugerir reparto no me sale la lista de las localidades donde podía
+        // subirlas o bajarlas?»). The order counted only when beds were short; now also when the rules leave someone
+        // without a bed: fewer waiting in an earlier location wins, before «Hotel preferido» and the rooms. Short of beds,
+        // the stray term goes first (see strayOf). Everyone in a bed: all zeros, nothing changes.
+        const outIn = (done) => (g) => done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
+        const orderTerms = (done) => (shortage ? [strayOf(done), ...groups.map(outIn(done))] : groups.map(outIn(done)));
         const runAttempts = async () => {
         const level = new Map();
         let best = null;
@@ -9792,7 +9799,7 @@ exports.init = async function (wordjs) {
             // Beds short: someone is left out whatever the plan; only a broken hard rule is worth another attempt.
             const trouble = groups.filter(g => (!shortage && outOf(g) > 0) || m.audit.hard.some(v => (v.room_id != null ? inRoom(v.room_id).has(g.id) : (v.location_ids || []).includes(g.id))));
             // Beds short: the locations in order — fewer without a bed in an earlier one wins before rooms and empty beds.
-            const score = [m.hard, m.unplaced, ...(shortage ? [strayOf(done), ...groups.map(outOf)] : []), prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds];
+            const score = [m.hard, m.unplaced, ...orderTerms(done), prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds];
             if (!best || lexLess(score, best.score)) best = { ...a, m, done, score };
             if (!trouble.length) break;
             let raised = false;
@@ -9825,7 +9832,7 @@ exports.init = async function (wordjs) {
             workLeft -= 4 * demand;
             const a = attempt(new Map(), how);
             const { done, m } = await settle(a.cand);
-            return { ...a, m, done, score: [m.hard, m.unplaced, prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds] };
+            return { ...a, m, done, score: [m.hard, m.unplaced, ...orderTerms(done), prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds] };
         };
         if (!shortage && best.m.unplaced > 0) {
             for (const how of ['grouped', 'flat']) if (workLeft > 0) exactRuns.push(await runExact(how));
@@ -10022,7 +10029,7 @@ exports.init = async function (wordjs) {
         const movesOf = (c) => { const at = new Map(c.done.people.map(p => [p.id, p.room_id])); return movedIds.filter(x => at.get(x.inscription_id) !== x.room_id).length; };
         const outToday = (g) => today.done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
         const todayC = { today: true, cand: original, done: today.done, m: today.m, plannedRooms: [], placements: [],
-            score: [today.m.hard, today.m.unplaced, ...(shortage ? [strayOf(today.done), ...groups.map(outToday)] : []), prefAwayOf(today.done), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
+            score: [today.m.hard, today.m.unplaced, ...orderTerms(today.done), prefAwayOf(today.done), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
         // Never an answer worse than today on the hard rules or the beds (2.36.54; the owner, after «Limpiar» — no room
         // allotted to anyone, so every bed of today's automatic assignment is off its location's allotment: «me sale que
         // el nuevo cálculo es peor que el actual»): the allotment argument below holds only for an answer that beds

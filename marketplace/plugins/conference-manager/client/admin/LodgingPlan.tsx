@@ -347,11 +347,13 @@ export default function LodgingPlan({ conferenceId, hotels, onClose, onApplied }
                                         : tx('plan.big', '{k} grupos de «{rule}» no caben completos en una habitación —la más grande tiene {max} camas—, así que cada uno se acomoda en el menor número de habitaciones, lo más junto posible: {list}.', { k: groups.length, rule, max: groups[0].largest_room, list: groups.slice(0, 6).map((o: any) => `${o.value} (${o.people})`).join(', ') + (groups.length > 6 ? tx('plan.big.more', ' y {n} más', { n: groups.length - 6 }) : '') })}
                                 </p>
                             ))}
-                            {plan.short && plan.order && plan.order.length > 1 && (
+                            {(plan.short || (plan.outcome && Number(plan.outcome.unplaced) > 0)) && plan.order && plan.order.length > 1 && (
                                 <div className="rounded-2xl border border-gray-100 px-4 py-3 space-y-2" data-plan-order="">
                                     <p className="text-[11px] text-gray-700">
                                         <i className="fa-solid fa-list-ol mr-1.5 text-gray-400" aria-hidden="true"></i>
-                                        {tx('plan.order.hint', 'No alcanzan las camas: {people} personas esperan y hay {beds} camas libres. Se reparten por localidad, en este orden: la primera recibe todo lo que necesita, luego la siguiente. Cámbialo con las flechas.', { people: plan.short.people, beds: plan.short.beds })}
+                                        {plan.short
+                                            ? tx('plan.order.hint', 'No alcanzan las camas: {people} personas esperan y hay {beds} camas libres. Se reparten por localidad, en este orden: la primera recibe todo lo que necesita, luego la siguiente. Cámbialo con las flechas.', { people: plan.short.people, beds: plan.short.beds })
+                                            : tx('plan.order.hint.rules', 'Las camas alcanzan, pero las reglas dejan a {n} sin cama. Quien espera se elige por localidad, en este orden: la primera es la última en esperar. Cámbialo con las flechas.', { n: plan.outcome.unplaced })}
                                     </p>
                                     {order && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2" role="status" data-plan-order-pending="">
                                         <p className="flex-1 min-w-[12rem] text-[11px] font-bold text-indigo-800">{tx('plan.order.pending', 'Cambiaste el orden. El reparto de abajo es el del orden anterior: calcúlalo cuando termines.')}</p>

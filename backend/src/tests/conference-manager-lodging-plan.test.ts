@@ -2087,3 +2087,24 @@ test('«Sugerir reparto» never suggests what «Aplicar» refuses as worse: afte
     assert.strictEqual(applied.remaining, 4, 'the plan applied beds 8 too');
     assert.strictEqual(Object.values(w.used()).reduce((n: number, [k]: any) => n + k, 0), 8);
 });
+
+test('beds enough but the rules leave someone without one: who waits follows the locations\' order, and the plan shows the order (2.36.63)', async () => {
+    for (const first of ['A', 'B'] as const) {
+        const w = await world([['W1', 1], ['M1', 1], ['W2', 1]]);
+        await w.hardGender();
+        // Three beds for three people, two rooms for women only: one man waits whatever the plan does.
+        w.p.exec(`UPDATE ${T('rooms')} SET gender = 'F' WHERE id IN (?, ?)`, w.room.W1, w.room.W2);
+        w.p.exec(`UPDATE ${T('rooms')} SET gender = 'M' WHERE id = ?`, w.room.M1);
+        const a = await w.loc('A'), b = await w.loc('B');
+        const manA = await w.person('AM', w.M, a), manB = await w.person('BM', w.M, b);
+        await w.person('BF', w.F, b);
+        ok(await w.p.call('post', '/assignment/location-order', { body: { conference_id: w.cid, location_ids: first === 'A' ? [a, b] : [b, a] } }), 'order');
+        const plan = await w.plan();
+        assert.strictEqual(plan.short, null, 'beds are not short');
+        assert.strictEqual(plan.outcome.unplaced, 1);
+        assert.deepStrictEqual(plan.order.map((o: any) => o.location_id), first === 'A' ? [a, b] : [b, a], 'the order travels with the plan');
+        ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
+        assert.strictEqual(w.roomOf(first === 'A' ? manA : manB), w.room.M1, `${first} first: its man gets the bed`);
+        assert.strictEqual(w.roomOf(first === 'A' ? manB : manA), null);
+    }
+});
