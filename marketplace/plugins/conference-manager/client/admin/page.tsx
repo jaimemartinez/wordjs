@@ -20,7 +20,7 @@ import { qrSvg, qrPng } from "../lib/qr";
 import { parseGeo, GEO_MESSAGES, mapsUrl } from "../lib/geo";
 import { PlacePicker } from "./PlacePicker";
 import { buildXlsx, downloadXlsx } from "../lib/xlsx";
-import { availableColumns, defaultColumnKeys, filterRoster, buildRosterSheet, buildHotelReport, exportFilename, transportByPerson, withoutColumn } from "../lib/exports";
+import { availableColumns, defaultColumnKeys, restoreColumnKeys, filterRoster, buildRosterSheet, buildHotelReport, exportFilename, transportByPerson, withoutColumn } from "../lib/exports";
 import { StatCard } from "../../../../../frontend/src/components/ui/StatCard";
 import { ActionCard } from "../../../../../frontend/src/components/ui/ActionCard";
 import { Overlay } from "./Overlay";
@@ -1026,8 +1026,7 @@ function ExcelExportModal({ conferenceId, slug, onClose }: { conferenceId: numbe
                 const all = new Set(availableColumns(f as any).filter(c => canBarcode || c.key !== 'reg_code').map(c => c.key));
                 let saved: any = null;
                 try { saved = JSON.parse(localStorage.getItem(storeKey) || 'null'); } catch { saved = null; }
-                const keys = Array.isArray(saved?.columns) ? saved.columns.filter((k: string) => all.has(k)) : [];
-                setSelected(keys.length ? keys : defaultColumnKeys(f as any).filter(k => all.has(k)));
+                setSelected(restoreColumnKeys(saved, defaultColumnKeys(f as any), all));
                 if (saved && typeof saved.barcode === 'boolean') setBarcode(saved.barcode);
             })
             .catch((e: any) => addToast(e?.message || 'Error', 'error'))
@@ -1052,7 +1051,7 @@ function ExcelExportModal({ conferenceId, slug, onClose }: { conferenceId: numbe
 
     const generate = async () => {
         if (!selected.length) { addToast(t('excel.columns.none') || 'Elige al menos una columna.', 'warning'); return; }
-        try { localStorage.setItem(storeKey, JSON.stringify({ columns: selected, barcode })); } catch { /* private mode */ }
+        try { localStorage.setItem(storeKey, JSON.stringify({ columns: selected, barcode, dayTime: true })); } catch { /* private mode */ }
         try {
             let images: Map<number, any> | null = null;
             if (barcode && canBarcode) {

@@ -3,7 +3,7 @@
  * own, in the browser's time zone (the server stamps are UTC), and both are part of the default selection.
  */
 import { describe, it, expect } from 'vitest';
-import { availableColumns, columnValue, defaultColumnKeys } from '../../../../../marketplace/plugins/conference-manager/client/lib/exports';
+import { availableColumns, columnValue, defaultColumnKeys, restoreColumnKeys } from '../../../../../marketplace/plugins/conference-manager/client/lib/exports';
 
 const inZone = <T,>(tz: string, fn: () => T): T => {
     const was = process.env.TZ;
@@ -35,5 +35,14 @@ describe('registration day and time columns', () => {
         expect(columnValue({ registration_date: null }, 'registration_time')).toBe('');
         expect(columnValue({ registration_date: '2026-12-08' }, 'registration_day')).toBe('2026-12-08');
         expect(columnValue({ registration_date: '2026-12-08' }, 'registration_time')).toBe('');
+    });
+
+    it('are added once to a choice saved before they existed, and unticking them afterwards is kept', () => {
+        const all = new Set(availableColumns([]).map((c) => c.key));
+        const defaults = defaultColumnKeys([]);
+        expect(restoreColumnKeys(null, defaults, all)).toEqual(defaults.filter((k) => all.has(k)));
+        expect(restoreColumnKeys({ columns: ['reg_code', 'location'] }, defaults, all)).toEqual(['reg_code', 'location', 'registration_day', 'registration_time']);
+        expect(restoreColumnKeys({ columns: ['registration_time', 'reg_code'] }, defaults, all)).toEqual(['registration_time', 'reg_code', 'registration_day']);
+        expect(restoreColumnKeys({ columns: ['reg_code', 'location'], dayTime: true }, defaults, all)).toEqual(['reg_code', 'location']);
     });
 });

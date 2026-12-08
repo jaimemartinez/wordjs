@@ -85,6 +85,20 @@ export function defaultColumnKeys(fields: ExportField[]): string[] {
     ];
 }
 
+/**
+ * The columns to start the custom export with, from the choice saved on this device. Without one (or none left),
+ * the defaults. 2.36.71: a choice saved before the day and time of registration existed (no `dayTime` mark) gets
+ * both added once, so they are selected for everyone; after that, unticking them is remembered.
+ */
+export function restoreColumnKeys(saved: any, defaults: string[], available: Set<string>): string[] {
+    const keys: string[] = Array.isArray(saved?.columns) ? saved.columns.filter((k: string) => available.has(k)) : [];
+    if (!keys.length) return defaults.filter((k) => available.has(k));
+    if (saved?.dayTime !== true) {
+        for (const k of ['registration_day', 'registration_time']) if (available.has(k) && !keys.includes(k)) keys.push(k);
+    }
+    return keys;
+}
+
 /** One cell of the custom roster. `extra` carries values the page resolves (e.g. transport labels). */
 /** Per-attendee transport totals (built from GET /buses by transportByPerson). */
 export type PersonTransport = { labels: string[]; due: number; paid: number };
