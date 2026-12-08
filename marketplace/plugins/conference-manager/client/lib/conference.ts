@@ -65,6 +65,8 @@ export interface Hotel {
     location?: string;
     /** 2.36.30: 1 fills first, then 2…; null = no priority (the hotels without one fill last). */
     priority?: number | string | null;
+    /** 2.36.69: only people of this age or older (none carrying an infant) are placed here automatically; null = anyone. */
+    min_age?: number | string | null;
 }
 
 export interface Room {
