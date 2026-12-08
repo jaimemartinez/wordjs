@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.61',
+    version: '2.36.62',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -8727,7 +8727,15 @@ exports.init = async function (wordjs) {
     const PLAN_ATTEMPTS = 4;
     // The last step's time (2.36.57): what is left of PLAN_TOTAL_MS once the plan is made — a request may take 30 s, and
     // the snapshot, the answer and «Aplicar»'s writes need some — never less than 1.5 s nor more than 12 s.
-    const PLAN_TOTAL_MS = 25000;
+    const PLAN_TOTAL_MS = 22000;
+    // THE SEARCH'S WORK (2.36.62; the owner added two rooms of 3 and «Sugerir reparto» answered «isolated plugin error»):
+    // with exactly as many beds as people the plan is not short, so it tries the exact arrangement, each split level
+    // and the «Dividir familias» searches as well — 38 sets of attempts for 636 people, 40 s, past the 30 s a request
+    // may take, and the plugin was stopped. The attempts now share a budget of work counted in people placed (an
+    // exact attempt counts four times: it costs that much more), by the event's size and never by the clock, so
+    // «Aplicar» re-planning finds the very same answer. The first set of attempts always runs; then the exact ones,
+    // the split levels and the «Dividir familias» tries, in that order, while work is left.
+    const PLAN_WORK = 8000;
     async function planOnSnapshot(snap, opts = {}) {
         const planStarted = Date.now();
         const replan = opts.replan !== false, share = opts.share !== false;
@@ -9774,7 +9782,8 @@ exports.init = async function (wordjs) {
         const runAttempts = async () => {
         const level = new Map();
         let best = null;
-        for (let i = 0; i < PLAN_ATTEMPTS; i++) {
+        for (let i = 0; i < PLAN_ATTEMPTS && (i === 0 || workLeft > 0); i++) {
+            workLeft -= demand;
             const a = attempt(level);
             const { done, m } = await settle(a.cand);
             // A breach belongs to the locations with people in its room; a location left without beds is trouble too.
@@ -9807,29 +9816,31 @@ exports.init = async function (wordjs) {
             }
             return splitRuns[lv];
         };
+        let workLeft = PLAN_WORK;
         let best = await runAttempts();
         // THE EXACT ARRANGEMENT (2.36.34, see «EXACT ROOMS PER CLASS»): with beds enough and someone still without one,
         // the exact attempt too — families whole, and families as their men and their women (each split level).
         const exactRuns = [];
         const runExact = async (how) => {
+            workLeft -= 4 * demand;
             const a = attempt(new Map(), how);
             const { done, m } = await settle(a.cand);
             return { ...a, m, done, score: [m.hard, m.unplaced, prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds] };
         };
         if (!shortage && best.m.unplaced > 0) {
-            for (const how of ['grouped', 'flat']) exactRuns.push(await runExact(how));
-            for (let lv = 0; lv < splitLevels.length; lv++) {
+            for (const how of ['grouped', 'flat']) if (workLeft > 0) exactRuns.push(await runExact(how));
+            for (let lv = 0; lv < splitLevels.length && workLeft > 0; lv++) {
                 const splitGroups = groups.filter(g => g.split[lv]);
                 if (!splitGroups.length) continue;
                 for (const g of splitGroups) { g.classesWhole = g.classes; g.classes = g.split[lv].classes; }
-                for (const how of ['grouped', 'flat']) exactRuns.push(await runExact(how));
+                for (const how of ['grouped', 'flat']) if (workLeft > 0) exactRuns.push(await runExact(how));
                 for (const g of splitGroups) g.classes = g.classesWhole;
             }
             for (const e of exactRuns) if (e.score[0] <= best.score[0] && e.score[1] < best.score[1]) best = e;
         }
         // Someone still without a bed and a preferred mixed family whose room is its own (2.21.0; the owner: «que ceda
         // si falta cama»): the attempts again with such families as their men and their women.
-        for (let lv = 0; lv < splitLevels.length && best.m.unplaced > 0; lv++) {
+        for (let lv = 0; lv < splitLevels.length && best.m.unplaced > 0 && workLeft > 0; lv++) {
             const s = await runSplit(lv);
             if (s && s.run.score[0] <= best.score[0] && s.run.score[1] < best.score[1]) best = s.run;
         }
@@ -9925,7 +9936,7 @@ exports.init = async function (wordjs) {
         for (const e of exactRuns) consider(e);
         const bestBy = (key) => candidates.reduce((a, b) => (lexLess(key(b), key(a)) ? b : a));
         let divideBest = null;
-        if (!shortage && yieldRules.length) {
+        if (!shortage && yieldRules.length && (workLeft > 0 || splitRuns[splitLevels.length - 1] !== undefined)) {
             const all = await runSplit(splitLevels.length - 1);
             consider(all && all.run);
             divideBest = bestBy(divideKey);
@@ -9956,7 +9967,7 @@ exports.init = async function (wordjs) {
                 // The largest k (in at most `tries` steps) whose answer still `fits`.
                 const most = async (fits) => {
                     let lo = 0, hi = order.length;
-                    for (let t = tries; lo < hi && t > 0; t--) {
+                    for (let t = tries; lo < hi && t > 0 && workLeft > 0; t--) {
                         const mid = Math.ceil((lo + hi) / 2);
                         if (fits(await keeping(mid))) lo = mid; else hi = mid - 1;
                     }
