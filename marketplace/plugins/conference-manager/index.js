@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.64',
+    version: '2.36.65',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -7141,19 +7141,37 @@ exports.init = async function (wordjs) {
         for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h ^= c; h = Math.imul(h, 0x01000193) >>> 0; g = (Math.imul(g, 31) + c) >>> 0; }
         return `${text.length}-${h.toString(16)}-${g.toString(16)}`;
     };
+    // ONE PLAN AT A TIME (2.36.65; seen live: «isolated plugin error» and «Load failed» — a second «Sugerir reparto»,
+    // or the phone retrying one whose answer it lost, waited behind the first for the assignment lock, and both together
+    // passed the 30 s a request may take, so the plugin was stopped). While a conference's plan is being made, the same
+    // request waits for that very plan; another one (other options) or an «Aplicar» answers at once that a plan is
+    // being made. And the same request on the same data as the last plan gets that plan at once (nothing to compute).
+    const planning = new Map(); // conference id → { key, promise }
+    const PLAN_BUSY = 'Ya se está calculando una sugerencia de reparto. Espera unos segundos y vuelve a intentarlo.';
     http.route('post', '/assignment/plan', { auth: true }, async (req, res) => {
         if (!await allow(req, res, 'lodging', 'manage')) return;
         try {
             const cid = await planConference(req, res);
             if (!cid) return;
-            const plan = await withAssignmentLock(async () => {
+            const options = planOptionsOf(req.body || {}), key = JSON.stringify(options);
+            const running = planning.get(cid);
+            if (running) {
+                if (running.key !== key) return res.status(409).json({ error: PLAN_BUSY, code: 'plan_busy' });
+                return res.json({ success: true, plan: await running.promise });
+            }
+            const promise = withAssignmentLock(async () => {
                 await syncInfants(cid);
-                const snap = await loadAssignmentSnapshot(cid), options = planOptionsOf(req.body || {});
+                const snap = await loadAssignmentSnapshot(cid);
                 const print = planPrint(snap, options);
+                const kept = lastPlans.get(cid);
+                if (kept && kept.print === print && Date.now() - kept.at < PLAN_KEEP_MS) return kept.plan;
                 const out = await planOnSnapshot(snap, options);
                 lastPlans.set(cid, { print, plan: out, at: Date.now() });
                 return out;
             });
+            planning.set(cid, { key, promise });
+            let plan;
+            try { plan = await promise; } finally { if (planning.get(cid) && planning.get(cid).promise === promise) planning.delete(cid); }
             res.json({ success: true, plan });
         } catch (e) { sendError(res, e); }
     });
@@ -7164,6 +7182,7 @@ exports.init = async function (wordjs) {
             if (!cid) return;
             const token = typeof (req.body || {}).token === 'string' ? req.body.token : '';
             if (!token) return res.status(400).json({ error: 'Falta la sugerencia que quieres aplicar.' });
+            if (planning.has(cid)) return res.status(409).json({ error: PLAN_BUSY, code: 'plan_busy' });
             const out = await withAssignmentLock(async () => {
                 await syncInfants(cid);
                 const snap = await loadAssignmentSnapshot(cid), options = planOptionsOf(req.body || {});

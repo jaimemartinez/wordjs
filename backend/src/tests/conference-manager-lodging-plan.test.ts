@@ -2108,3 +2108,25 @@ test('beds enough but the rules leave someone without one: who waits follows the
         assert.strictEqual(w.roomOf(first === 'A' ? manB : manA), null);
     }
 });
+
+test('one plan at a time: the same «Sugerir reparto» twice gets one plan, another one or «Aplicar» meanwhile is told to wait (2.36.65)', async () => {
+    const w = await world([['R1', 2], ['R2', 2]]);
+    const a = await w.loc('A');
+    for (let i = 0; i < 3; i++) await w.person(`AF${i}`, w.F, a);
+    const call = (body: any) => w.p.call('post', '/assignment/plan', { body: { conference_id: w.cid, ...body } });
+    const [one, two, other] = await Promise.all([call({}), call({}), call({ divide_families: true })]);
+    assert.strictEqual(one.status, 200);
+    assert.strictEqual(two.status, 200);
+    assert.strictEqual(two.body.plan.token, one.body.plan.token, 'the same plan');
+    assert.strictEqual(other.status, 409);
+    assert.strictEqual(other.body.code, 'plan_busy');
+    // While a plan is being made, «Aplicar» waits too.
+    const [again, apply] = await Promise.all([call({ fresh: true }), w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: one.body.plan.token } })]);
+    assert.strictEqual(again.status, 200);
+    assert.strictEqual(apply.status, 409);
+    assert.strictEqual(apply.body.code, 'plan_busy');
+    // Nothing being made: the same request on the same data answers with the last plan, and «Aplicar» writes it.
+    const same = await call({});
+    assert.strictEqual(same.status, 200);
+    ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: same.body.plan.token } }), 'apply');
+});
