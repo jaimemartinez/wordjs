@@ -37,6 +37,8 @@ export type LodgingAttendee = {
 export type LodgingRoom = {
     id: number;
     hotel_name?: string | null;
+    /** conference-manager 2.36.66: the hotel's address (the coordinators' «Descargar Excel»). */
+    hotel_address?: string | null;
     room_number?: string | number | null;
     capacity?: number | null;
     is_family?: number | null;
@@ -59,12 +61,10 @@ export type LodgingRoom = {
     blocked?: boolean | null;
 };
 
-export type PlacedElsewhere = {
-    id: number;
-    first_name?: string | null;
-    last_name?: string | null;
-    display_name?: string | null;
+export type PlacedElsewhere = LodgingAttendee & {
     hotel_name?: string | null;
+    /** conference-manager 2.36.66: the hotel's address (the coordinators' «Descargar Excel»). */
+    hotel_address?: string | null;
     room_number?: string | number | null;
 };
 
@@ -94,6 +94,8 @@ export type LodgingField = { name: string; label: string; type?: string; role?: 
 /** The payload of `GET /portal/lodging`. Every collection is optional so an older plugin never crashes the tab. */
 export type LodgingData = {
     status?: string | null;
+    /** conference-manager 2.36.66: the location's name (the «Descargar Excel» file and its «Localidad» column). */
+    location_name?: string | null;
     note?: string | null;
     submitted_at?: string | null;
     reviewed_at?: string | null;

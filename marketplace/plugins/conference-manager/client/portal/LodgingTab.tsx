@@ -41,6 +41,9 @@ import {
 } from "./lodging";
 import { readOnlyReason } from "./lodgingView";
 import LodgingExplorer from "./LodgingExplorer";
+import { lodgingExcelSheet } from "./lodgingExcel";
+import { buildXlsx, downloadXlsx } from "../lib/xlsx";
+import { exportFilename } from "../lib/exports";
 import { useFieldErrors } from "../lib/useFieldErrors";
 import {
     Badge,
@@ -335,6 +338,16 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
         onOk: () => act(`/portal/lodging/rules/${rule.id}`, undefined, { method: 'DELETE', okMessage: 'Regla eliminada.' }),
     });
 
+    // «Descargar Excel» (2.36.66): the location's people with hotel, address and room, from the payload on screen.
+    const excelSheet = lodgingExcelSheet(d);
+    const downloadExcel = () => {
+        try {
+            downloadXlsx(buildXlsx([excelSheet]), exportFilename('hospedaje', d.location_name || ''));
+        } catch {
+            addToast('No se pudo generar el Excel.', 'error');
+        }
+    };
+
     const heroTone = status === 'validated' ? 'emerald' : status === 'submitted' ? 'amber' : 'blue';
     // The admin's LODGING_STATUS_META: draft is a gray pill with a pen-ruler, submitted amber, validated emerald.
     const statusTone = status === 'validated' ? 'emerald' : status === 'submitted' ? 'amber' : 'gray';
@@ -354,9 +367,12 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
                         {status === 'submitted' && d.submitted_at && <div className={cx(captionCls, "mt-2")}>Enviado el {fmtTimestamp(d.submitted_at)}</div>}
                         {status === 'validated' && d.reviewed_at && <div className={cx(captionCls, "mt-2")}>Validado el {fmtTimestamp(d.reviewed_at)}</div>}
                     </div>
-                    {status === 'submitted' && deadlineState(d) !== 'passed' && deadlineState(d) !== 'not_yet' && (
-                        <Button variant="outline" icon="fa-rotate-left" onClick={withdraw} disabled={busy} className="shrink-0">Retirar envío</Button>
-                    )}
+                    <div className="flex flex-wrap gap-3 shrink-0">
+                        {!notYet && <Button variant="outline" icon="fa-file-excel" onClick={downloadExcel} disabled={!excelSheet.rows.length} data-testid="lodging-excel">Descargar Excel</Button>}
+                        {status === 'submitted' && deadlineState(d) !== 'passed' && deadlineState(d) !== 'not_yet' && (
+                            <Button variant="outline" icon="fa-rotate-left" onClick={withdraw} disabled={busy}>Retirar envío</Button>
+                        )}
+                    </div>
                     {status === 'validated' && <span className="text-xs text-emerald-800 font-bold sm:max-w-xs sm:text-right">Solo lectura. El administrador puede ajustar la acomodación; para cambiarla tú, pídele reabrir el hospedaje.</span>}
                 </div>
                 {deadlineMessage(d) && (

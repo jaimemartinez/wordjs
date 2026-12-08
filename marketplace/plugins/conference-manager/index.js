@@ -131,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.65',
+    version: '2.36.66',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -10556,13 +10556,13 @@ exports.init = async function (wordjs) {
         };
         // A room the location SHARES (2.18.0) is part of its arrangement too: `share_beds` are its beds there.
         const roomRows = await db.all(
-            `SELECT r.*, h.name AS hotel_name, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) AS occupied,
+            `SELECT r.*, h.name AS hotel_name, h.address AS hotel_address, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) AS occupied,
                     (SELECT b.beds FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?) AS share_beds
              FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id
              WHERE (r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b2 WHERE b2.room_id = r.id AND b2.location_id = ?)) AND h.conference_id = ?
              ORDER BY h.name, r.room_number, r.id`, [L.id, L.id, L.id, cid]);
         const people = (await db.all(
-            `SELECT i.*, r.room_number, r.location_id AS room_location_id, h.name AS hotel_name
+            `SELECT i.*, r.room_number, r.location_id AS room_location_id, h.name AS hotel_name, h.address AS hotel_address
              FROM ${T.inscriptions} i LEFT JOIN ${T.rooms} r ON i.room_id = r.id LEFT JOIN ${T.hotels} h ON r.hotel_id = h.id
              WHERE i.location_id = ? AND i.conference_id = ? ORDER BY i.last_name, i.first_name, i.id`, [L.id, cid]))
             .map(p => ({ ...p, custom_data: parseCd(p.custom_data) }));
@@ -10608,7 +10608,8 @@ exports.init = async function (wordjs) {
         const lockFields = await shareLockFields(cid);
         const rooms = roomRows.map(r => {
             const sh = shareOf(r);
-            const base = { id: r.id, hotel_name: r.hotel_name, room_number: r.room_number, capacity: sh ? sh.capacity : r.capacity, is_family: r.is_family, family_name: r.family_name, occupied: sh ? sh.own : (Number(r.occupied) || 0) };
+            // `hotel_address` (2.36.66): the coordinators' «Descargar Excel» lists where each person sleeps.
+            const base = { id: r.id, hotel_name: r.hotel_name, hotel_address: r.hotel_address == null ? null : r.hotel_address, room_number: r.room_number, capacity: sh ? sh.capacity : r.capacity, is_family: r.is_family, family_name: r.family_name, occupied: sh ? sh.own : (Number(r.occupied) || 0) };
             if (sh) {
                 base.shared = { beds: sh.beds, room_capacity: Number(r.capacity) || 0 };
                 // `lock`: the class the plan fixed for the whole room, when there is one (see «THE CLASS OF A SHARED ROOM»).
@@ -10637,7 +10638,9 @@ exports.init = async function (wordjs) {
             rooms,
             unassigned: unassignedRows.map(projectAttendee),
             no_lodging: noLodgingRows.map(projectAttendee),
-            placed_elsewhere: elsewhereRows.map(p => ({ id: p.id, first_name: p.first_name, last_name: p.last_name, display_name: displayNameOf(p), hotel_name: p.hotel_name, room_number: p.room_number })),
+            // 2.36.66: the same projection as the other lists (gender, family, form answers such as the age) plus where
+            // they sleep, so the coordinators' Excel lists them as fully as the people in the location's own rooms.
+            placed_elsewhere: elsewhereRows.map(p => ({ ...projectAttendee(p), hotel_name: p.hotel_name, hotel_address: p.hotel_address == null ? null : p.hotel_address, room_number: p.room_number })),
             rules: ruleSplit,
             fields,
             violations,
@@ -11215,6 +11218,8 @@ exports.init = async function (wordjs) {
             const status = view.location.lodging_status;
             res.json({
                 status,
+                // 2.36.66: the location's name, for the «Descargar Excel» file and its «Localidad» column.
+                location_name: view.location.name,
                 // The dates THIS location arranges between (its own where the admin set them, the general ones
                 // otherwise — see LODGING DATES). `deadline` / `deadline_passed` keep their meaning (the closing
                 // that applies), so a portal older than 2.21.0 still tells the truth.
