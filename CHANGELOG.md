@@ -7,6 +7,7 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Fixed
+- **conference-manager 2.36.77: the lodging review says where the free beds are.** «Validar hospedajes» lists, next to who has no bed, the rooms where the location still has a free bed (hotel, room, how many, shared or not, and for whom), and each room card says how many of its beds are free.
 - **conference-manager 2.36.76: the lodging review says which rooms are shared and whom each is for.** In «Validar hospedajes», each room of a location shows «Compartida · N de M camas» when it is shared and its sex («Solo hombres» / «Solo mujeres» when set, else who sleeps there now), and marks in red anyone placed in a room that is not for their sex.
 - **conference-manager 2.36.75: another location's mistake never blocks a shared room.** When a shared room has its sex, a coordinator may place there anyone of that sex even if another location wrongly left people of the other sex in it; the check against who sleeps there now applies only to shared rooms without a sex.
 - **conference-manager 2.36.74: a shared room shows the sex it is for.** In the coordinators' portal (and their Excel), a room shared between locations now says «Solo hombres» / «Solo mujeres» from the sex the arrangement gave it, even when people of the other sex placed there earlier still sleep in it.

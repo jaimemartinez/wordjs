@@ -4996,7 +4996,7 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                     {(() => {
                                                                         const h = roomSexHint(room);
                                                                         const sexText = !h ? '' : h.sex === 'mixed' ? 'Mixta (familia)' : `${h.fixed ? 'Solo ' : ''}${h.sex === 'F' ? (h.fixed ? 'mujeres' : 'Mujeres') : (h.fixed ? 'hombres' : 'Hombres')}`;
-                                                                        if (!room.shared && !sexText) return null;
+                                                                        if (!room.shared && !sexText && !(Number(room.free_beds) > 0)) return null;
                                                                         return (
                                                                             <div className="flex flex-wrap gap-1 mt-1" data-review-room-tags="">
                                                                                 {room.shared && <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[9px] font-black uppercase tracking-widest" title="Compartida con otras localidades: estas son las camas de la localidad">
@@ -5004,6 +5004,8 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                                 {sexText && <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest ${h.sex === 'F' ? 'bg-pink-50 text-pink-700' : h.sex === 'M' ? 'bg-blue-50 text-blue-700' : 'bg-indigo-50 text-indigo-700'}`}
                                                                                     title={h.fixed ? 'Sexo asignado a la habitación' : 'Según quién duerme hoy en la habitación (todas las localidades)'}>
                                                                                     <i className={`fa-solid ${h.sex === 'F' ? 'fa-venus' : h.sex === 'M' ? 'fa-mars' : 'fa-venus-mars'} mr-1`} aria-hidden="true"></i>{sexText}</span>}
+                                                                                {Number(room.free_beds) > 0 && <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[9px] font-black uppercase tracking-widest" data-review-free-beds={room.free_beds}>
+                                                                                    <i className="fa-solid fa-bed mr-1" aria-hidden="true"></i>{Number(room.free_beds) === 1 ? '1 cama libre' : `${room.free_beds} camas libres`}</span>}
                                                                             </div>
                                                                         );
                                                                     })()}
@@ -5034,6 +5036,34 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                             </div>
                                         )}
                                     </div>
+
+                                    {/* 2.36.77: where the location's free beds are — the owner: «me sale quién está sin cama pero no cuál es
+                                        la habitación que tiene la cama que no están ocupando». */}
+                                    {(() => {
+                                        const free = review.rooms.filter((r: any) => Number(r.free_beds) > 0);
+                                        const n = free.reduce((a: number, r: any) => a + Number(r.free_beds), 0);
+                                        return (
+                                            <div data-review-free-rooms="">
+                                                <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">Camas libres de la localidad ({n})</h4>
+                                                {free.length === 0 ? (
+                                                    <p className="text-xs text-gray-500 font-medium">Todas las camas de la localidad están ocupadas.</p>
+                                                ) : (
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {free.map((r: any) => {
+                                                            const h = roomSexHint(r);
+                                                            const sx = !h || h.sex === 'mixed' ? '' : h.sex === 'F' ? (h.fixed ? ' · solo mujeres' : ' · mujeres') : (h.fixed ? ' · solo hombres' : ' · hombres');
+                                                            return (
+                                                                <span key={r.id} className="px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-gray-800">
+                                                                    <i className="fa-solid fa-bed text-amber-500 mr-1.5" aria-hidden="true"></i>
+                                                                    {r.hotel_name} · {r.room_number} · {Number(r.free_beds) === 1 ? '1 libre' : `${r.free_beds} libres`}{r.shared ? ' · compartida' : ''}{sx}
+                                                                </span>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
 
                                     {/* Unassigned */}
                                     <div>

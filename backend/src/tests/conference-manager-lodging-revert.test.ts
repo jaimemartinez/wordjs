@@ -169,4 +169,12 @@ test('a coordinator never puts someone of the other sex in a shared room — wit
     assert.deepStrictEqual(r2.shared && r2.shared.lock, [{ field: 'gender', value: 'M' }]);
     assert.strictEqual(r2.shared.beds, 2);
     assert.strictEqual(r2.occupants_sex, 'mixed');
+    // 2.36.77: and where its free beds are — S1: Sur has 2, Sam takes 1; S3: both of Sur's free; a full room none.
+    const freeOf = (id: number) => (review.rooms.find((r: any) => r.id === id) as any).free_beds;
+    assert.strictEqual(freeOf(s1), 1);
+    assert.strictEqual(freeOf(s2), 1);
+    assert.strictEqual(freeOf(s3), 2);
+    p.exec(`UPDATE ${T('rooms')} SET capacity = 2 WHERE id = ?`, s2);
+    const again = ok(await p.call('get', `/locations/${sur}/lodging`));
+    assert.strictEqual((again.rooms.find((r: any) => r.id === s2) as any).free_beds, 0, 'the room itself is full');
 });

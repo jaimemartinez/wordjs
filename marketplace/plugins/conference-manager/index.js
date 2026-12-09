@@ -10685,6 +10685,11 @@ exports.init = async function (wordjs) {
             base.sex = roomSexOf(r) || null;
             // 2.36.72: 'M' / 'F' when only men / only women sleep there now (any location), 'mixed', or null when empty.
             base.occupants_sex = occupantsSexOf(r.id);
+            // 2.36.77: the beds of THIS location still free in the room (a shared room: its beds not taken, and only while the
+            // room itself has a bed free) — the owner: «me sale quién está sin cama pero no cuál es la habitación que tiene la
+            // cama que no están ocupando».
+            const roomCap = Number(r.capacity) || 0, total = Number(r.occupied) || 0;
+            base.free_beds = sh ? Math.max(0, Math.min(sh.beds - sh.own, roomCap - total)) : Math.max(0, roomCap - total);
             if (forAdmin) { base.gender = r.gender; base.notes = r.notes; }
             base.occupants = (occByRoom.get(Number(r.id)) || []).map(projectAttendee);
             return base;
