@@ -1903,7 +1903,10 @@ exports.init = async function (wordjs) {
         // 2.36.73 (the owner, on a coordinator who put two women in a room shared with another location's men: «nunca
         // debió haber podido hacer eso»): a coordinator places in a shared room only someone of the sex of the people
         // of the OTHER locations who sleep there now — with or without a class written on the room. The admin decides.
-        if (!admin && lockFields.has('gender')) {
+        // 2.36.75: when the room has its class, the class decides — the owner: «no puede ser que Ocaña no pueda acomodar
+        // porque Chocó se equivocó» (people of the other sex wrongly placed there never block the room's own sex).
+        const classed = shareLockOf(room, shares, lockFields).some(x => x.field === 'gender');
+        if (!admin && !classed && lockFields.has('gender')) {
             const mine = sexOfText(person && person.gender);
             const others = mine ? await db.all(
                 `SELECT gender FROM ${T.inscriptions} WHERE room_id = ? AND id <> ? AND status <> 'cancelled' AND ${BED_SQL('')} AND COALESCE(location_id, 0) <> ?`,

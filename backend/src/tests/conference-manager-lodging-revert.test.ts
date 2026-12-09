@@ -140,7 +140,7 @@ test('a coordinator never puts someone of the other sex in a shared room — wit
     // Norte's man sleeps in S1: Sur cannot put a woman there, can put a man.
     const no = await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: eva, room_id: s1 });
     assert.strictEqual(no.status, 409, JSON.stringify(no.body));
-    assert.match(no.body.error, /duermen hombres/);
+    assert.match(no.body.error, /hombres/);
     ok(await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: sam, room_id: s1 }), 'a man fits');
     // Norte's man leaves S2 (the admin moves him): the room stays for men.
     p.exec(`UPDATE ${T('inscriptions')} SET room_id = NULL WHERE id = ?`, max);
@@ -150,4 +150,16 @@ test('a coordinator never puts someone of the other sex in a shared room — wit
     const bulk = await portal(p, 'post', '/portal/lodging/assign', token, { moves: [{ id: eva, room_id: s1 }] });
     assert.notStrictEqual(bulk.status, 200, JSON.stringify(bulk.body));
     assert.strictEqual(p.one(`SELECT room_id FROM ${T('inscriptions')} WHERE id = ?`, eva).room_id, null);
+    // 2.36.75: a woman of Norte wrongly left in S2 (a room for men) does not stop Sur from putting a man there.
+    const ana = await person('Ana', 'F', norte);
+    p.exec(`UPDATE ${T('inscriptions')} SET room_id = ? WHERE id = ?`, s2, ana);
+    const tom = await person('Tom', 'M', sur);
+    ok(await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: tom, room_id: s2 }), 'the class decides');
+    // A shared room without a class: whoever of the other location sleeps there decides.
+    const s3 = await room('S3');
+    ok(await p.call('put', `/rooms/${s3}/beds`, { body: { shares: [{ location_id: norte, beds: 2 }, { location_id: sur, beds: 2 }] } }), 'split');
+    p.exec(`UPDATE ${T('inscriptions')} SET room_id = ? WHERE id = ?`, s3, max);
+    const no3 = await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: eva, room_id: s3 });
+    assert.strictEqual(no3.status, 409, JSON.stringify(no3.body));
+    assert.match(no3.body.error, /duermen hombres/);
 });
