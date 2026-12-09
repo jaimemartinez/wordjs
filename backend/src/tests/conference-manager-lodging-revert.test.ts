@@ -147,8 +147,9 @@ test('a coordinator never puts someone of the other sex in a shared room — wit
     const still = await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: eva, room_id: s2 });
     assert.strictEqual(still.status, 409, JSON.stringify(still.body));
     // The Excel upload is held the same way.
-    const bulk = await portal(p, 'post', '/portal/lodging/assign', token, { moves: [{ id: eva, room_id: s1 }] });
-    assert.notStrictEqual(bulk.status, 200, JSON.stringify(bulk.body));
+    const bulk = await portal(p, 'post', '/portal/lodging/assign', token, { moves: [{ inscription_id: eva, room_id: s1 }] });
+    assert.strictEqual(bulk.status, 409, JSON.stringify(bulk.body));
+    assert.match(JSON.stringify(bulk.body.errors), /hombres/);
     assert.strictEqual(p.one(`SELECT room_id FROM ${T('inscriptions')} WHERE id = ?`, eva).room_id, null);
     // 2.36.75: a woman of Norte wrongly left in S2 (a room for men) does not stop Sur from putting a man there.
     const ana = await person('Ana', 'F', norte);
