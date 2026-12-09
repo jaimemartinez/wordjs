@@ -32,6 +32,7 @@ import { LocationsExcelModal } from "./LocationsExcel";
 import { LodgingExcelModal } from "./LodgingExcel";
 import { SectionPicker } from "./SectionPicker";
 import { WithdrawDeadlineSetting } from "./WithdrawDeadline";
+import { LodgingRevertSetting } from "./LodgingRevert";
 import { RegistrationClosesSetting, LocationRegistrationCloses } from "./RegistrationCloses";
 import { LocationName } from "./LocationName";
 // Lodging explorer (2.13.0) and the pure helpers it shares with this page (status meta, display
@@ -6138,6 +6139,9 @@ function LocationsPage({ conferenceId }: { conferenceId: number }) {
 
             {/* 2.36.6: until when the coordinators may withdraw their people's registrations from the portal. */}
             <WithdrawDeadlineSetting conferenceId={conferenceId} value={(conference as any)?.withdraw_until} canEdit={canDeadline} tx={tx} addToast={addToast} onSaved={loadLocations} />
+
+            {/* 2.36.73: at the closing, a location that did not send goes back to the suggested arrangement. */}
+            <LodgingRevertSetting conferenceId={conferenceId} conference={conference} locations={locations} canEdit={canDeadline} tx={tx} addToast={addToast} onSaved={loadLocations} />
 
             <div className="flex flex-wrap items-center justify-between gap-4 bg-gray-50/50 p-5 sm:p-8 rounded-[32px] border-2 border-white shadow-sm">
                 <div className="min-w-0">

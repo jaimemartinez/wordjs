@@ -156,6 +156,8 @@ exports.init = async function (wordjs) {
         // Beds of a room SHARED between locations (2.18.0): room_id, location_id, beds. See sharesByRoom.
         roomBeds: `${P}room_beds`,
         lodgingResets: `${P}lodging_resets`,
+        // 2.36.73: «Acomodación sugerida» — where each person slept when the admin saved it (see LODGING REVERT).
+        lodgingSuggested: `${P}lodging_suggested`,
         withdrawals: `${P}inscription_withdrawals`,
         // 2.36.10: «Historial» — who registered a person and how, and every edit (which fields, never the values).
         history: `${P}inscription_history`,
@@ -1241,6 +1243,19 @@ exports.init = async function (wordjs) {
             `FOREIGN KEY (conference_id) REFERENCES ${T.conferences}(id) ON DELETE CASCADE`,
         ]);
         await createIndex(`${P}idx_lodging_resets_conf`, T.lodgingResets, 'conference_id');
+        // 2.36.73: «Acomodación sugerida» and «al cerrar el plazo, volver a ella» (see LODGING REVERT).
+        await db.createTable(T.lodgingSuggested, [
+            'id INT_PK',
+            'conference_id INT NOT NULL',
+            'inscription_id INT NOT NULL',
+            'room_id INT',
+            `FOREIGN KEY (conference_id) REFERENCES ${T.conferences}(id) ON DELETE CASCADE`,
+        ]);
+        await createIndex(`${P}idx_lodging_suggested_conf`, T.lodgingSuggested, 'conference_id');
+        await addColumnIfMissing(T.conferences, 'lodging_revert', 'INT DEFAULT 0');
+        await addColumnIfMissing(T.conferences, 'lodging_suggested_at', 'TEXT');
+        await addColumnIfMissing(T.locations, 'lodging_reverted_at', 'TEXT');
+        await addColumnIfMissing(T.locations, 'lodging_reverted_moves', 'INT');
         await addColumnIfMissing(T.inscriptions, 'room_locked', 'INT');
         await addColumnIfMissing(T.inscriptions, 'no_bed', 'INT DEFAULT 0');
         await addColumnIfMissing(T.conferences, 'infant_no_bed_age', 'INT DEFAULT 0');
@@ -2907,7 +2922,7 @@ exports.init = async function (wordjs) {
     const CONFERENCE_STATUSES = new Set(['draft', 'active', 'archived']);
     http.route('put', '/:id', { auth: true }, async (req, res) => {
         // Only the lodging dates (the «fechas» of Localidades) → locations:manage suffices too.
-        const LODGING_DATE_KEYS = ['lodging_opens', 'lodging_deadline', 'lodging_tz', 'withdraw_until'];
+        const LODGING_DATE_KEYS = ['lodging_opens', 'lodging_deadline', 'lodging_tz', 'withdraw_until', 'lodging_revert', 'lodging_suggest_save'];
         const editKeys = ['name', 'slug', 'date_start', 'date_end', 'fee_default', 'description', 'status', 'phone_country', 'registration_closes', ...LODGING_DATE_KEYS].filter(k => (req.body || {})[k] !== undefined);
         const datesOnly = editKeys.length > 0 && editKeys.every(k => LODGING_DATE_KEYS.includes(k));
         if (!await (datesOnly ? allowAny(req, res, [['settings', 'manage'], ['locations', 'manage']]) : allow(req, res, 'settings', 'manage'))) return;
@@ -2953,6 +2968,10 @@ exports.init = async function (wordjs) {
                 if (lodging_deadline !== undefined) { sets.push('lodging_deadline = ?'); params.push(closes); }
             }
             if (lodging_tz !== undefined) { sets.push('lodging_tz = ?'); params.push(tz); }
+            // 2.36.73: «Al cerrar el plazo, las localidades que no enviaron vuelven a la acomodación sugerida».
+            const revertOn = (req.body || {}).lodging_revert;
+            if (revertOn !== undefined) { sets.push('lodging_revert = ?'); params.push(revertOn ? 1 : 0); }
+            const saveSuggestion = (req.body || {}).lodging_suggest_save === true || (revertOn && !conf.lodging_suggested_at);
             // 2.36.6: «Los encargados pueden retirar inscripciones hasta» — '' / null = they cannot.
             const withdrawUntil = (req.body || {}).withdraw_until;
             if (withdrawUntil !== undefined) {
@@ -2979,10 +2998,16 @@ exports.init = async function (wordjs) {
                 sets.push('status = ?'); params.push(status);
             }
 
-            if (!sets.length) return res.json({ success: true });
-            params.push(req.params.id);
-            await db.run(`UPDATE ${T.conferences} SET ${sets.join(', ')} WHERE id = ?`, params);
-            res.json({ success: true });
+            if (!sets.length && !saveSuggestion) return res.json({ success: true });
+            if (sets.length) {
+                params.push(req.params.id);
+                await db.run(`UPDATE ${T.conferences} SET ${sets.join(', ')} WHERE id = ?`, params);
+            }
+            // A new closing gives every location a new chance (what a revert did stays; the next closing may revert again).
+            if (lodging_deadline !== undefined) await db.run(`UPDATE ${T.locations} SET lodging_reverted_at = NULL, lodging_reverted_moves = NULL WHERE conference_id = ?`, [req.params.id]);
+            let suggested = null;
+            if (saveSuggestion) suggested = await withAssignmentLock(() => saveLodgingSuggestion(Number(req.params.id)));
+            res.json({ success: true, ...(suggested ? { lodging_suggested: suggested } : {}) });
         } catch (e) { sendError(res, e); }
     });
 
@@ -3647,6 +3672,7 @@ exports.init = async function (wordjs) {
         const { conference_id } = req.query;
         if (!conference_id) return res.status(400).json({ error: 'Missing conference_id' });
         try {
+            try { await revertDueLodging(); } catch (e) { console.warn('[conference-manager] lodging revert:', e && e.message); }
             const conf = await db.get(`SELECT *, (SELECT COUNT(*) FROM ${T.fields} WHERE conference_id = ${T.conferences}.id) as fields_count FROM ${T.conferences} WHERE id = ?`, [conference_id]);
             // `inscribed` = seats taken (see occupiedSql), so the card can show 12 / 50 without a second call.
             // Lodging (2.5.0): rooms/beds allotted to the location, its attendees with a room (any room)
@@ -11195,6 +11221,131 @@ exports.init = async function (wordjs) {
             await db.get(`SELECT lodging_opens, lodging_deadline, lodging_tz FROM ${T.conferences} WHERE id = ?`, [location.conference_id]),
             await db.get(`SELECT lodging_opens, lodging_closes FROM ${T.locations} WHERE id = ?`, [location.id]));
     }
+    // LODGING REVERT (2.36.73). The site owner: «si al cerrar el plazo el encargado no envía a validación se aplica la
+    // acomodación que nosotros le dimos… que el sistema lo haga automático». The admin saves the arrangement as it is
+    // («Guardar como acomodación sugerida»: lodging_suggested, one row per person with their room or none) and turns on
+    // `lodging_revert`. When a location's window closes (its own closing, else the general one) while its lodging is
+    // still a draft, its people go back to their suggested rooms — once (lodging_reverted_at); a location that sent
+    // or had it validated keeps its own. Nobody fixed by the administration moves; a person goes back only where a
+    // bed is free and the room takes them (its set sex; no mix of men and women unless everyone there is where the
+    // suggestion put them); one who cannot stays where they are, and one who would be left without a bed keeps theirs.
+    // People the suggestion left without a room are not taken out of a bed. The location's beds are only added where
+    // its people now sleep, never taken away. Checked at boot, every five minutes and whenever the admin's
+    // Localidades or a coordinator's lodging is read.
+    async function saveLodgingSuggestion(conferenceId) {
+        await db.run(`DELETE FROM ${T.lodgingSuggested} WHERE conference_id = ?`, [conferenceId]);
+        const rows = await db.all(`SELECT id, room_id FROM ${T.inscriptions} WHERE conference_id = ? AND status <> 'cancelled'`, [conferenceId]);
+        for (const r of rows) await db.run(`INSERT INTO ${T.lodgingSuggested} (conference_id, inscription_id, room_id) VALUES (?, ?, ?)`, [conferenceId, r.id, r.room_id == null ? null : r.room_id]);
+        const at = utcStamp();
+        await db.run(`UPDATE ${T.conferences} SET lodging_suggested_at = ? WHERE id = ?`, [at, conferenceId]);
+        await db.run(`UPDATE ${T.locations} SET lodging_reverted_at = NULL, lodging_reverted_moves = NULL WHERE conference_id = ?`, [conferenceId]);
+        return { at, people: rows.length, placed: rows.filter(r => r.room_id != null).length };
+    }
+    async function revertLocationLodging(conf, loc) {
+        const L = Number(loc.id);
+        const people = await db.all(
+            `SELECT i.id, i.room_id, i.room_locked, i.gender, i.no_bed, s.room_id AS suggested
+             FROM ${T.inscriptions} i JOIN ${T.lodgingSuggested} s ON s.inscription_id = i.id AND s.conference_id = ?
+             WHERE i.location_id = ? AND i.conference_id = ? AND i.status <> 'cancelled'`, [conf.id, L, conf.id]);
+        const movers = people.filter(p => p.suggested != null && p.room_locked == null && Number(p.room_id) !== Number(p.suggested));
+        if (!movers.length) return 0;
+        const rooms = new Map((await db.all(
+            `SELECT r.id, r.capacity, r.gender, r.location_id FROM ${T.rooms} r JOIN ${T.hotels} h ON h.id = r.hotel_id WHERE h.conference_id = ?`, [conf.id])).map(r => [Number(r.id), r]));
+        const moverIds = new Set(movers.map(m => Number(m.id)));
+        const sugOf = new Map((await db.all(`SELECT inscription_id, room_id FROM ${T.lodgingSuggested} WHERE conference_id = ?`, [conf.id])).map(r => [Number(r.inscription_id), r.room_id == null ? null : Number(r.room_id)]));
+        // Who stays in each room: every bed-taking occupant that does not move.
+        const occ = new Map();
+        const others = await db.all(`SELECT id, room_id, gender FROM ${T.inscriptions} WHERE conference_id = ? AND status <> 'cancelled' AND room_id IS NOT NULL AND ${BED_SQL('')}`, [conf.id]);
+        for (const o of others) {
+            if (moverIds.has(Number(o.id))) continue;
+            const k = Number(o.room_id);
+            if (!occ.has(k)) occ.set(k, []);
+            occ.get(k).push({ id: Number(o.id), sex: sexOfText(o.gender), sug: sugOf.get(Number(o.id)) });
+        }
+        const fits = (roomId, m) => {
+            const r = rooms.get(Number(roomId));
+            if (!r) return false;
+            const here = occ.get(Number(roomId)) || [];
+            if (here.length + 1 > (Number(r.capacity) || 0)) return false;
+            const sx = sexOfText(m.gender);
+            if (!sexAllows(r, m)) return false;
+            if (here.every(o => o.sex === sx)) return true;
+            return here.every(o => o.sug === Number(roomId)) && Number(m.suggested) === Number(roomId);
+        };
+        const place = (roomId, m) => {
+            const k = Number(roomId);
+            if (!occ.has(k)) occ.set(k, []);
+            occ.get(k).push({ id: Number(m.id), sex: sexOfText(m.gender), sug: Number(m.suggested) });
+        };
+        const target = new Map();
+        const beds = movers.filter(m => !Number(m.no_bed)), infants = movers.filter(m => Number(m.no_bed));
+        const left = [];
+        for (const m of beds) { if (fits(m.suggested, m)) { place(m.suggested, m); target.set(Number(m.id), Number(m.suggested)); } else left.push(m); }
+        // Cannot go back: stays where they are (never left without a bed).
+        for (const m of left) if (m.room_id != null) place(m.room_id, m);
+        // An infant without a bed goes back only to a room where an adult of the location now sleeps.
+        const roomsOfL = new Set();
+        for (const p of people) if (!Number(p.no_bed)) roomsOfL.add(target.has(Number(p.id)) ? target.get(Number(p.id)) : (p.room_id == null ? null : Number(p.room_id)));
+        for (const m of infants) if (rooms.has(Number(m.suggested)) && roomsOfL.has(Number(m.suggested))) target.set(Number(m.id), Number(m.suggested));
+        let moved = 0;
+        for (const [id, roomId] of target) {
+            const r = await db.run(`UPDATE ${T.inscriptions} SET room_id = ? WHERE id = ? AND room_locked IS NULL`, [roomId, id]);
+            if (r && r.changes) moved++;
+        }
+        // The location's beds where its people now sleep (only added — G22).
+        const nowRows = await db.all(`SELECT room_id, COUNT(*) AS n FROM ${T.inscriptions} WHERE location_id = ? AND conference_id = ? AND status <> 'cancelled' AND room_id IS NOT NULL AND ${BED_SQL('')} GROUP BY room_id`, [L, conf.id]);
+        for (const row of nowRows) {
+            const r = rooms.get(Number(row.room_id));
+            if (!r || Number(r.location_id) === L) continue;
+            const n = Number(row.n) || 0;
+            if (r.location_id == null) {
+                const share = await db.get(`SELECT id, beds FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [r.id, L]);
+                if (!share) await db.run(`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [r.id, L, n]);
+                else if (Number(share.beds) < n) await db.run(`UPDATE ${T.roomBeds} SET beds = ? WHERE id = ?`, [n, share.id]);
+            } else {
+                // Another location's whole room: it becomes shared — the other keeps every bed L's people do not take.
+                const other = Number(r.location_id);
+                await db.run(`UPDATE ${T.rooms} SET location_id = NULL WHERE id = ?`, [r.id]);
+                await db.run(`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [r.id, other, Math.max(0, (Number(r.capacity) || 0) - n)]);
+                await db.run(`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [r.id, L, n]);
+                r.location_id = null;
+            }
+        }
+        return moved;
+    }
+    let revertRunning = null;
+    async function revertDueLodging(now = Date.now()) {
+        if (revertRunning) return revertRunning;
+        revertRunning = (async () => {
+            const out = [];
+            const confs = await db.all(`SELECT id, lodging_opens, lodging_deadline, lodging_tz FROM ${T.conferences} WHERE lodging_revert = 1 AND lodging_suggested_at IS NOT NULL`);
+            for (const conf of confs) {
+                const locs = await db.all(`SELECT id, name, lodging_status, lodging_opens, lodging_closes FROM ${T.locations} WHERE conference_id = ? AND lodging_reverted_at IS NULL`, [conf.id]);
+                for (const loc of locs) {
+                    if (lodgingStatusOf(loc) !== 'draft') continue;
+                    if (!lodgingWindow(conf, loc, now).passed) continue;
+                    const moves = await withAssignmentLock(async () => {
+                        const fresh = await db.get(`SELECT lodging_status, lodging_reverted_at FROM ${T.locations} WHERE id = ?`, [loc.id]);
+                        if (!fresh || fresh.lodging_reverted_at || lodgingStatusOf(fresh) !== 'draft') return null;
+                        const n = await revertLocationLodging(conf, loc);
+                        await db.run(`UPDATE ${T.locations} SET lodging_reverted_at = ?, lodging_reverted_moves = ? WHERE id = ?`, [utcStamp(), n, loc.id]);
+                        return n;
+                    });
+                    if (moves != null) { out.push({ location_id: loc.id, name: loc.name, moves }); console.log(`[conference-manager] lodging revert: ${loc.name} (${loc.id}) back to the suggested arrangement, ${moves} moved`); }
+                }
+            }
+            return out;
+        })().finally(() => { revertRunning = null; });
+        return revertRunning;
+    }
+    if (typeof setTimeout === 'function') {
+        const first = setTimeout(() => { revertDueLodging().catch((e) => console.warn('[conference-manager] lodging revert:', e && e.message)); }, 60 * 1000);
+        if (first && typeof first.unref === 'function') first.unref();
+    }
+    if (typeof setInterval === 'function') {
+        const revertTimer = setInterval(() => { revertDueLodging().catch((e) => console.warn('[conference-manager] lodging revert:', e && e.message)); }, 5 * 60 * 1000);
+        if (revertTimer && typeof revertTimer.unref === 'function') revertTimer.unref();
+    }
     // Every portal lodging write: 403 before the location's opening and after its closing.
     async function assertLodgingWindowOpen(location) {
         const w = await lodgingWindowOf(location);
@@ -11223,6 +11374,7 @@ exports.init = async function (wordjs) {
         const location = await resolvePortalLocation(req);
         if (!location) return res.status(401).json({ error: 'No token' });
         try {
+            try { await revertDueLodging(); } catch (e) { console.warn('[conference-manager] lodging revert:', e && e.message); }
             const win = await lodgingWindowOf(location);
             // 2.36.26: before the location's opening the coordinator sees NOTHING of the lodging — not the rooms,
             // not the arrangement the admin may be preparing (its suggested placements), not the rules. Only the
