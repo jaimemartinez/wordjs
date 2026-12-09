@@ -6,6 +6,75 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Fixed
+- **conference-manager 2.36.77: the lodging review says where the free beds are.** «Validar hospedajes» lists, next to who has no bed, the rooms where the location still has a free bed (hotel, room, how many, shared or not, and for whom), and each room card says how many of its beds are free.
+- **conference-manager 2.36.76: the lodging review says which rooms are shared and whom each is for.** In «Validar hospedajes», each room of a location shows «Compartida · N de M camas» when it is shared and its sex («Solo hombres» / «Solo mujeres» when set, else who sleeps there now), and marks in red anyone placed in a room that is not for their sex.
+- **conference-manager 2.36.75: another location's mistake never blocks a shared room.** When a shared room has its sex, a coordinator may place there anyone of that sex even if another location wrongly left people of the other sex in it; the check against who sleeps there now applies only to shared rooms without a sex.
+- **conference-manager 2.36.74: a shared room shows the sex it is for.** In the coordinators' portal (and their Excel), a room shared between locations now says «Solo hombres» / «Solo mujeres» from the sex the arrangement gave it, even when people of the other sex placed there earlier still sleep in it.
+- **conference-manager 2.36.73: at the lodging closing, a location that did not send goes back to the suggested arrangement.** In Localidades, «Guardar acomodación sugerida» keeps where everyone sleeps now, and a switch makes the system, once a location's window has closed with its lodging still a draft, put its people back in their suggested rooms by itself (once; checked every five minutes and whenever the lodging is read). A location that sent or had its lodging validated keeps its own; nobody fixed by the administration moves; a person goes back only where a bed is free and the room's sex allows it, otherwise keeps the bed they have; the location's beds are only added, never taken away. The panel lists the locations that went back and how many people moved. A coordinator can no longer put someone of the other sex in a room shared with another location (by hand or by the Excel upload): not while that location's people sleep there, and not after they left, since saving the suggestion gives every single-sex shared room its sex.
+- **conference-manager 2.36.72: the coordinators see whom each room is for.** A coordinator sees only their own people, so a room shared with another location, or one they emptied, said nothing about whether its free beds were for men or for women. Each room now shows «Solo hombres» / «Solo mujeres» when the administration set its sex (houses too, even empty), else «Hombres» / «Mujeres» from whoever sleeps there now, counting every location, or «Mixta» for a family. The lodging Excel's room list says the same.
+- **conference-manager 2.36.71: the registration day and time are selected in the custom Excel also for a column choice saved before 2.36.70.** They are added once to that choice; unticking them afterwards is remembered.
+- **conference-manager 2.36.70: the registration day and time in the custom Excel.** The «Exportar» Excel of «Inscripciones» offers «Día de inscripción» (YYYY-MM-DD) and «Hora de inscripción» (HH:MM) as columns of their own, in the browser's time zone, next to «Fecha de inscripción»; both are selected by default.
+- **conference-manager 2.36.68: the location coordinators can rearrange their rooms in the Excel file and upload it.** The portal's «Descargar Excel» now gives a protected workbook: only the «Habitación» cell of each person the coordinator may move can be changed, picked from a list of the location's rooms with their beds and sex («Hotel Sol · 202B · 3 camas · Hombres»), and a «Habitaciones» sheet shows each room's beds, how many the file puts there and how many are left. «Subir Excel con mi reparto» reads the file back (only the hidden code and the room of each row; people cannot be added and nothing else changes), shows the changes and applies them all or none, with the same checks as moving one person by hand (sex of the room, beds, fixed people, infants, rooms of the location only) counted on the final arrangement, so swaps between full rooms work. Only while the arrangement is a draft.
+- **conference-manager 2.36.67: an «Excel de hospedaje» the administration builds to measure.** «Asignación» and «Hoteles y habitaciones» have an «Excel de hospedaje» button (Reportes permission): who sleeps where, in one of two layouts — «Por localidad» (one table sorted by location, hotel and room, with whoever still waits for a bed last) or «Por hotel › habitación» (a bold line per hotel with its people and address and per room with its beds taken, then its people) — with the columns the admin picks and orders (any form field, the full name, location, hotel, the hotel's address, room…), filtered by location or hotel. Infants without a bed read «(bebé sin cama)» and are not counted as a bed. The choice is remembered per conference on the device.
+- **conference-manager 2.36.66: the location coordinators can download their lodging as an Excel file.** The portal's Hospedaje tab has a «Descargar Excel» button: one table of the location's people with location, name, sex, age, family group, hotel, the hotel's address and room — the people in the location's rooms, the ones the administration placed in other rooms, and last whoever still waits for a bed. The portal's lodging data now carries the hotels' addresses and the location's name.
+- **conference-manager 2.36.65: one «Sugerir reparto» at a time.** A second plan, or a phone retrying one whose answer it lost, waited behind the first for the assignment lock; both together passed the 30 s a request may take and the plugin was stopped («isolated plugin error», «Load failed»). Now the same request waits for the plan already being made, another one or «Aplicar» answers at once that a plan is being made, and the same request on unchanged data gets the last plan without computing it again.
+- **conference-manager 2.36.64: «Dividir familias» is offered again with exactly as many beds as people.** The work budget of 2.36.62 could use up the search before the «Dividir familias» answer was made, so the choice between families together and divided disappeared. That answer is always made now; only the searches over how many families stay whole share the budget (19 s on a real event of 636 people).
+- **conference-manager 2.36.63: «Sugerir reparto» shows the locations' order also when beds are enough but the rules leave someone without one.** The order (with its arrows) appeared only when beds were short; with exactly as many beds as people it disappeared although the rules still left a few people out. Now it shows whenever someone would wait, and who waits follows it: fewer waiting in an earlier location wins, before «Hotel preferido» and the rooms.
+- **conference-manager 2.36.62: «Sugerir reparto» no longer stops the plugin when there are exactly as many beds as people.** With beds enough the plan also tries the exact arrangement, each split level and the «Dividir familias» searches; on a real event of 636 people that took 40 s, past the 30 s a request may take, and the plugin was restarted («isolated plugin error»). The attempts now share a budget of work counted by the event's size (never by the clock, so «Aplicar» finds the same answer), and the whole plan keeps under 22 s: 19 s on that event, with the same people placed.
+- **conference-manager 2.36.61: a location's lodging view shows an infant without a bed («Bebés sin cama») apart.** The portal listed the baby as one more person in the room (a couple and their baby looked like three people in a room of two), and in a shared room the location's count took a bed for the baby. The baby now carries a «Bebé · sin cama» tag, the room shows «+1 bebé sin cama» beside its beds, and no count takes a bed for them.
+- **conference-manager 2.36.60: a bed freed by hand is free for anyone, also in a room the plan gave whole to a location.** Taking someone out of such a room left the whole room reserved to their location, so the administrator could not put a person of another location in the freed bed. Now the room becomes shared: the location keeps the beds of those who stay and the freed bed has no owner. A plan share also loses the bed of the person taken out. Rooms reserved by hand are unchanged.
+- **conference-manager 2.36.59: «Sugerir reparto» no longer puts a child without a companion in a bed.**
+  On the live conference the suggestion put two siblings with no adult in their family (a girl of 9, a boy of 13)
+  in a room for one mixed family, where no adult may join them, and listed «no se cumplió “habitación con
+  menores”». The plan placed them, and its last step had no move that takes someone out of a bed. It now does,
+  kept only when it mends a hard rule: a broken rule weighs more than a bed. The children wait, and appear in
+  «Menores sin familia enlazada» until their «Grupo familiar» names an adult. On a copy of the live conference
+  the suggestion now breaks no rule beyond the six rooms whose people are pinned by hand.
+- **conference-manager 2.36.58: «Sugerir reparto»'s last step keeps the hotel preferences and the locations' order.**
+  The last step of 2.36.57 moved people between hotels without looking at them. On the live conference, after
+  «Aplicar», 42 of Valledupar's 54 people slept outside their «Hotel preferido», and locations were spread over
+  up to 8 hotels. It now weighs what the plan weighs when beds are short, in the same order:
+  1. A bed.
+  2. No room where one person of a location sleeps beside two or more of another.
+  3. A room's beds kept to one location: a bed of a location's room is that location's before the order (2.36.48),
+     so nobody takes it for someone of an earlier location.
+  4. Who waits, by the locations' order (the first ones get the beds first).
+  5. The location's «Hotel preferido».
+  6. Each location in the fewest hotels.
+  7. Families together.
+  - A new move trades two rooms' people, so a location can take the rooms of its preferred hotel.
+  - Its result is also kept when as many people get a bed but these come out better.
+  - On a copy of the live conference: outside the preferred hotel, Valledupar 1 of 54, Ubaté and PAC none,
+    Ocaña 2 to 4 of 18 (people pinned by hand elsewhere stay where they are). The extra hotels per location go from
+    122 to 42–45, and the rooms mixing locations from 59 to 31–37. 11 people wait with families together and 9
+    with «Dividir familias», mostly of the last locations in the order.
+- **conference-manager 2.36.57: families stay together, and a child goes with their family or their location.**
+  The automatic assignment and «Sugerir reparto» divided families and put children with adults of other locations.
+  - «Grupo familiar» is free text. A location's people are now one family when their texts are the same once
+    accents, case, spacing and a lead-in («familia», «grupo familiar de», «hijo de»…) are ignored, or when one text
+    names another person's full name («hace parte del grupo familiar de Dayana Paola Prieto Palacios»). Never
+    across locations: the same «Pérez» in two locations is two families. A blank or meaningless text («no»,
+    «ninguno») links nobody.
+  - A «Requiere acompañante» child goes with an adult of their family when the family has one. Otherwise they go
+    with an adult of their own location, when it has one who may share their room. Only a location with none
+    leaves the child to any adult, as before.
+  - When beds are short, the plan no longer leaves beds empty while people wait. When someone is left without a bed,
+    a last step of «Sugerir reparto» improves the plan's arrangement with small changes: move a person, swap two,
+    move a family, or a chain (someone moves to a free bed so someone waiting can take theirs). It keeps a change
+    only when no room breaks a hard rule more. The result must have fewer people without a bed; then fewer divided
+    families; then fewer rooms mixing locations. With families together, it never divides more families than the
+    plan; with «Dividir familias», it may divide a family by gender (a couple in the men's and the women's room).
+    Under a hard «Requiere acompañante» rule, a child is never parted from their family's adults. «Aplicar» makes
+    the same changes. On a copy of a live conference (779 people for 771 beds), the previous version left 8 people
+    without a bed, by dividing 47 families and placing 30 children with no adult of their location. The new rules
+    alone left 20; with this step, 16 with families together and 10 with «Dividir familias». An exact solver puts
+    the best possible at 8. The step uses the time left of about 25 seconds per suggestion.
+  - «Bebés sin cama» finds the mother through the same family links.
+  - New «Menores sin familia enlazada» list, in «Asignación» and in the coordinator's portal. It shows the children
+    a «Requiere acompañante» rule covers who are linked to no adult of their family, so their «Grupo familiar» can
+    be completed. Until it is, the engine places them with an adult of their location.
+
 ### Added
 - **conference-manager 2.36.55: edit a room.** Each room in «Hospedaje» has a pencil, next to «Repartir camas» and
   the bin. It opens the room sheet filled in, to change the room's number, beds, sex and notes. Until now a room

@@ -37,6 +37,8 @@ export type LodgingAttendee = {
 export type LodgingRoom = {
     id: number;
     hotel_name?: string | null;
+    /** conference-manager 2.36.66: the hotel's address (the coordinators' «Descargar Excel»). */
+    hotel_address?: string | null;
     room_number?: string | number | null;
     capacity?: number | null;
     is_family?: number | null;
@@ -55,16 +57,22 @@ export type LodgingRoom = {
         /** conference-manager 2.21.0: the value «Sugerir reparto» fixed for the whole room (the gender, usually) — see lockRefuses. */
         lock?: { field: string; value: string }[] | null;
     } | null;
+    /** conference-manager 2.36.68: the room's sex — 'M' / 'F', or null when anyone may sleep there. */
+    sex?: 'M' | 'F' | null;
+    /**
+     * conference-manager 2.36.72: who sleeps there now, counting every location — 'M' / 'F' when only men / only
+     * women, 'mixed' (a family), null when nobody. A shared room's other people are not listed, so this is the
+     * only way the coordinator knows whom its free beds are for.
+     */
+    occupants_sex?: 'M' | 'F' | 'mixed' | null;
     /** conference-manager 2.21.0: blocked by the administration — nobody goes in or out from the portal (see heldBy). */
     blocked?: boolean | null;
 };
 
-export type PlacedElsewhere = {
-    id: number;
-    first_name?: string | null;
-    last_name?: string | null;
-    display_name?: string | null;
+export type PlacedElsewhere = LodgingAttendee & {
     hotel_name?: string | null;
+    /** conference-manager 2.36.66: the hotel's address (the coordinators' «Descargar Excel»). */
+    hotel_address?: string | null;
     room_number?: string | number | null;
 };
 
@@ -94,6 +102,8 @@ export type LodgingField = { name: string; label: string; type?: string; role?: 
 /** The payload of `GET /portal/lodging`. Every collection is optional so an older plugin never crashes the tab. */
 export type LodgingData = {
     status?: string | null;
+    /** conference-manager 2.36.66: the location's name (the «Descargar Excel» file and its «Localidad» column). */
+    location_name?: string | null;
     note?: string | null;
     submitted_at?: string | null;
     reviewed_at?: string | null;
@@ -128,6 +138,8 @@ export type LodgingData = {
      */
     no_lodging?: LodgingAttendee[];
     placed_elsewhere?: PlacedElsewhere[];
+    /** conference-manager 2.36.57: the location's children a «Requiere acompañante» rule covers, linked to no adult of their family. */
+    unlinked_minors?: { id: number; name: string; age: number | null; family_group: string }[];
     rules?: { conference?: LodgingRule[]; location?: LodgingRule[] } | null;
     fields?: LodgingField[];
     violations?: LodgingViolation[];
@@ -155,7 +167,8 @@ const count = (v: unknown, fallback = 0): number => {
 export const freeBeds = (room: LodgingRoom | null | undefined): number => {
     if (!room) return 0;
     const cap = count(room.capacity);
-    const occ = count(room.occupied, Array.isArray(room.occupants) ? room.occupants.length : 0);
+    // An infant without a bed («Bebés sin cama») takes none (2.36.61).
+    const occ = count(room.occupied, Array.isArray(room.occupants) ? room.occupants.filter((a) => Number(a?.no_bed) !== 1).length : 0);
     return Math.max(0, cap - occ);
 };
 

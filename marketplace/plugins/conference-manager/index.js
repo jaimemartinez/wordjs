@@ -31,6 +31,9 @@ const { createPackages } = require('./server/transport-packages');
 const { createPush } = require('./server/transport-push');
 // Room packing (2.20.0): the fewest rooms and empty beds — the engine's and «Sugerir reparto»'s arithmetic.
 const pack = require('./server/lodging-pack');
+// Family links (2.36.57): «Grupo familiar» texts that name the same family, joined within a location.
+const { linkFamilies } = require('./server/family-links');
+const { improve: improveArrangement } = require('./server/lodging-improve');
 // «Condiciones de salud» and «Turnos de comida» (2.32.0).
 const healthMod = require('./server/health');
 const mailTplMod = require('./server/mail-templates');
@@ -128,7 +131,7 @@ const phoneMod = require('./server/phone');
 
 exports.metadata = {
     name: 'Conference Manager',
-    version: '2.36.56',
+    version: '2.36.68',
     description: 'Manage multiple conference inscriptions, payments, and lodging assignments.',
     author: 'WordJS'
 };
@@ -153,6 +156,8 @@ exports.init = async function (wordjs) {
         // Beds of a room SHARED between locations (2.18.0): room_id, location_id, beds. See sharesByRoom.
         roomBeds: `${P}room_beds`,
         lodgingResets: `${P}lodging_resets`,
+        // 2.36.73: «Acomodación sugerida» — where each person slept when the admin saved it (see LODGING REVERT).
+        lodgingSuggested: `${P}lodging_suggested`,
         withdrawals: `${P}inscription_withdrawals`,
         // 2.36.10: «Historial» — who registered a person and how, and every edit (which fields, never the values).
         history: `${P}inscription_history`,
@@ -928,11 +933,16 @@ exports.init = async function (wordjs) {
         return a != null && a < limit;
     };
     // The carer of `inf` among `rows` (the conference's inscriptions, with their computed no_bed): see above.
-    function carerOf(inf, rows) {
+    // `links` (2.36.57): linkFamilies over the conference — the infant's linked family first (texts that differ by
+    // accents or name the mother), else the exact same text as before.
+    function carerOf(inf, rows, links) {
         const key = familyKey(inf.family_group);
-        if (!key) return null;
-        const adults = rows.filter(o => Number(o.id) !== Number(inf.id) && o.status !== 'cancelled' && takesBed(o)
-            && familyKey(o.family_group) === key && (ageYears(o.age) ?? 0) >= INFANT_ADULT_AGE);
+        const fam = links && links.get(Number(inf.id));
+        const kin = fam ? new Set(fam.members.map(m => Number(m.id))) : null;
+        if (!key && !kin) return null;
+        const adultOk = (o) => Number(o.id) !== Number(inf.id) && o.status !== 'cancelled' && takesBed(o) && (ageYears(o.age) ?? 0) >= INFANT_ADULT_AGE;
+        let adults = kin ? rows.filter(o => adultOk(o) && kin.has(Number(o.id))) : [];
+        if (!adults.length && key) adults = rows.filter(o => adultOk(o) && familyKey(o.family_group) === key);
         const rank = (o) => [sexOfText(o.gender) === 'F' ? 0 : 1, o.room_id != null ? 0 : 1, Number(o.id)];
         adults.sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
         return adults[0] || null;
@@ -958,9 +968,10 @@ exports.init = async function (wordjs) {
             p.no_bed = flag;
         }
         const infants = [];
+        const links = rows.some(p => p.no_bed) ? linkFamilies(rows.filter(p => p.status !== 'cancelled')) : null;
         for (const p of rows) {
             if (!p.no_bed) continue;
-            const carer = carerOf(p, rows);
+            const carer = carerOf(p, rows, links);
             if (carer && needsLodging(p) && !isPinned(p)) {
                 const target = carer.room_id == null ? null : Number(carer.room_id);
                 if ((p.room_id == null ? null : Number(p.room_id)) !== target) {
@@ -1232,6 +1243,19 @@ exports.init = async function (wordjs) {
             `FOREIGN KEY (conference_id) REFERENCES ${T.conferences}(id) ON DELETE CASCADE`,
         ]);
         await createIndex(`${P}idx_lodging_resets_conf`, T.lodgingResets, 'conference_id');
+        // 2.36.73: «Acomodación sugerida» and «al cerrar el plazo, volver a ella» (see LODGING REVERT).
+        await db.createTable(T.lodgingSuggested, [
+            'id INT_PK',
+            'conference_id INT NOT NULL',
+            'inscription_id INT NOT NULL',
+            'room_id INT',
+            `FOREIGN KEY (conference_id) REFERENCES ${T.conferences}(id) ON DELETE CASCADE`,
+        ]);
+        await createIndex(`${P}idx_lodging_suggested_conf`, T.lodgingSuggested, 'conference_id');
+        await addColumnIfMissing(T.conferences, 'lodging_revert', 'INT DEFAULT 0');
+        await addColumnIfMissing(T.conferences, 'lodging_suggested_at', 'TEXT');
+        await addColumnIfMissing(T.locations, 'lodging_reverted_at', 'TEXT');
+        await addColumnIfMissing(T.locations, 'lodging_reverted_moves', 'INT');
         await addColumnIfMissing(T.inscriptions, 'room_locked', 'INT');
         await addColumnIfMissing(T.inscriptions, 'no_bed', 'INT DEFAULT 0');
         await addColumnIfMissing(T.conferences, 'infant_no_bed_age', 'INT DEFAULT 0');
@@ -1872,9 +1896,28 @@ exports.init = async function (wordjs) {
     }
     // A placement into a shared room whose class is fixed: 409 when the person has another value.
     async function assertShareLock(room, person, conferenceId, { admin = false } = {}) {
-        if (!room || room.location_id != null || !room.share_lock) return;
+        if (!room || room.location_id != null) return;
         const shares = (await sharesByRoom([room.id])).get(Number(room.id)) || [];
-        const lock = shareLockOf(room, shares, await shareLockFields(conferenceId));
+        if (!shares.length) return;
+        const lockFields = await shareLockFields(conferenceId);
+        // 2.36.73 (the owner, on a coordinator who put two women in a room shared with another location's men: «nunca
+        // debió haber podido hacer eso»): a coordinator places in a shared room only someone of the sex of the people
+        // of the OTHER locations who sleep there now — with or without a class written on the room. The admin decides.
+        // 2.36.75: when the room has its class, the class decides — the owner: «no puede ser que Ocaña no pueda acomodar
+        // porque Chocó se equivocó» (people of the other sex wrongly placed there never block the room's own sex).
+        const classed = shareLockOf(room, shares, lockFields).some(x => x.field === 'gender');
+        if (!admin && !classed && lockFields.has('gender')) {
+            const mine = sexOfText(person && person.gender);
+            const others = mine ? await db.all(
+                `SELECT gender FROM ${T.inscriptions} WHERE room_id = ? AND id <> ? AND status <> 'cancelled' AND ${BED_SQL('')} AND COALESCE(location_id, 0) <> ?`,
+                [room.id, Number(person.id) || 0, Number(person.location_id) || 0]) : [];
+            const theirs = others.map(o => sexOfText(o.gender)).find(x => x && x !== mine);
+            if (theirs) {
+                throw httpError(409, `Esta habitación es compartida con otra localidad y allí duermen ${theirs === 'F' ? 'mujeres' : 'hombres'}; esta persona es ${mine === 'F' ? 'mujer' : 'hombre'}. Elige otra habitación.`);
+            }
+        }
+        if (!room.share_lock) return;
+        const lock = shareLockOf(room, shares, lockFields);
         const p = { ...person, custom_data: parseCd(person.custom_data) };
         const bad = lock.find(x => !lockAllows([x], p));
         if (!bad) return;
@@ -2898,7 +2941,7 @@ exports.init = async function (wordjs) {
     const CONFERENCE_STATUSES = new Set(['draft', 'active', 'archived']);
     http.route('put', '/:id', { auth: true }, async (req, res) => {
         // Only the lodging dates (the «fechas» of Localidades) → locations:manage suffices too.
-        const LODGING_DATE_KEYS = ['lodging_opens', 'lodging_deadline', 'lodging_tz', 'withdraw_until'];
+        const LODGING_DATE_KEYS = ['lodging_opens', 'lodging_deadline', 'lodging_tz', 'withdraw_until', 'lodging_revert', 'lodging_suggest_save'];
         const editKeys = ['name', 'slug', 'date_start', 'date_end', 'fee_default', 'description', 'status', 'phone_country', 'registration_closes', ...LODGING_DATE_KEYS].filter(k => (req.body || {})[k] !== undefined);
         const datesOnly = editKeys.length > 0 && editKeys.every(k => LODGING_DATE_KEYS.includes(k));
         if (!await (datesOnly ? allowAny(req, res, [['settings', 'manage'], ['locations', 'manage']]) : allow(req, res, 'settings', 'manage'))) return;
@@ -2944,6 +2987,10 @@ exports.init = async function (wordjs) {
                 if (lodging_deadline !== undefined) { sets.push('lodging_deadline = ?'); params.push(closes); }
             }
             if (lodging_tz !== undefined) { sets.push('lodging_tz = ?'); params.push(tz); }
+            // 2.36.73: «Al cerrar el plazo, las localidades que no enviaron vuelven a la acomodación sugerida».
+            const revertOn = (req.body || {}).lodging_revert;
+            if (revertOn !== undefined) { sets.push('lodging_revert = ?'); params.push(revertOn ? 1 : 0); }
+            const saveSuggestion = (req.body || {}).lodging_suggest_save === true || (revertOn && !conf.lodging_suggested_at);
             // 2.36.6: «Los encargados pueden retirar inscripciones hasta» — '' / null = they cannot.
             const withdrawUntil = (req.body || {}).withdraw_until;
             if (withdrawUntil !== undefined) {
@@ -2970,10 +3017,16 @@ exports.init = async function (wordjs) {
                 sets.push('status = ?'); params.push(status);
             }
 
-            if (!sets.length) return res.json({ success: true });
-            params.push(req.params.id);
-            await db.run(`UPDATE ${T.conferences} SET ${sets.join(', ')} WHERE id = ?`, params);
-            res.json({ success: true });
+            if (!sets.length && !saveSuggestion) return res.json({ success: true });
+            if (sets.length) {
+                params.push(req.params.id);
+                await db.run(`UPDATE ${T.conferences} SET ${sets.join(', ')} WHERE id = ?`, params);
+            }
+            // A new closing gives every location a new chance (what a revert did stays; the next closing may revert again).
+            if (lodging_deadline !== undefined) await db.run(`UPDATE ${T.locations} SET lodging_reverted_at = NULL, lodging_reverted_moves = NULL WHERE conference_id = ?`, [req.params.id]);
+            let suggested = null;
+            if (saveSuggestion) suggested = await withAssignmentLock(() => saveLodgingSuggestion(Number(req.params.id)));
+            res.json({ success: true, ...(suggested ? { lodging_suggested: suggested } : {}) });
         } catch (e) { sendError(res, e); }
     });
 
@@ -3638,6 +3691,7 @@ exports.init = async function (wordjs) {
         const { conference_id } = req.query;
         if (!conference_id) return res.status(400).json({ error: 'Missing conference_id' });
         try {
+            try { await revertDueLodging(); } catch (e) { console.warn('[conference-manager] lodging revert:', e && e.message); }
             const conf = await db.get(`SELECT *, (SELECT COUNT(*) FROM ${T.fields} WHERE conference_id = ${T.conferences}.id) as fields_count FROM ${T.conferences} WHERE id = ?`, [conference_id]);
             // `inscribed` = seats taken (see occupiedSql), so the card can show 12 / 50 without a second call.
             // Lodging (2.5.0): rooms/beds allotted to the location, its attendees with a room (any room)
@@ -6854,6 +6908,30 @@ exports.init = async function (wordjs) {
         out.sort((a, b) => order[a.state] - order[b.state] || String(a.location || '').localeCompare(String(b.location || '')) || a.id - b.id);
         return { age: limit, adult_age: INFANT_ADULT_AGE, max_age: MAX_INFANT_AGE, infants: out };
     }
+    // «Menores sin familia enlazada» (2.36.57): the children a «Requiere acompañante» rule covers whose «Grupo
+    // familiar» links them to no adult of that rule (family-links.js) — the engine then gives them an adult of their
+    // location. Listed so the administration (or the location's coordinator) completes the family's text.
+    async function unlinkedMinors(cid, onlyLocation = null) {
+        const rules = (await db.all(`SELECT * FROM ${T.rules} WHERE conference_id = ? AND enabled = 1 AND type = 'require_companion'`, [cid])).map(parseRuleRow);
+        if (!rules.length) return [];
+        const rows = (await db.all(`SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND ${occupiedSql()} AND ${BED_SQL()} AND (room_id IS NOT NULL OR ${lodgingSql()}) ORDER BY id`, [cid]))
+            .map(p => ({ ...p, custom_data: parseCd(p.custom_data) }));
+        const links = linkFamilies(rows);
+        const locs = new Map((await db.all(`SELECT id, name FROM ${T.locations} WHERE conference_id = ?`, [cid])).map(l => [Number(l.id), l.name]));
+        const out = [];
+        for (const p of rows) {
+            if (onlyLocation != null && Number(p.location_id) !== Number(onlyLocation)) continue;
+            const mine = rules.filter(r => condMatches(r.params.subject, p));
+            if (!mine.length) continue;
+            const fam = links.get(Number(p.id));
+            if (fam && mine.every(r => fam.members.some(m => Number(m.id) !== Number(p.id) && condMatches(r.params.needs, m)))) continue;
+            out.push({ id: Number(p.id), name: (await personWithName(p)).name || `#${p.id}`, age: ageYears(p.age), family_group: p.family_group || '',
+                location_id: p.location_id == null ? null : Number(p.location_id), location: p.location_id != null ? locs.get(Number(p.location_id)) || null : null,
+                linked: fam ? fam.members.length : 0 });
+        }
+        out.sort((a, b) => String(a.location || '').localeCompare(String(b.location || '')) || String(a.name).localeCompare(String(b.name)));
+        return out;
+    }
     http.route('get', '/assignment/infants', { auth: true }, async (req, res) => {
         if (!await allow(req, res, 'lodging', 'view')) return;
         const cid = positiveInt(req.query.conference_id);
@@ -6861,7 +6939,7 @@ exports.init = async function (wordjs) {
         try {
             if (!await db.get(`SELECT id FROM ${T.conferences} WHERE id = ?`, [cid])) return res.status(404).json({ error: 'Conferencia no encontrada.' });
             const synced = await withAssignmentLock(() => syncInfants(cid));
-            res.json(await infantsReport(cid, synced));
+            res.json({ ...await infantsReport(cid, synced), unlinked_minors: await unlinkedMinors(cid) });
         } catch (e) { sendError(res, e); }
     });
     http.route('put', '/assignment/infants', { auth: true }, async (req, res) => {
@@ -7108,19 +7186,37 @@ exports.init = async function (wordjs) {
         for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h ^= c; h = Math.imul(h, 0x01000193) >>> 0; g = (Math.imul(g, 31) + c) >>> 0; }
         return `${text.length}-${h.toString(16)}-${g.toString(16)}`;
     };
+    // ONE PLAN AT A TIME (2.36.65; seen live: «isolated plugin error» and «Load failed» — a second «Sugerir reparto»,
+    // or the phone retrying one whose answer it lost, waited behind the first for the assignment lock, and both together
+    // passed the 30 s a request may take, so the plugin was stopped). While a conference's plan is being made, the same
+    // request waits for that very plan; another one (other options) or an «Aplicar» answers at once that a plan is
+    // being made. And the same request on the same data as the last plan gets that plan at once (nothing to compute).
+    const planning = new Map(); // conference id → { key, promise }
+    const PLAN_BUSY = 'Ya se está calculando una sugerencia de reparto. Espera unos segundos y vuelve a intentarlo.';
     http.route('post', '/assignment/plan', { auth: true }, async (req, res) => {
         if (!await allow(req, res, 'lodging', 'manage')) return;
         try {
             const cid = await planConference(req, res);
             if (!cid) return;
-            const plan = await withAssignmentLock(async () => {
+            const options = planOptionsOf(req.body || {}), key = JSON.stringify(options);
+            const running = planning.get(cid);
+            if (running) {
+                if (running.key !== key) return res.status(409).json({ error: PLAN_BUSY, code: 'plan_busy' });
+                return res.json({ success: true, plan: await running.promise });
+            }
+            const promise = withAssignmentLock(async () => {
                 await syncInfants(cid);
-                const snap = await loadAssignmentSnapshot(cid), options = planOptionsOf(req.body || {});
+                const snap = await loadAssignmentSnapshot(cid);
                 const print = planPrint(snap, options);
+                const kept = lastPlans.get(cid);
+                if (kept && kept.print === print && Date.now() - kept.at < PLAN_KEEP_MS) return kept.plan;
                 const out = await planOnSnapshot(snap, options);
                 lastPlans.set(cid, { print, plan: out, at: Date.now() });
                 return out;
             });
+            planning.set(cid, { key, promise });
+            let plan;
+            try { plan = await promise; } finally { if (planning.get(cid) && planning.get(cid).promise === promise) planning.delete(cid); }
             res.json({ success: true, plan });
         } catch (e) { sendError(res, e); }
     });
@@ -7131,6 +7227,7 @@ exports.init = async function (wordjs) {
             if (!cid) return;
             const token = typeof (req.body || {}).token === 'string' ? req.body.token : '';
             if (!token) return res.status(400).json({ error: 'Falta la sugerencia que quieres aplicar.' });
+            if (planning.has(cid)) return res.status(409).json({ error: PLAN_BUSY, code: 'plan_busy' });
             const out = await withAssignmentLock(async () => {
                 await syncInfants(cid);
                 const snap = await loadAssignmentSnapshot(cid), options = planOptionsOf(req.body || {});
@@ -7152,6 +7249,15 @@ exports.init = async function (wordjs) {
                 // Then the automatic assignment for whoever is still without a bed — the arrangement the plan measured.
                 const run = await runAssignment(cid);
                 await allotRunBeds(cid, before, { all: !!plan.options.fresh, arranged: true });
+                // The plan's last step (2.36.57): the same changes, each only where the person still is where the plan
+                // measured them; then the touched rooms' allotments.
+                if (plan.improved && plan.improved.moves.length) {
+                    await runBatched(plan.improved.moves.map(x => [x.from == null
+                        ? `UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ? AND room_id IS NULL AND ${lodgingSql()}`
+                        : `UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ? AND room_id = ?`,
+                    x.from == null ? [x.to, x.inscription_id] : [x.to, x.inscription_id, x.from]]));
+                    await applyPlanChanges(plan.improved.rooms, []);
+                }
                 await syncInfants(cid);
                 return { plan, run };
             });
@@ -7247,21 +7353,73 @@ exports.init = async function (wordjs) {
         const outranking = keepRules.filter(k => k.rank < sepRule.rank);
         if (!outranking.length) return members;
         const keyOf = (p) => { const v = ruleVal(p, sepRule.field); return v == null ? '' : String(v).trim().toLowerCase(); };
-        const valued = members.filter(m => keyOf(m) !== '');
+        const valued = [], keys = [];
+        for (const m of members) { const k = keyOf(m); if (k !== '') { valued.push(m); keys.push(k); } }
+        // One value (or none): nothing to judge — `members` and `[]` read alike (one distinct value at most).
+        if (keys.every(k => k === keys[0])) return members;
         for (let i = 0; i < valued.length; i++) {
             for (let j = i + 1; j < valued.length; j++) {
-                if (keyOf(valued[i]) !== keyOf(valued[j]) && !sameFamily(valued[i], valued[j], outranking)) return members;
+                if (keys[i] !== keys[j] && !sameFamily(valued[i], valued[j], outranking)) return members;
             }
         }
         return [];
     };
-    // Companion rules a room's occupants do not satisfy.
+    // Who counts as a child's companion (2.36.57, the owner: «a niños menores los manda para otros hoteles con personas
+    // de otras localidades»). Before, any occupant matching `needs` did — an adult of any location. Now, for each subject:
+    //   - their FAMILY's adults, when their family (linked by family-links.js) has anyone who could be one;
+    //   - else an adult of their LOCATION, when they have one;
+    //   - else (no location) anyone, as before.
+    // The tier of a child's companions under `rule`: 'fam', 'loc' or 'any' — remembered per annotation (the `__loc` list
+    // of the child's location, which annotateFamilies makes once per snapshot): judging a room asks it for every pair.
+    const companionTiers = new WeakMap();
+    const companionTier = (rule, s) => {
+        const fam = s.__family;
+        const memoOn = Array.isArray(s.__loc) ? s.__loc : fam ? fam.members : null;
+        let memo = memoOn && companionTiers.get(memoOn);
+        const key = memo ? `${rule.id}|${s.id}` : null;
+        if (memo && memo.has(key)) return memo.get(key);
+        let tier = 'any';
+        if (fam && fam.members.some(m => Number(m.id) !== Number(s.id) && condMatches(rule.params.needs, m))) tier = 'fam';
+        // Else an adult of their location — when the location has one who may share the child's room (the same sex, or
+        // either unknown); a location with none leaves the child to any adult, as before 2.36.57.
+        else if (s.location_id != null && Array.isArray(s.__loc)) {
+            const sx = sexOfText(s.gender);
+            const fits = (m) => { const mx = sexOfText(m.gender); return !sx || !mx || sx === mx; };
+            if (s.__loc.some(m => Number(m.id) !== Number(s.id) && condMatches(rule.params.needs, m) && fits(m))) tier = 'loc';
+        }
+        if (memoOn && s.id != null) { if (!memo) { memo = new Map(); companionTiers.set(memoOn, memo); } memo.set(`${rule.id}|${s.id}`, tier); }
+        return tier;
+    };
+    const companionOf = (rule, s, c) => {
+        if (c === s || (c.id != null && s.id != null && Number(c.id) === Number(s.id))) return false;
+        if (!condMatches(rule.params.needs, c)) return false;
+        const tier = companionTier(rule, s);
+        if (tier === 'fam') return !!c.__family && c.__family.key === s.__family.key;
+        if (tier === 'loc') return c.location_id != null && Number(c.location_id) === Number(s.location_id);
+        return true;
+    };
+    // How many companions the worst-off child of `list` still lacks under `rule` (0 = none, or no child there).
+    const missingCompanions = (rule, list) => {
+        const min = Number(rule.params.min) || 1;
+        let worst = 0;
+        for (const sub of list) {
+            if (!condMatches(rule.params.subject, sub)) continue;
+            worst = Math.max(worst, min - list.filter(o => companionOf(rule, sub, o)).length);
+        }
+        return worst;
+    };
+    // Is `p` a companion of some child of `list` who still lacks one?
+    const companionForSomeone = (rule, list, p) => list.some(sub => condMatches(rule.params.subject, sub)
+        && list.filter(o => companionOf(rule, sub, o)).length < (Number(rule.params.min) || 1) && companionOf(rule, sub, p));
+    // Companion rules a room's occupants do not satisfy: some subject in the room has fewer than `min` companions of
+    // their own (companionOf).
     const companionUnmetIn = (companionRules, occupants) => {
         const out = [];
         for (const rule of companionRules) {
             const min = Number(rule.params.min) || 1;
-            if (!occupants.some(o => condMatches(rule.params.subject, o))) continue;
-            if (occupants.filter(o => condMatches(rule.params.needs, o)).length < min) out.push(rule);
+            const subjects = occupants.filter(o => condMatches(rule.params.subject, o));
+            if (!subjects.length) continue;
+            if (subjects.some(sub => occupants.filter(o => companionOf(rule, sub, o)).length < min)) out.push(rule);
         }
         return out;
     };
@@ -7305,7 +7463,44 @@ exports.init = async function (wordjs) {
     // and know what the automatic assignment WOULD do, without writing anything. Every read is ordered (by id,
     // or by name where the sweep goes in name order; a location's rooms hotel by hotel, the order 2.19 walked
     // them), so a run is deterministic and its simulation identical.
+    // Family links (2.36.57): «Grupo familiar» is free text, so the engine joins a location's people whose texts are
+    // the same once accents/case/spacing are ignored, or that name each other (server/family-links.js). Every person
+    // the engine reads gets `family_group` = their linked family's label (unique per family, blank for nobody's) and
+    // `__family` (key + members) for the companion rules: a minor goes with an adult of their family, else of their
+    // location.
+    function familyAnnotator(people) {
+        const links = linkFamilies(people);
+        const labels = new Map(), used = new Map();
+        for (const fam of new Set(links.values())) {
+            const base = String(fam.display || '').trim() || fam.key;
+            const n = (used.get(base.toLowerCase()) || 0) + 1;
+            used.set(base.toLowerCase(), n);
+            labels.set(fam.key, n === 1 ? base : `${base} (${n})`);
+        }
+        const byLoc = new Map();
+        for (const p of people) { if (p.location_id == null) continue; const k = Number(p.location_id); if (!byLoc.has(k)) byLoc.set(k, []); byLoc.get(k).push(p); }
+        return (p) => {
+            const fam = links.get(Number(p.id));
+            return { ...p, family_group: fam ? labels.get(fam.key) : null, __family: fam ? { key: fam.key, members: fam.members } : null, __loc: p.location_id == null ? null : (byLoc.get(Number(p.location_id)) || []) };
+        };
+    }
+    function withFamilies(io, loadPeople) {
+        let annotate = null;
+        const tag = async (rows) => { if (!annotate) annotate = familyAnnotator(await loadPeople()); return rows.map(annotate); };
+        return {
+            ...io,
+            participants: async (lid) => tag(await io.participants(lid)),
+            poolParticipants: async () => tag(await io.poolParticipants()),
+            scopeOccupants: async (lid) => tag(await io.scopeOccupants(lid)),
+            placed: async () => tag(await io.placed()),
+        };
+    }
     function dbAssignmentIo(conferenceId) {
+        return withFamilies(dbAssignmentIoRaw(conferenceId), async () => (await db.all(
+            `SELECT * FROM ${T.inscriptions} WHERE conference_id = ? AND ${occupiedSql()} AND ${BED_SQL()} AND (room_id IS NOT NULL OR ${lodgingSql()})`, [conferenceId]))
+            .map(p => ({ ...p, custom_data: parseCd(p.custom_data) })));
+    }
+    function dbAssignmentIoRaw(conferenceId) {
         const inRooms = (lid) => (lid == null
             ? { sql: 'r.location_id IS NULL', params: [conferenceId] }
             : { sql: `(r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?))`, params: [conferenceId, lid, lid] });
@@ -7436,7 +7631,11 @@ exports.init = async function (wordjs) {
         const parts = [];
         units.sort((a, b) => b.people.length - a.people.length);
         for (const unit of units) {
-            const yields = !!(unit.group && !unit.group.rule.hard && wantsSplit(unit));
+            // A family with children yields (goes as its men and its women for beds) only when every child keeps an
+            // adult of the family in their part (2.36.57): splitting it sent children away from their parents.
+            const kidsKeepAdults = (people) => partitionBy(people, separateRules.filter(r => r.hard && r.field).map(r => r.field))
+                .every(part => companionRules.every(r => !part.some(p => cond(r.params.subject, p)) || missingCompanions(r, part) === 0));
+            const yields = !!(unit.group && !unit.group.rule.hard && wantsSplit(unit) && kidsKeepAdults(unit.people));
             const dividing = yields ? separateRules.filter(r => r.hard && r.field) : dividingRules(unit.group);
             const split = partitionBy(unit.people, dividing.map(r => r.field));
             // Expected under first match (the separate_by rule ranks first): information, not a broken rule.
@@ -7456,15 +7655,19 @@ exports.init = async function (wordjs) {
                 if (part.gone) continue;
                 const view = viewFor(rule, part.people);
                 if (!view.some(o => cond(rule.params.subject, o))) continue;
-                let have = view.filter(o => cond(rule.params.needs, o)).length;
+                // The fewest companions any child of the part has (companionOf: their family's, else their location's).
+                const haveOf = (list) => Math.min(...list.filter(o => cond(rule.params.subject, o)).map(sub => list.filter(o => companionOf(rule, sub, o)).length));
+                let have = haveOf(view);
                 for (const donor of parts) {
                     if (have >= min) break;
                     if (donor === part || donor.gone || donor.group || donor.people.length !== 1) continue;
                     const p = donor.people[0];
-                    if (!viewFor(rule, [p]).length || !cond(rule.params.needs, p) || cond(rule.params.subject, p)) continue;
+                    if (!viewFor(rule, [p]).length || cond(rule.params.subject, p)) continue;
+                    // A donor must be a companion of the part's children — of their family or location, never a stranger.
+                    if (!view.some(sub => cond(rule.params.subject, sub) && companionOf(rule, sub, p))) continue;
                     if (!mergedSeparateOk(part.people, [p])) continue;
                     if (part.people.length + 1 > maxRoom) break;
-                    part.people = part.people.concat([p]); part.donors = (part.donors || []).concat([p]); donor.gone = true; have++;
+                    part.people = part.people.concat([p]); part.donors = (part.donors || []).concat([p]); donor.gone = true; have = haveOf(viewFor(rule, part.people));
                 }
             }
         }
@@ -7707,7 +7910,7 @@ exports.init = async function (wordjs) {
                         if (!rule.hard) continue;
                         const view = viewFor(rule, after);
                         if (!view.some(o => cond(rule.params.subject, o))) continue;
-                        const missing = (Number(rule.params.min) || 1) - view.filter(o => cond(rule.params.needs, o)).length;
+                        const missing = missingCompanions(rule, view);
                         if (missing > 0 && left < missing) return true;
                     }
                     return false;
@@ -7918,17 +8121,16 @@ exports.init = async function (wordjs) {
                 const min = Number(rule.params.min) || 1;
                 for (const room of R) {
                     if (!viewFor(rule, room.occupants).some(o => cond(rule.params.subject, o))) continue;
-                    let have = viewFor(rule, room.occupants).filter(o => cond(rule.params.needs, o)).length;
-                    while (have < min && freeOf(room) >= 1) {
+                    // 2.36.57: the companion pulled in is of the child's family, else of the child's location (companionOf).
+                    while (missingCompanions(rule, viewFor(rule, room.occupants)) > 0 && freeOf(room) >= 1) {
                         let moved = false;
                         for (const donor of R) {
                             if (donor === room) continue;
                             const donorView = viewFor(rule, donor.occupants);
-                            const donorHasSubject = donorView.some(o => cond(rule.params.subject, o));
-                            const donorNeeds = donorView.filter(o => cond(rule.params.needs, o)).length;
-                            if (donorHasSubject && donorNeeds <= min) continue; // don't break the donor's own rule
-                            const cand = donorView.find(o => !o.fixed && cond(rule.params.needs, o) && compatible(room, [o]) && (legacy || leavesOk(donor, o)));
-                            if (cand) { moveTo(room, donor, cand); have++; moved = true; break; }
+                            const cand = donorView.find(o => !o.fixed && companionForSomeone(rule, viewFor(rule, room.occupants), o)
+                                && missingCompanions(rule, donorView.filter(x => x !== o)) === 0 // don't break the donor's own rule
+                                && compatible(room, [o]) && (legacy || leavesOk(donor, o)));
+                            if (cand) { moveTo(room, donor, cand); moved = true; break; }
                         }
                         if (!moved) break;
                     }
@@ -8219,8 +8421,14 @@ exports.init = async function (wordjs) {
             roomBeds: roomBeds.map(b => ({ id: Number(b.id), room_id: Number(b.room_id), location_id: Number(b.location_id), beds: Number(b.beds) || 0 })),
             // Whoever said they need no lodging and holds no bed is nobody's to place (dbAssignmentIo's lodgingSql).
             // «Bebés sin cama» (2.36.44): an infant is nobody's to place and takes no bed — they follow their carer.
-            people: people.filter(p => takesBed(p) && (p.room_id != null || needsLodging(p))).map(p => ({ ...p, id: Number(p.id), room_id: p.room_id == null ? null : Number(p.room_id), location_id: p.location_id == null ? null : Number(p.location_id) })),
+            people: annotateFamilies(people.filter(p => takesBed(p) && (p.room_id != null || needsLodging(p))).map(p => ({ ...p, id: Number(p.id), room_id: p.room_id == null ? null : Number(p.room_id), location_id: p.location_id == null ? null : Number(p.location_id) }))),
         };
+    }
+    // The snapshot's people with their linked families (familyAnnotator); members carry a parsed custom_data for
+    // the companion conditions. Cancelled people are no one's family here.
+    function annotateFamilies(people) {
+        const annotate = familyAnnotator(people.filter(p => p.status !== 'cancelled').map(p => ({ ...p, custom_data: parseCd(p.custom_data) })));
+        return people.map(annotate);
     }
     const cloneSnapshot = (s) => ({ ...s, rooms: s.rooms.map(r => ({ ...r })), roomBeds: s.roomBeds.map(b => ({ ...b })), people: s.people.map(p => ({ ...p })) });
     // Allotment edits on a copy (the planner's): a room whole to a location, split into shares, or pool.
@@ -8374,7 +8582,117 @@ exports.init = async function (wordjs) {
             for (const r of T2.rooms) if (roomsWith.has(r.id)) empty += roomCapacityOf(r) - (count.get(r.id) || 0);
             return { hard: a.hard.length, unplaced: T2.people.filter(p => who(p) && live(p) && p.room_id == null).length, rooms: roomsWith.size, empty_beds: empty, soft: a.soft.length, audit: a };
         };
-        return { allRules, ctxFor, audit, measure };
+        // One room's hard rules broken with `list` in it (2.36.57, the plan's last step): as audit() judges a room, and the
+        // room's sex («Solo hombres / mujeres»; «Mixta» only for one family of both sexes). The room's location is the
+        // one of everyone in it when they are of one location (the allotment the step then writes), else none.
+        const roomHard = (room, list) => {
+            if (!list.length) return 0;
+            let n = 0;
+            const sx = roomSexOf(room);
+            if (sx && list.some(p => sexOfText(p.gender) !== sx)) n++;
+            if (isMixedRoom(room)) {
+                const fams = new Set(list.map(p => (p.__family ? p.__family.key : null)));
+                if (fams.size !== 1 || fams.has(null) || new Set(list.map(p => sexOfText(p.gender))).size < 2) n++;
+            }
+            const locs = [...new Set(list.map(o => o.location_id))];
+            const owner = locs.length === 1 && locs[0] != null ? Number(locs[0]) : null;
+            for (const lid of locs) {
+                const c = ctxFor(lid);
+                for (const rule of c.separateRules) {
+                    if (!rule.field || !rule.hard) continue;
+                    if (distinctValues(judgedBy(rule, c.viewFor(rule, list), c.keepRules), rule.field).length > 1) n++;
+                }
+            }
+            for (const rule of allRules) {
+                if (rule.type !== 'require_companion' || !rule.hard) continue;
+                const own = rule.location_id == null ? null : Number(rule.location_id);
+                const view = own != null ? list.filter(o => o.location_id === own) : owner != null ? list.filter(o => o.location_id === owner) : list;
+                if (view.length && companionUnmetIn([rule], view).length) n++;
+            }
+            return n;
+        };
+        // roomHard for many calls on one set of people (the last step judges hundreds of thousands of rooms): the same
+        // verdict, every rule's reading of each person worked out once — values, family keys, who is a child, who may be
+        // their companion — so a room is judged by comparing numbers. `people`: the annotated people (custom_data parsed).
+        const roomHardFor = (people) => {
+            const ix = new Map(people.map((p, i) => [Number(p.id), i]));
+            const sexes = people.map(p => sexOfText(p.gender));
+            const fams = people.map(p => (p.__family ? p.__family.key : null));
+            const locOf = people.map(p => (p.location_id == null ? null : Number(p.location_id)));
+            const keyIn = (p, field) => { const v = ruleVal(p, field); return v == null ? '' : String(v).trim().toLowerCase(); };
+            // A hard separate_by rule: each person's value, and the outranking keep_together rules' keys (sameFamily).
+            const sepOf = new Map();
+            const sepRead = (rule, keepRules) => {
+                if (sepOf.has(rule)) return sepOf.get(rule);
+                const keeps = keepRules.filter(k => k.rank < rule.rank && k.field);
+                const r = {
+                    own: rule.location_id == null ? null : Number(rule.location_id),
+                    keys: people.map(p => keyIn(p, rule.field)),
+                    keeps: keeps.map(k => people.map(p => { if (!condMatches(k.params.when, p)) return ''; return keyIn(p, k.field); })),
+                };
+                sepOf.set(rule, r);
+                return r;
+            };
+            const sepByLoc = new Map();
+            const sepsFor = (lid) => {
+                const k = lid == null ? 'pool' : String(lid);
+                if (!sepByLoc.has(k)) { const c = ctxFor(lid); sepByLoc.set(k, c.separateRules.filter(r => r.field && r.hard).map(r => sepRead(r, c.keepRules))); }
+                return sepByLoc.get(k);
+            };
+            const comps = allRules.filter(r => r.type === 'require_companion' && r.hard).map(rule => ({
+                own: rule.location_id == null ? null : Number(rule.location_id),
+                min: Number(rule.params.min) || 1,
+                subject: people.map(p => condMatches(rule.params.subject, p)),
+                needs: people.map(p => condMatches(rule.params.needs, p)),
+                tier: people.map(p => (condMatches(rule.params.subject, p) ? companionTier(rule, p) : null)),
+            }));
+            const view = [], locs = [];
+            const sepBroken = (r, list) => {
+                view.length = 0;
+                for (const i of list) if (r.own == null || locOf[i] === r.own) if (r.keys[i] !== '') view.push(i);
+                let k0 = null, two = false;
+                for (const i of view) { if (k0 === null) k0 = r.keys[i]; else if (r.keys[i] !== k0) { two = true; break; } }
+                if (!two) return false;
+                for (let a = 0; a < view.length; a++) for (let b = a + 1; b < view.length; b++) {
+                    const x = view[a], y = view[b];
+                    if (r.keys[x] === r.keys[y]) continue;
+                    if (!r.keeps.some(kk => kk[x] !== '' && kk[x] === kk[y])) return true;
+                }
+                return false;
+            };
+            return (room, ids) => {
+                if (!ids.length) return 0;
+                const list = ids.map(id => ix.get(Number(id)));
+                let n = 0;
+                const sx = roomSexOf(room);
+                if (sx && list.some(i => sexes[i] !== sx)) n++;
+                if (isMixedRoom(room)) {
+                    const f0 = fams[list[0]];
+                    if (f0 == null || list.some(i => fams[i] !== f0) || list.every(i => sexes[i] === sexes[list[0]])) n++;
+                }
+                locs.length = 0;
+                for (const i of list) if (!locs.includes(locOf[i])) locs.push(locOf[i]);
+                const owner = locs.length === 1 && locs[0] != null ? locs[0] : null;
+                for (const lid of locs.slice()) for (const r of sepsFor(lid)) if (sepBroken(r, list)) n++;
+                for (const c of comps) {
+                    const scope = c.own != null ? c.own : owner;
+                    let unmet = false;
+                    for (const s of list) {
+                        if (!c.subject[s] || (scope != null && locOf[s] !== scope)) continue;
+                        let have = 0;
+                        for (const o of list) {
+                            if (o === s || !c.needs[o] || (scope != null && locOf[o] !== scope)) continue;
+                            const t = c.tier[s];
+                            if (t === 'fam' ? fams[o] === fams[s] : t === 'loc' ? locOf[o] === locOf[s] : true) have++;
+                        }
+                        if (have < c.min) { unmet = true; break; }
+                    }
+                    if (unmet) n++;
+                }
+                return n;
+            };
+        };
+        return { allRules, ctxFor, audit, measure, roomHard, roomHardFor };
     }
     // A finished sweep, for the choice of its mode: everyone not in a frozen location.
     const sweepScore = (S) => {
@@ -8471,7 +8789,20 @@ exports.init = async function (wordjs) {
     // «Aplicar» re-plans under the assignment lock and writes the allotments and the placements only when the
     // plan is still the same (`token`); nobody who has a bed is moved.
     const PLAN_ATTEMPTS = 4;
+    // The last step's time (2.36.57): what is left of PLAN_TOTAL_MS once the plan is made — a request may take 30 s, and
+    // the snapshot, the answer and «Aplicar»'s writes need some — never less than 1.5 s nor more than 12 s.
+    const PLAN_TOTAL_MS = 22000;
+    // THE SEARCH'S WORK (2.36.62; the owner added two rooms of 3 and «Sugerir reparto» answered «isolated plugin error»):
+    // with exactly as many beds as people the plan is not short, so it tries the exact arrangement, each split level
+    // and the «Dividir familias» searches as well — 38 sets of attempts for 636 people, 40 s, past the 30 s a request
+    // may take, and the plugin was stopped. The attempts now share a budget of work counted in people placed (an
+    // exact attempt counts four times: it costs that much more), by the event's size and never by the clock, so
+    // «Aplicar» re-planning finds the very same answer. The first set of attempts always runs; then the exact ones,
+    // the split levels and the «Dividir familias» tries, in that order, while work is left (the «Dividir familias»
+    // answer itself always: see 2.36.64).
+    const PLAN_WORK = 8000;
     async function planOnSnapshot(snap, opts = {}) {
+        const planStarted = Date.now();
         const replan = opts.replan !== false, share = opts.share !== false;
         const hotelId = opts.hotelId == null ? null : Number(opts.hotelId);
         // «Rehacer todo el reparto» (`fresh`, 2.21.0 — the owner: a second suggestion after a new rule did nothing,
@@ -8785,7 +9116,7 @@ exports.init = async function (wordjs) {
                         if (!rule.hard || out.some(x => x.rule === rule)) continue;
                         const view = g.ctx.viewFor(rule, people);
                         if (!view.some(o => condMatches(rule.params.subject, o))) continue;
-                        if (view.filter(o => condMatches(rule.params.needs, o)).length < (Number(rule.params.min) || 1)) out.push({ g, rule });
+                        if (missingCompanions(rule, view) > 0) out.push({ g, rule });
                     }
                 }
                 return out;
@@ -8884,8 +9215,8 @@ exports.init = async function (wordjs) {
                             const mine = b.members.filter(m => m.g === g).flatMap(m => m.people);
                             const view = g.ctx.viewFor(rule, mine);
                             if (!view.some(o => condMatches(rule.params.subject, o))) continue;
-                            if (view.filter(o => condMatches(rule.params.needs, o)).length >= (Number(rule.params.min) || 1)) continue;
-                            const k = items.findIndex(it => it.g === g && it.size === 1 && condMatches(rule.params.needs, it.people[0]) && spareOf(b) >= 1
+                            if (missingCompanions(rule, view) === 0) continue;
+                            const k = items.findIndex(it => it.g === g && it.size === 1 && companionForSomeone(rule, view, it.people[0]) && spareOf(b) >= 1
                                 && homeOk(b, it) && mixOk(b, it, []) && lockOk(b, it) && composedOk(b.members.concat([it])) && sexOk(b.room, b.members.concat([it]), [it]));
                             if (k >= 0) { b.members.push(items[k]); items.splice(k, 1); }
                         }
@@ -9067,7 +9398,7 @@ exports.init = async function (wordjs) {
                             // A companion: any part that brings one (an adult alone, or a family part with one) and is
                             // fine on its own; its own locality first, then the smallest.
                             const isCompanion = (c) => c !== it && items.includes(c) && c.people.length > 0 && companionUnmetOf([c]).length === 0
-                                && rules.every(r => c.people.filter(x => condMatches(r.params.needs, x)).length >= (Number(r.params.min) || 1));
+                                && rules.every(r => missingCompanions(r, it.people.concat(c.people)) === 0);
                             const joins = (b) => b.members.length && b.cap - used(b) >= it.size && composedOk(b.members.concat([it]))
                                 && sexOk(b.room, b.members.concat([it]), [it]) && companionUnmetOf(b.members.concat([it])).length === 0;
                             let home = binsOf().filter(joins).sort((a, b) => Number(!sameLoc(a, it.g)) - Number(!sameLoc(b, it.g)))[0];
@@ -9204,7 +9535,9 @@ exports.init = async function (wordjs) {
                         if (!un.length) break;
                         const { g, rule } = un[0];
                         const adult = (it) => it.size === 1 && it.people.length === 1 && condMatches(rule.params.needs, it.people[0])
-                            && !condMatches(rule.params.subject, it.people[0]) && g.ctx.viewFor(rule, it.people).length > 0;
+                            && !condMatches(rule.params.subject, it.people[0]) && g.ctx.viewFor(rule, it.people).length > 0
+                            // 2.36.57: an adult of the waiting child's family, else of their location.
+                            && companionForSomeone(rule, g.ctx.viewFor(rule, b.members.filter(m => !m.spare).flatMap(m => m.people)), it.people[0]);
                         let done = false;
                         if (spareOf(b) >= 1) {
                             const w = waiting().find(x => adult(x.it) && takes(b, b.members, x.it));
@@ -9279,7 +9612,12 @@ exports.init = async function (wordjs) {
                     const isAdult = (o) => rules.some(r => condMatches(r.params.needs, o)) && !isChild(o);
                     const adults = w.people.filter(isAdult), kids = w.people.filter(isChild);
                     const withKids = adults.map(a => [a]);
-                    if (withKids.length) kids.forEach((k, i) => withKids[i % withKids.length].push(k));
+                    // Each child with an adult of their own (their family's, else their location's — companionOf), the
+                    // least busy one first; round robin only when none of them is.
+                    if (withKids.length) kids.forEach((k, i) => {
+                        const own = withKids.filter(p => rules.some(r => companionOf(r, k, p[0]))).sort((x, y) => x.length - y.length)[0];
+                        (own || withKids[i % withKids.length]).push(k);
+                    });
                     const pieces = withKids.filter(p => p.length > 1);
                     const singles = w.people.filter(o => !pieces.some(p => p.includes(o)) && (withKids.length || !isChild(o)))
                         .sort((x, y) => Number(isAdult(y)) - Number(isAdult(x)));
@@ -9506,10 +9844,18 @@ exports.init = async function (wordjs) {
         // Lexicographic: fewer hard breaches, then fewer people without a bed, then fewer rooms, then fewer empty beds.
         const lexLess = (a, b) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] < b[k]; return false; };
         const groupKey = (g) => (g.id == null ? 'pool' : String(g.id));
+        // WHO WAITS, BY THE LOCATIONS' ORDER (2.36.63; the owner, with exactly as many beds as people and a few still
+        // without one by the rules: «¿por qué ahora en sugerir reparto no me sale la lista de las localidades donde podía
+        // subirlas o bajarlas?»). The order counted only when beds were short; now also when the rules leave someone
+        // without a bed: fewer waiting in an earlier location wins, before «Hotel preferido» and the rooms. Short of beds,
+        // the stray term goes first (see strayOf). Everyone in a bed: all zeros, nothing changes.
+        const outIn = (done) => (g) => done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
+        const orderTerms = (done) => (shortage ? [strayOf(done), ...groups.map(outIn(done))] : groups.map(outIn(done)));
         const runAttempts = async () => {
         const level = new Map();
         let best = null;
-        for (let i = 0; i < PLAN_ATTEMPTS; i++) {
+        for (let i = 0; i < PLAN_ATTEMPTS && (i === 0 || workLeft > 0); i++) {
+            workLeft -= demand;
             const a = attempt(level);
             const { done, m } = await settle(a.cand);
             // A breach belongs to the locations with people in its room; a location left without beds is trouble too.
@@ -9518,7 +9864,7 @@ exports.init = async function (wordjs) {
             // Beds short: someone is left out whatever the plan; only a broken hard rule is worth another attempt.
             const trouble = groups.filter(g => (!shortage && outOf(g) > 0) || m.audit.hard.some(v => (v.room_id != null ? inRoom(v.room_id).has(g.id) : (v.location_ids || []).includes(g.id))));
             // Beds short: the locations in order — fewer without a bed in an earlier one wins before rooms and empty beds.
-            const score = [m.hard, m.unplaced, ...(shortage ? [strayOf(done), ...groups.map(outOf)] : []), prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds];
+            const score = [m.hard, m.unplaced, ...orderTerms(done), prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds];
             if (!best || lexLess(score, best.score)) best = { ...a, m, done, score };
             if (!trouble.length) break;
             let raised = false;
@@ -9542,29 +9888,31 @@ exports.init = async function (wordjs) {
             }
             return splitRuns[lv];
         };
+        let workLeft = PLAN_WORK;
         let best = await runAttempts();
         // THE EXACT ARRANGEMENT (2.36.34, see «EXACT ROOMS PER CLASS»): with beds enough and someone still without one,
         // the exact attempt too — families whole, and families as their men and their women (each split level).
         const exactRuns = [];
         const runExact = async (how) => {
+            workLeft -= 4 * demand;
             const a = attempt(new Map(), how);
             const { done, m } = await settle(a.cand);
-            return { ...a, m, done, score: [m.hard, m.unplaced, prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds] };
+            return { ...a, m, done, score: [m.hard, m.unplaced, ...orderTerms(done), prefAwayOf(done), hotelSpreadOf(done), m.rooms, m.empty_beds] };
         };
         if (!shortage && best.m.unplaced > 0) {
-            for (const how of ['grouped', 'flat']) exactRuns.push(await runExact(how));
-            for (let lv = 0; lv < splitLevels.length; lv++) {
+            for (const how of ['grouped', 'flat']) if (workLeft > 0) exactRuns.push(await runExact(how));
+            for (let lv = 0; lv < splitLevels.length && workLeft > 0; lv++) {
                 const splitGroups = groups.filter(g => g.split[lv]);
                 if (!splitGroups.length) continue;
                 for (const g of splitGroups) { g.classesWhole = g.classes; g.classes = g.split[lv].classes; }
-                for (const how of ['grouped', 'flat']) exactRuns.push(await runExact(how));
+                for (const how of ['grouped', 'flat']) if (workLeft > 0) exactRuns.push(await runExact(how));
                 for (const g of splitGroups) g.classes = g.classesWhole;
             }
             for (const e of exactRuns) if (e.score[0] <= best.score[0] && e.score[1] < best.score[1]) best = e;
         }
         // Someone still without a bed and a preferred mixed family whose room is its own (2.21.0; the owner: «que ceda
         // si falta cama»): the attempts again with such families as their men and their women.
-        for (let lv = 0; lv < splitLevels.length && best.m.unplaced > 0; lv++) {
+        for (let lv = 0; lv < splitLevels.length && best.m.unplaced > 0 && workLeft > 0; lv++) {
             const s = await runSplit(lv);
             if (s && s.run.score[0] <= best.score[0] && s.run.score[1] < best.score[1]) best = s.run;
         }
@@ -9660,6 +10008,9 @@ exports.init = async function (wordjs) {
         for (const e of exactRuns) consider(e);
         const bestBy = (key) => candidates.reduce((a, b) => (lexLess(key(b), key(a)) ? b : a));
         let divideBest = null;
+        // «Dividir familias» is always offered when it can be (2.36.64; the owner: «¿y hace lo de las familias divididas?
+        // no veo que me dé la opción»): its one set of attempts runs whatever work is left; only the searches over how
+        // many families stay whole share the budget.
         if (!shortage && yieldRules.length) {
             const all = await runSplit(splitLevels.length - 1);
             consider(all && all.run);
@@ -9691,7 +10042,7 @@ exports.init = async function (wordjs) {
                 // The largest k (in at most `tries` steps) whose answer still `fits`.
                 const most = async (fits) => {
                     let lo = 0, hi = order.length;
-                    for (let t = tries; lo < hi && t > 0; t--) {
+                    for (let t = tries; lo < hi && t > 0 && workLeft > 0; t--) {
                         const mid = Math.ceil((lo + hi) / 2);
                         if (fits(await keeping(mid))) lo = mid; else hi = mid - 1;
                     }
@@ -9746,7 +10097,7 @@ exports.init = async function (wordjs) {
         const movesOf = (c) => { const at = new Map(c.done.people.map(p => [p.id, p.room_id])); return movedIds.filter(x => at.get(x.inscription_id) !== x.room_id).length; };
         const outToday = (g) => today.done.people.filter(p => isTouched(p) && p.room_id == null && (g.id == null ? p.location_id == null : p.location_id === g.id)).length;
         const todayC = { today: true, cand: original, done: today.done, m: today.m, plannedRooms: [], placements: [],
-            score: [today.m.hard, today.m.unplaced, ...(shortage ? [strayOf(today.done), ...groups.map(outToday)] : []), prefAwayOf(today.done), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
+            score: [today.m.hard, today.m.unplaced, ...orderTerms(today.done), prefAwayOf(today.done), hotelSpreadOf(today.done), today.m.rooms, today.m.empty_beds] };
         // Never an answer worse than today on the hard rules or the beds (2.36.54; the owner, after «Limpiar» — no room
         // allotted to anyone, so every bed of today's automatic assignment is off its location's allotment: «me sale que
         // el nuevo cálculo es peor que el actual»): the allotment argument below holds only for an answer that beds
@@ -9761,8 +10112,74 @@ exports.init = async function (wordjs) {
             return movesOf(c) > 0 || allotmentOf(c.done) === allotmentOf(today.done) ? todayC : c;
         };
         if (divideBest) divideBest = orToday(divideBest, divideKey);
-        const keepBest = orToday(bestBy(keepKey), keepKey);
+        let keepBest = orToday(bestBy(keepKey), keepKey);
         best = opts.divideFamilies && divideBest ? divideBest : keepBest;
+        // THE LAST STEP (2.36.57): when people are left without a bed, the chosen arrangement improved by small changes
+        // (server/lodging-improve.js) in the plan's own order — more people in a bed; who waits by the locations' order;
+        // «Hotel preferido»; each location in the fewest hotels; then fewer families divided and fewer rooms mixing
+        // locations — never a hard rule more in any room; with families together (not «Dividir familias»), never more
+        // families divided than the plan's. Kept with fewer people without a bed, or as many and better in that order.
+        // «Aplicar» makes the same changes after the run (`improved`). Not on today's answer (it moves nobody), nor when
+        // everyone has a bed (the plan's rooms, shares and their genders stand).
+        let improved = null;
+        if (!best.today && best.m.unplaced > 0) {
+            const done = cloneSnapshot(best.done);
+            const before = new Map(original.people.map(p => [p.id, p.room_id]));
+            const isOpen = (r) => inHotel(r) && !isBlocked(r) && (r.location_id == null || targetIds.has(Number(r.location_id)))
+                && sharesOf(done, r.id).every(b => targetIds.has(Number(b.location_id)))
+                && done.people.every(p => p.room_id !== r.id || (isTouched(p) && !isPinned(p)));
+            const byId = new Map(done.people.map(p => [p.id, { ...p, custom_data: parseCd(p.custom_data) }]));
+            const roomById = new Map(done.rooms.map(r => [r.id, r]));
+            const res = improveArrangement({
+                rooms: done.rooms.map(r => ({ id: r.id, capacity: roomCapacityOf(r), open: isOpen(r) })),
+                people: done.people.filter(live).map(p => ({ id: p.id, room: p.room_id, movable: isTouched(p) && !isPinned(p) && before.get(p.id) == null })),
+                roomHard: (() => { const judge = auditor.roomHardFor([...byId.values()]); return (rid, ids) => judge(roomById.get(rid), ids); })(),
+                famOf: (id) => { const p = byId.get(id); return p && p.__family ? p.__family.key : null; },
+                locOf: (id) => { const p = byId.get(id); return p ? p.location_id : null; },
+                // The plan's own order when beds are short: who waits by the locations' order, then «Hotel preferido»
+                // (of the people the plan arranges, as prefAwayOf), then each location in the fewest hotels.
+                hotelOf: (rid) => { const r = roomById.get(rid); return r && r.hotel_id != null ? Number(r.hotel_id) : null; },
+                prefHotelOf: (id) => { const p = byId.get(id); return p && p.location_id != null && isTouched(p) && prefOf.has(Number(p.location_id)) ? prefOf.get(Number(p.location_id)) : null; },
+                orderOf: (id) => { const p = byId.get(id); if (!p) return null; const k = p.location_id == null ? null : p.location_id; return rankOfGroup.has(k) ? rankOfGroup.get(k) : null; },
+                steps: Math.min(8000000, 8000 * done.people.length), seed: 7,
+                budgetMs: Math.max(1500, Math.min(12000, PLAN_TOTAL_MS - (Date.now() - planStarted))),
+                keepFamilies: !opts.divideFamilies,
+            });
+            if (res.after && res.after.hard <= res.before.hard && (res.after.unplaced < res.before.unplaced
+                || (res.after.unplaced === res.before.unplaced && res.after.cost < res.before.cost))) {
+                const moves = [];
+                for (const p of done.people) {
+                    const to = res.where.has(p.id) ? res.where.get(p.id) : p.room_id;
+                    if (to !== p.room_id) { moves.push({ inscription_id: p.id, from: p.room_id, to }); p.room_id = to; }
+                }
+                // The rooms the changes touch get the allotment of who is in them: one location's whole, several
+                // locations' shares (by heads), nobody's the pool.
+                const touchedRooms = [...new Set(moves.flatMap(x => [x.from, x.to]).filter(r => r != null))].sort((a, b) => a - b);
+                const allot = [];
+                for (const rid of touchedRooms) {
+                    const inRoom = done.people.filter(p => p.room_id === rid && live(p));
+                    const locs = new Map();
+                    for (const p of inRoom) if (p.location_id != null) locs.set(p.location_id, (locs.get(p.location_id) || 0) + 1);
+                    let after;
+                    if (!locs.size) { setRoomPool(done, rid); after = { kind: 'pool' }; }
+                    else if (locs.size === 1) { const lid = [...locs.keys()][0]; setRoomWhole(done, rid, lid); after = { kind: 'whole', location_id: lid }; }
+                    else {
+                        const shares = [...locs.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([lid, n]) => ({ location_id: lid, beds: n }));
+                        shares[0].beds += Math.max(0, roomCapacityOf(roomById.get(rid)) - inRoom.length);
+                        setRoomShares(done, rid, shares); after = { kind: 'shared', shares, lock: [] };
+                    }
+                    allot.push({ room_id: rid, after });
+                }
+                const m = auditor.measure(done, isTouched);
+                if (!lexLess([best.m.hard, best.m.unplaced], [m.hard, m.unplaced])) {
+                    improved = { moves, rooms: allot, before: res.before, after: res.after };
+                    const was = best;
+                    best = { ...best, done, m };
+                    if (keepBest === was) keepBest = best;
+                    if (divideBest === was) divideBest = best;
+                }
+            }
+        }
         // The rooms as the sheet shows them (2.21.0; the owner: «¿no deberían quedar las mismas camas vacías? Lo que debería
         // cambiar es el número de habitaciones vacías»), per answer: the rooms used and their empty beds, the rooms nobody
         // is in and their beds, all of one set — the rooms the plan may fill (in the hotel chosen, not blocked: a pool room,
@@ -9947,8 +10364,8 @@ exports.init = async function (wordjs) {
             after,
             worse: lexLess([current.hard, current.unplaced], [after.hard, after.unplaced]),
             skipped_frozen: snap.locations.filter(isFrozen).map(l => ({ location_id: l.id, name: l.name, status: lodgingStatusOf(l) })),
-            changes, placements: best.placements,
-            token: planToken({ changes, placements: best.placements, waiting: snap.people.filter(p => isTouched(p) && p.room_id == null).map(p => p.id), moved: movedOut }),
+            changes, placements: best.placements, improved,
+            token: planToken({ changes, placements: best.placements, waiting: snap.people.filter(p => isTouched(p) && p.room_id == null).map(p => p.id), moved: movedOut, improved }),
         };
     }
     // The plan's identity (FNV-1a over its changes, its placements and who was waiting): «Aplicar» writes only the
@@ -10021,18 +10438,35 @@ exports.init = async function (wordjs) {
     // released. 2.36.52 (the owner, a room of 2 with one person of Valledupar and one of Cúcuta: «borré a uno … y ese
     // cupo aún sigue en Valledupar»; «no quiero que pase a Cúcuta, quiero que quede libre»): whatever the count, and
     // the bed stays FREE — no mark — so the administrator may put anyone there (whoever takes it marks it again, see
-    // allotRunBeds). Beds given by hand («Dar camas»), whole rooms, a room left empty (it keeps the plan's beds and
-    // class for the coordinators), and the beds of a location under review or validated stay as they are.
+    // allotRunBeds). 2.36.60 (the owner, a room the plan gave whole to Rionegro: «había una pareja de esposos, saqué al
+    // esposo y quiero meter a una mujer de la misma localidad y otra de otra localidad pero no me deja»): the bed of
+    // the person taken out is free even when others of their location stay — a whole room the plan gave becomes a
+    // shared one (their location keeps the beds of those who stay, at least capacity − 1), a plan share loses that
+    // one bed. Beds given by hand («Dar camas», a room allotted by hand), a room left empty (it keeps the plan's beds
+    // and class for the coordinators), and the beds of a location under review or validated stay as they are.
     async function releaseAutoShare(roomId, locationId) {
         if (!roomId || locationId == null) return;
         const lid = Number(locationId);
-        const share = await db.get(`SELECT id, beds, allot_source FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [roomId, lid]);
-        if (!share || share.allot_source !== 'plan') return;
         const loc = await db.get(`SELECT id, lodging_status FROM ${T.locations} WHERE id = ?`, [lid]);
         if (!loc || isFrozen(loc)) return;
         const left = await db.all(`SELECT location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${occupiedSql()} AND ${BED_SQL()}`, [roomId]);
-        if (!left.length || left.some(o => o.location_id != null && Number(o.location_id) === lid)) return;
-        await db.run(`DELETE FROM ${T.roomBeds} WHERE id = ?`, [share.id]);
+        if (!left.length) return;
+        const ownLeft = left.filter(o => o.location_id != null && Number(o.location_id) === lid).length;
+        const room = await db.get(`SELECT id, capacity, location_id, allot_source FROM ${T.rooms} WHERE id = ?`, [roomId]);
+        if (room && room.location_id != null && Number(room.location_id) === lid) {
+            if (room.allot_source !== 'plan') return;
+            const keep = ownLeft ? Math.max(ownLeft, Math.max(1, Number(room.capacity) || 1) - 1) : 0;
+            const writes = [[`UPDATE ${T.rooms} SET location_id = NULL, share_lock = NULL, allot_source = NULL WHERE id = ?`, [roomId]],
+                [`DELETE FROM ${T.roomBeds} WHERE room_id = ?`, [roomId]]];
+            if (keep) writes.push([`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [roomId, lid, keep]]);
+            await runBatched(writes);
+            return;
+        }
+        const share = await db.get(`SELECT id, beds, allot_source FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [roomId, lid]);
+        if (!share || share.allot_source !== 'plan') return;
+        const beds = ownLeft ? Math.max(ownLeft, (Number(share.beds) || 0) - 1) : 0;
+        if (beds <= 0) await db.run(`DELETE FROM ${T.roomBeds} WHERE id = ?`, [share.id]);
+        else if (beds < Number(share.beds)) await db.run(`UPDATE ${T.roomBeds} SET beds = ? WHERE id = ?`, [beds, share.id]);
     }
     async function applyPlanChanges(changes, placements = []) {
         const writes = [];
@@ -10167,19 +10601,38 @@ exports.init = async function (wordjs) {
         };
         // A room the location SHARES (2.18.0) is part of its arrangement too: `share_beds` are its beds there.
         const roomRows = await db.all(
-            `SELECT r.*, h.name AS hotel_name, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) AS occupied,
+            `SELECT r.*, h.name AS hotel_name, h.address AS hotel_address, (SELECT COUNT(*) FROM ${T.inscriptions} i WHERE i.room_id = r.id AND ${BED_SQL('i.')}) AS occupied,
                     (SELECT b.beds FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?) AS share_beds
              FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id
              WHERE (r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b2 WHERE b2.room_id = r.id AND b2.location_id = ?)) AND h.conference_id = ?
              ORDER BY h.name, r.room_number, r.id`, [L.id, L.id, L.id, cid]);
         const people = (await db.all(
-            `SELECT i.*, r.room_number, r.location_id AS room_location_id, h.name AS hotel_name
+            `SELECT i.*, r.room_number, r.location_id AS room_location_id, h.name AS hotel_name, h.address AS hotel_address
              FROM ${T.inscriptions} i LEFT JOIN ${T.rooms} r ON i.room_id = r.id LEFT JOIN ${T.hotels} h ON r.hotel_id = h.id
              WHERE i.location_id = ? AND i.conference_id = ? ORDER BY i.last_name, i.first_name, i.id`, [L.id, cid]))
             .map(p => ({ ...p, custom_data: parseCd(p.custom_data) }));
         const ruleRows = await db.all(`SELECT * FROM ${T.rules} WHERE conference_id = ? AND (location_id IS NULL OR location_id = ?) ORDER BY priority DESC, id ASC`, [cid, L.id]);
 
         const roomIds = new Set(roomRows.map(r => Number(r.id)));
+        // Who sleeps in each room, by sex, counting EVERY location (2.36.72): a coordinator sees only their own people,
+        // so a shared room or one they emptied said nothing about whether its free beds are for men or for women.
+        const sexesByRoom = new Map();
+        if (roomIds.size) {
+            const ids = [...roomIds];
+            const rows = await db.all(
+                `SELECT room_id, gender FROM ${T.inscriptions} WHERE room_id IN (${ids.map(() => '?').join(',')}) AND status <> 'cancelled' AND ${BED_SQL('')}`, ids);
+            for (const row of rows) {
+                const k = Number(row.room_id);
+                if (!sexesByRoom.has(k)) sexesByRoom.set(k, new Set());
+                sexesByRoom.get(k).add(sexOfText(row.gender) || '?');
+            }
+        }
+        const occupantsSexOf = (id) => {
+            const set = sexesByRoom.get(Number(id));
+            if (!set || !set.size) return null;
+            if (set.has('M') && set.has('F')) return 'mixed';
+            return set.has('M') ? 'M' : set.has('F') ? 'F' : null;
+        };
         const occByRoom = new Map();
         const unassignedRows = [], elsewhereRows = [], noLodgingRows = [];
         for (const p of people) {
@@ -10203,7 +10656,8 @@ exports.init = async function (wordjs) {
         // `occupied` counts its own occupants. `shared` says how big the room really is.
         const shareOf = (r) => {
             if (r.location_id != null || r.share_beds == null) return null;
-            const own = (occByRoom.get(Number(r.id)) || []).filter(p => p.status !== 'cancelled').length;
+            // An infant without a bed («Bebés sin cama») takes none of the location's beds (2.36.61).
+            const own = (occByRoom.get(Number(r.id)) || []).filter(p => p.status !== 'cancelled' && takesBed(p)).length;
             return { beds: Number(r.share_beds) || 0, own, capacity: Math.max(Number(r.share_beds) || 0, own) };
         };
         const auditRooms = roomRows.map(r => {
@@ -10218,7 +10672,8 @@ exports.init = async function (wordjs) {
         const lockFields = await shareLockFields(cid);
         const rooms = roomRows.map(r => {
             const sh = shareOf(r);
-            const base = { id: r.id, hotel_name: r.hotel_name, room_number: r.room_number, capacity: sh ? sh.capacity : r.capacity, is_family: r.is_family, family_name: r.family_name, occupied: sh ? sh.own : (Number(r.occupied) || 0) };
+            // `hotel_address` (2.36.66): the coordinators' «Descargar Excel» lists where each person sleeps.
+            const base = { id: r.id, hotel_name: r.hotel_name, hotel_address: r.hotel_address == null ? null : r.hotel_address, room_number: r.room_number, capacity: sh ? sh.capacity : r.capacity, is_family: r.is_family, family_name: r.family_name, occupied: sh ? sh.own : (Number(r.occupied) || 0) };
             if (sh) {
                 base.shared = { beds: sh.beds, room_capacity: Number(r.capacity) || 0 };
                 // `lock`: the class the plan fixed for the whole room, when there is one (see «THE CLASS OF A SHARED ROOM»).
@@ -10226,6 +10681,15 @@ exports.init = async function (wordjs) {
                 if (lock.length) base.shared.lock = lock;
             }
             if (isBlocked(r)) base.blocked = true;
+            // The room's sex (2.36.68), for the coordinators' Excel: 'M' / 'F', or null when anyone may sleep there.
+            base.sex = roomSexOf(r) || null;
+            // 2.36.72: 'M' / 'F' when only men / only women sleep there now (any location), 'mixed', or null when empty.
+            base.occupants_sex = occupantsSexOf(r.id);
+            // 2.36.77: the beds of THIS location still free in the room (a shared room: its beds not taken, and only while the
+            // room itself has a bed free) — the owner: «me sale quién está sin cama pero no cuál es la habitación que tiene la
+            // cama que no están ocupando».
+            const roomCap = Number(r.capacity) || 0, total = Number(r.occupied) || 0;
+            base.free_beds = sh ? Math.max(0, Math.min(sh.beds - sh.own, roomCap - total)) : Math.max(0, roomCap - total);
             if (forAdmin) { base.gender = r.gender; base.notes = r.notes; }
             base.occupants = (occByRoom.get(Number(r.id)) || []).map(projectAttendee);
             return base;
@@ -10247,7 +10711,9 @@ exports.init = async function (wordjs) {
             rooms,
             unassigned: unassignedRows.map(projectAttendee),
             no_lodging: noLodgingRows.map(projectAttendee),
-            placed_elsewhere: elsewhereRows.map(p => ({ id: p.id, first_name: p.first_name, last_name: p.last_name, display_name: displayNameOf(p), hotel_name: p.hotel_name, room_number: p.room_number })),
+            // 2.36.66: the same projection as the other lists (gender, family, form answers such as the age) plus where
+            // they sleep, so the coordinators' Excel lists them as fully as the people in the location's own rooms.
+            placed_elsewhere: elsewhereRows.map(p => ({ ...projectAttendee(p), hotel_name: p.hotel_name, hotel_address: p.hotel_address == null ? null : p.hotel_address, room_number: p.room_number })),
             rules: ruleSplit,
             fields,
             violations,
@@ -10779,6 +11245,146 @@ exports.init = async function (wordjs) {
             await db.get(`SELECT lodging_opens, lodging_deadline, lodging_tz FROM ${T.conferences} WHERE id = ?`, [location.conference_id]),
             await db.get(`SELECT lodging_opens, lodging_closes FROM ${T.locations} WHERE id = ?`, [location.id]));
     }
+    // LODGING REVERT (2.36.73). The site owner: «si al cerrar el plazo el encargado no envía a validación se aplica la
+    // acomodación que nosotros le dimos… que el sistema lo haga automático». The admin saves the arrangement as it is
+    // («Guardar como acomodación sugerida»: lodging_suggested, one row per person with their room or none) and turns on
+    // `lodging_revert`. When a location's window closes (its own closing, else the general one) while its lodging is
+    // still a draft, its people go back to their suggested rooms — once (lodging_reverted_at); a location that sent
+    // or had it validated keeps its own. Nobody fixed by the administration moves; a person goes back only where a
+    // bed is free and the room takes them (its set sex; no mix of men and women unless everyone there is where the
+    // suggestion put them); one who cannot stays where they are, and one who would be left without a bed keeps theirs.
+    // People the suggestion left without a room are not taken out of a bed. The location's beds are only added where
+    // its people now sleep, never taken away. Checked at boot, every five minutes and whenever the admin's
+    // Localidades or a coordinator's lodging is read.
+    async function saveLodgingSuggestion(conferenceId) {
+        await db.run(`DELETE FROM ${T.lodgingSuggested} WHERE conference_id = ?`, [conferenceId]);
+        const rows = await db.all(`SELECT id, room_id FROM ${T.inscriptions} WHERE conference_id = ? AND status <> 'cancelled'`, [conferenceId]);
+        for (const r of rows) await db.run(`INSERT INTO ${T.lodgingSuggested} (conference_id, inscription_id, room_id) VALUES (?, ?, ?)`, [conferenceId, r.id, r.room_id == null ? null : r.room_id]);
+        // Each shared room keeps the sex the suggestion gave it (its class, as «Sugerir reparto» writes it): from then on
+        // no coordinator puts there anyone of the other sex, even after its people leave. A room of a family (both
+        // sexes) or empty gets none; a class already written stays.
+        if ((await shareLockFields(conferenceId)).has('gender')) {
+            const shared = await db.all(
+                `SELECT r.id FROM ${T.rooms} r JOIN ${T.hotels} h ON h.id = r.hotel_id
+                 WHERE h.conference_id = ? AND r.location_id IS NULL AND r.share_lock IS NULL AND r.id IN (SELECT room_id FROM ${T.roomBeds})`, [conferenceId]);
+            for (const r of shared) {
+                const here = await db.all(`SELECT gender FROM ${T.inscriptions} WHERE room_id = ? AND status <> 'cancelled' AND ${BED_SQL('')}`, [r.id]);
+                const sexes = new Set(here.map(x => sexOfText(x.gender)));
+                if (sexes.size !== 1 || sexes.has(null)) continue;
+                const value = String(here[0].gender).trim();
+                await db.run(`UPDATE ${T.rooms} SET share_lock = ? WHERE id = ? AND share_lock IS NULL`, [JSON.stringify([{ field: 'gender', value }]), r.id]);
+            }
+        }
+        const at = utcStamp();
+        await db.run(`UPDATE ${T.conferences} SET lodging_suggested_at = ? WHERE id = ?`, [at, conferenceId]);
+        await db.run(`UPDATE ${T.locations} SET lodging_reverted_at = NULL, lodging_reverted_moves = NULL WHERE conference_id = ?`, [conferenceId]);
+        return { at, people: rows.length, placed: rows.filter(r => r.room_id != null).length };
+    }
+    async function revertLocationLodging(conf, loc) {
+        const L = Number(loc.id);
+        const people = await db.all(
+            `SELECT i.id, i.room_id, i.room_locked, i.gender, i.no_bed, s.room_id AS suggested
+             FROM ${T.inscriptions} i JOIN ${T.lodgingSuggested} s ON s.inscription_id = i.id AND s.conference_id = ?
+             WHERE i.location_id = ? AND i.conference_id = ? AND i.status <> 'cancelled'`, [conf.id, L, conf.id]);
+        const movers = people.filter(p => p.suggested != null && p.room_locked == null && Number(p.room_id) !== Number(p.suggested));
+        if (!movers.length) return 0;
+        const rooms = new Map((await db.all(
+            `SELECT r.id, r.capacity, r.gender, r.location_id FROM ${T.rooms} r JOIN ${T.hotels} h ON h.id = r.hotel_id WHERE h.conference_id = ?`, [conf.id])).map(r => [Number(r.id), r]));
+        const moverIds = new Set(movers.map(m => Number(m.id)));
+        const sugOf = new Map((await db.all(`SELECT inscription_id, room_id FROM ${T.lodgingSuggested} WHERE conference_id = ?`, [conf.id])).map(r => [Number(r.inscription_id), r.room_id == null ? null : Number(r.room_id)]));
+        // Who stays in each room: every bed-taking occupant that does not move.
+        const occ = new Map();
+        const others = await db.all(`SELECT id, room_id, gender FROM ${T.inscriptions} WHERE conference_id = ? AND status <> 'cancelled' AND room_id IS NOT NULL AND ${BED_SQL('')}`, [conf.id]);
+        for (const o of others) {
+            if (moverIds.has(Number(o.id))) continue;
+            const k = Number(o.room_id);
+            if (!occ.has(k)) occ.set(k, []);
+            occ.get(k).push({ id: Number(o.id), sex: sexOfText(o.gender), sug: sugOf.get(Number(o.id)) });
+        }
+        const fits = (roomId, m) => {
+            const r = rooms.get(Number(roomId));
+            if (!r) return false;
+            const here = occ.get(Number(roomId)) || [];
+            if (here.length + 1 > (Number(r.capacity) || 0)) return false;
+            const sx = sexOfText(m.gender);
+            if (!sexAllows(r, m)) return false;
+            if (here.every(o => o.sex === sx)) return true;
+            return here.every(o => o.sug === Number(roomId)) && Number(m.suggested) === Number(roomId);
+        };
+        const place = (roomId, m) => {
+            const k = Number(roomId);
+            if (!occ.has(k)) occ.set(k, []);
+            occ.get(k).push({ id: Number(m.id), sex: sexOfText(m.gender), sug: Number(m.suggested) });
+        };
+        const target = new Map();
+        const beds = movers.filter(m => !Number(m.no_bed)), infants = movers.filter(m => Number(m.no_bed));
+        const left = [];
+        for (const m of beds) { if (fits(m.suggested, m)) { place(m.suggested, m); target.set(Number(m.id), Number(m.suggested)); } else left.push(m); }
+        // Cannot go back: stays where they are (never left without a bed).
+        for (const m of left) if (m.room_id != null) place(m.room_id, m);
+        // An infant without a bed goes back only to a room where an adult of the location now sleeps.
+        const roomsOfL = new Set();
+        for (const p of people) if (!Number(p.no_bed)) roomsOfL.add(target.has(Number(p.id)) ? target.get(Number(p.id)) : (p.room_id == null ? null : Number(p.room_id)));
+        for (const m of infants) if (rooms.has(Number(m.suggested)) && roomsOfL.has(Number(m.suggested))) target.set(Number(m.id), Number(m.suggested));
+        let moved = 0;
+        for (const [id, roomId] of target) {
+            const r = await db.run(`UPDATE ${T.inscriptions} SET room_id = ? WHERE id = ? AND room_locked IS NULL`, [roomId, id]);
+            if (r && r.changes) moved++;
+        }
+        // The location's beds where its people now sleep (only added — G22).
+        const nowRows = await db.all(`SELECT room_id, COUNT(*) AS n FROM ${T.inscriptions} WHERE location_id = ? AND conference_id = ? AND status <> 'cancelled' AND room_id IS NOT NULL AND ${BED_SQL('')} GROUP BY room_id`, [L, conf.id]);
+        for (const row of nowRows) {
+            const r = rooms.get(Number(row.room_id));
+            if (!r || Number(r.location_id) === L) continue;
+            const n = Number(row.n) || 0;
+            if (r.location_id == null) {
+                const share = await db.get(`SELECT id, beds FROM ${T.roomBeds} WHERE room_id = ? AND location_id = ?`, [r.id, L]);
+                if (!share) await db.run(`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [r.id, L, n]);
+                else if (Number(share.beds) < n) await db.run(`UPDATE ${T.roomBeds} SET beds = ? WHERE id = ?`, [n, share.id]);
+            } else {
+                // Another location's whole room: it becomes shared — the other keeps every bed L's people do not take.
+                const other = Number(r.location_id);
+                await db.run(`UPDATE ${T.rooms} SET location_id = NULL WHERE id = ?`, [r.id]);
+                await db.run(`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [r.id, other, Math.max(0, (Number(r.capacity) || 0) - n)]);
+                await db.run(`INSERT INTO ${T.roomBeds} (room_id, location_id, beds, allot_source) VALUES (?, ?, ?, 'plan')`, [r.id, L, n]);
+                r.location_id = null;
+            }
+        }
+        return moved;
+    }
+    let revertRunning = null;
+    async function revertDueLodging(now = Date.now()) {
+        if (revertRunning) return revertRunning;
+        revertRunning = (async () => {
+            const out = [];
+            const confs = await db.all(`SELECT id, lodging_opens, lodging_deadline, lodging_tz FROM ${T.conferences} WHERE lodging_revert = 1 AND lodging_suggested_at IS NOT NULL`);
+            for (const conf of confs) {
+                const locs = await db.all(`SELECT id, name, lodging_status, lodging_opens, lodging_closes FROM ${T.locations} WHERE conference_id = ? AND lodging_reverted_at IS NULL`, [conf.id]);
+                for (const loc of locs) {
+                    if (lodgingStatusOf(loc) !== 'draft') continue;
+                    if (!lodgingWindow(conf, loc, now).passed) continue;
+                    const moves = await withAssignmentLock(async () => {
+                        const fresh = await db.get(`SELECT lodging_status, lodging_reverted_at FROM ${T.locations} WHERE id = ?`, [loc.id]);
+                        if (!fresh || fresh.lodging_reverted_at || lodgingStatusOf(fresh) !== 'draft') return null;
+                        const n = await revertLocationLodging(conf, loc);
+                        await db.run(`UPDATE ${T.locations} SET lodging_reverted_at = ?, lodging_reverted_moves = ? WHERE id = ?`, [utcStamp(), n, loc.id]);
+                        return n;
+                    });
+                    if (moves != null) { out.push({ location_id: loc.id, name: loc.name, moves }); console.log(`[conference-manager] lodging revert: ${loc.name} (${loc.id}) back to the suggested arrangement, ${moves} moved`); }
+                }
+            }
+            return out;
+        })().finally(() => { revertRunning = null; });
+        return revertRunning;
+    }
+    if (typeof setTimeout === 'function') {
+        const first = setTimeout(() => { revertDueLodging().catch((e) => console.warn('[conference-manager] lodging revert:', e && e.message)); }, 60 * 1000);
+        if (first && typeof first.unref === 'function') first.unref();
+    }
+    if (typeof setInterval === 'function') {
+        const revertTimer = setInterval(() => { revertDueLodging().catch((e) => console.warn('[conference-manager] lodging revert:', e && e.message)); }, 5 * 60 * 1000);
+        if (revertTimer && typeof revertTimer.unref === 'function') revertTimer.unref();
+    }
     // Every portal lodging write: 403 before the location's opening and after its closing.
     async function assertLodgingWindowOpen(location) {
         const w = await lodgingWindowOf(location);
@@ -10807,6 +11413,7 @@ exports.init = async function (wordjs) {
         const location = await resolvePortalLocation(req);
         if (!location) return res.status(401).json({ error: 'No token' });
         try {
+            try { await revertDueLodging(); } catch (e) { console.warn('[conference-manager] lodging revert:', e && e.message); }
             const win = await lodgingWindowOf(location);
             // 2.36.26: before the location's opening the coordinator sees NOTHING of the lodging — not the rooms,
             // not the arrangement the admin may be preparing (its suggested placements), not the rules. Only the
@@ -10825,6 +11432,8 @@ exports.init = async function (wordjs) {
             const status = view.location.lodging_status;
             res.json({
                 status,
+                // 2.36.66: the location's name, for the «Descargar Excel» file and its «Localidad» column.
+                location_name: view.location.name,
                 // The dates THIS location arranges between (its own where the admin set them, the general ones
                 // otherwise — see LODGING DATES). `deadline` / `deadline_passed` keep their meaning (the closing
                 // that applies), so a portal older than 2.21.0 still tells the truth.
@@ -10847,6 +11456,7 @@ exports.init = async function (wordjs) {
                 // «Requiere hospedaje: No» (2.31.0): shown apart, never offered for a room.
                 no_lodging: view.no_lodging,
                 placed_elsewhere: view.placed_elsewhere,
+                unlinked_minors: (await unlinkedMinors(location.conference_id, location.id)).map(m => ({ id: m.id, name: m.name, age: m.age, family_group: m.family_group })),
                 rules: { conference: view.rules.conference.map(portalRuleProjection), location: view.rules.location.map(portalRuleProjection) },
                 fields: view.fields,
                 violations: view.violations,
@@ -10859,7 +11469,117 @@ exports.init = async function (wordjs) {
     // allotted to L (a pool room or another location's room is "not found"); a cancelled attendee is
     // never placed; capacity is enforced. Unassigning only works out of L's own rooms — an attendee the
     // admin placed in a pool room is read-only for the coordinator (placed_elsewhere).
+    // 8b. «Subir Excel con mi reparto» (2.36.68; the owner: «que los encargados de localidad el excel que descargan solo
+    // puedan modificar quien va en cada habitación pero no puedan modificar más nada ni añadir personas, suban su excel a
+    // la plataforma con su reparto y se aplique»). The portal reads the file in the browser and sends only who goes in
+    // which room: [{ inscription_id, room_id | null }]. Nothing else of the file is read, so nothing else can change.
+    // The same checks as one «assign», on the WHOLE arrangement at once — a swap between two full rooms is a valid
+    // file — and all or nothing: any refused row and nobody moves (409 with `errors`, one per person). Only the
+    // location's own people (never a new one), only its rooms (only its beds in a shared room), the room's sex and
+    // class, a bed per person, never someone the administration fixed, a blocked room, an infant without a bed (it
+    // follows its family) or someone placed outside the location's rooms.
+    const PORTAL_APPLY_MAX = 3000;
+    const PORTAL_OUTSIDE_MSG = 'La administración ubicó a esta persona fuera de las habitaciones de tu localidad: solo la administración puede cambiarla.';
+    // No route of its own (the plugin keeps headroom under the host's route cap): `POST /portal/lodging/assign` with a
+    // `moves` array comes here.
+    async function applyPortalMoves(req, res) {
+        const location = await resolvePortalLocation(req);
+        if (!location) return res.status(401).json({ error: 'No token' });
+        const raw = req.body && req.body.moves;
+        try {
+            if (isFrozen(location)) return res.status(409).json({ error: PORTAL_FROZEN_MSG });
+            await assertLodgingWindowOpen(location);
+            if (!Array.isArray(raw) || !raw.length) throw httpError(400, 'No hay cambios para aplicar.');
+            if (raw.length > PORTAL_APPLY_MAX) throw httpError(400, 'El archivo tiene demasiadas filas.');
+            const moves = [];
+            const seen = new Set();
+            for (const m of raw) {
+                const id = positiveInt(m && m.inscription_id);
+                if (!id) throw httpError(400, 'Identificador inválido.');
+                if (seen.has(id)) throw httpError(400, 'Una persona aparece dos veces en el archivo.');
+                seen.add(id);
+                const r = m.room_id;
+                const roomId = r === null || r === undefined || r === '' ? null : positiveInt(r);
+                if (r !== null && r !== undefined && r !== '' && !roomId) throw httpError(400, 'Habitación inválida.');
+                moves.push({ id, roomId });
+            }
+            let out = null;
+            await withAssignmentLock(async () => {
+                await assertPortalDraft(location);
+                const cid = Number(location.conference_id), lid = Number(location.id);
+                const people = new Map((await db.all(`SELECT * FROM ${T.inscriptions} WHERE location_id = ? AND conference_id = ?`, [lid, cid])).map(p => [Number(p.id), p]));
+                const rooms = new Map((await db.all(
+                    `SELECT r.*, (SELECT b.beds FROM ${T.roomBeds} b WHERE b.room_id = r.id AND b.location_id = ?) AS share_beds
+                     FROM ${T.rooms} r JOIN ${T.hotels} h ON r.hotel_id = h.id
+                     WHERE (r.location_id = ? OR EXISTS (SELECT 1 FROM ${T.roomBeds} b2 WHERE b2.room_id = r.id AND b2.location_id = ?)) AND h.conference_id = ?`,
+                    [lid, lid, lid, cid])).map(r => [Number(r.id), r]));
+                const infants = new Set((await syncInfants(cid)).infants.map(x => Number(x.person.id)));
+                const errors = [];
+                const fail = (id, error) => errors.push({ inscription_id: id, error });
+                const changes = [];
+                for (const m of moves) {
+                    const p = people.get(m.id);
+                    if (!p) { fail(m.id, 'Esta persona no es de tu localidad: el archivo no puede añadir personas.'); continue; }
+                    const from = p.room_id == null ? null : Number(p.room_id);
+                    if (from === m.roomId) continue;
+                    if (p.status === 'cancelled') { fail(m.id, 'Un participante cancelado no ocupa habitación.'); continue; }
+                    if (m.roomId != null && !needsLodging(p)) { fail(m.id, NO_LODGING_MSG); continue; }
+                    if (infants.has(m.id)) { fail(m.id, INFANT_FOLLOWS_MSG); continue; }
+                    if (from != null) {
+                        if (!rooms.has(from)) { fail(m.id, PORTAL_OUTSIDE_MSG); continue; }
+                        if (isPinned(p)) { fail(m.id, HELD_PERSON_MSG); continue; }
+                        if (isBlocked(rooms.get(from))) { fail(m.id, HELD_ROOM_MSG); continue; }
+                        if (await holdsAdminPoolBeds(from, lid)) { fail(m.id, PORTAL_POOL_BEDS_MSG); continue; }
+                    }
+                    if (m.roomId != null) {
+                        const room = rooms.get(m.roomId);
+                        if (!room) { fail(m.id, 'Esa habitación no es de tu localidad.'); continue; }
+                        if (isBlocked(room)) { fail(m.id, HELD_ROOM_MSG); continue; }
+                        if (!sexAllows(room, p)) { fail(m.id, roomSexMsg(room)); continue; }
+                        try { await assertShareLock(room, p, cid); } catch (e) { fail(m.id, e && e.message ? e.message : 'Habitación no permitida.'); continue; }
+                    }
+                    changes.push({ p, from, to: m.roomId });
+                }
+                // A bed per person in the arrangement that results: a room may not end up with more people than beds
+                // (in a shared room, the location's people than its beds) — unless it already had them before and
+                // does not get more (an overfill the administration made is not the coordinator's to fix here).
+                if (!errors.length) {
+                    const moving = new Set(changes.map(c => Number(c.p.id)));
+                    const targets = new Set(changes.map(c => c.to).filter(x => x != null));
+                    for (const rid of targets) {
+                        const room = rooms.get(rid);
+                        const before = await db.all(`SELECT id, location_id FROM ${T.inscriptions} WHERE room_id = ? AND ${BED_SQL()}`, [rid]);
+                        const incoming = changes.filter(c => c.to === rid);
+                        const after = before.filter(o => !moving.has(Number(o.id))).length + incoming.length;
+                        const label = `La habitación ${room.room_number}`;
+                        if (after > Number(room.capacity) && after > before.length) {
+                            for (const c of incoming) fail(Number(c.p.id), `${label} quedaría con ${after} personas y tiene ${Number(room.capacity)} camas.`);
+                            continue;
+                        }
+                        if (room.location_id == null) {
+                            const ownBefore = before.filter(o => Number(o.location_id) === lid);
+                            const ownAfter = ownBefore.filter(o => !moving.has(Number(o.id))).length + incoming.length;
+                            const beds = Number(room.share_beds) || 0;
+                            if (ownAfter > beds && ownAfter > ownBefore.length) {
+                                for (const c of incoming) fail(Number(c.p.id), `${label} es compartida: tu localidad tiene ${beds} ${beds === 1 ? 'cama' : 'camas'} y quedaría con ${ownAfter} personas.`);
+                            }
+                        }
+                    }
+                }
+                if (errors.length) { out = { status: 409, body: { error: 'No se aplicó ningún cambio: corrige las filas marcadas y vuelve a subir el archivo.', errors } }; return; }
+                for (const c of changes) {
+                    await db.run(`UPDATE ${T.inscriptions} SET room_id = ?, room_locked = NULL WHERE id = ? AND location_id = ? AND conference_id = ?`, [c.to, c.p.id, lid, cid]);
+                }
+                if (changes.length) await syncInfants(cid);
+                out = { status: 200, body: { success: true, applied: changes.length } };
+            });
+            res.status(out.status).json(out.body);
+        } catch (e) { sendError(res, e); }
+    }
+
     http.route('post', '/portal/lodging/assign', async (req, res) => {
+        // «Subir Excel con mi reparto» (2.36.68): the whole arrangement at once.
+        if (req.body && Array.isArray(req.body.moves)) return applyPortalMoves(req, res);
         const location = await resolvePortalLocation(req);
         if (!location) return res.status(401).json({ error: 'No token' });
         const { inscription_id, room_id: rawRoomId } = req.body || {};

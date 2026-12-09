@@ -47,6 +47,9 @@ export const normalizeSearch = (v: unknown): string =>
 export const compareRoomNumbers = (a: unknown, b: unknown): number =>
     String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true, sensitivity: 'base' });
 
+/** «Bebés sin cama» (2.36.44): an infant listed in a room takes no bed — they sleep with their mother (2.36.61). */
+export const takesNoBed = (a: LodgingAttendee | null | undefined): boolean => Number(a?.no_bed) === 1;
+
 /** The listed occupants of a room (defensive: a missing or malformed list is empty). */
 export const roomOccupants = (room: LodgingRoom | null | undefined): LodgingAttendee[] =>
     (Array.isArray(room?.occupants) ? room.occupants : []).filter((a): a is LodgingAttendee => !!a && typeof a === 'object');
@@ -112,10 +115,14 @@ export type RoomStats = {
     /** 0–100, for the capacity bar. */
     percent: number;
     occupancy: Occupancy;
+    /** Listed infants who take no bed («Bebés sin cama»): shown apart, never counted in `occupied` (2.36.61). */
+    infants: number;
 };
 
 export const roomStats = (room: LodgingRoom | null | undefined): RoomStats => {
-    const listed = roomOccupants(room).length;
+    const all = roomOccupants(room);
+    const infants = all.filter(takesNoBed).length;
+    const listed = all.length - infants;
     const capacity = count(room?.capacity);
     const occupied = count(room?.occupied, listed);
     const free = freeBeds(room);
@@ -128,6 +135,7 @@ export const roomStats = (room: LodgingRoom | null | undefined): RoomStats => {
         unlisted: Math.max(0, occupied - listed),
         percent: capacity > 0 ? Math.min(100, Math.round((occupied / capacity) * 100)) : (occupied > 0 ? 100 : 0),
         occupancy,
+        infants,
     };
 };
 
@@ -225,6 +233,26 @@ export const roomGender = (room: LodgingRoom | null | undefined): RoomGender => 
         if (k === 'M') m = true; else if (k === 'F') f = true;
     }
     return m && f ? 'mixed' : m ? 'M' : f ? 'F' : 'none';
+};
+
+/**
+ * Whom a room is for (2.36.72): the sex the administration set on it («Solo hombres» / «Solo mujeres»), else the sex
+ * of whoever sleeps there now, of ANY location («Hombres» / «Mujeres»: its free beds are for them), else a family
+ * («Mixta»), else nothing (an empty room without a set sex takes anyone).
+ */
+export type RoomSexHint = { sex: 'M' | 'F' | 'mixed'; fixed: boolean } | null;
+export const roomSexHint = (room: LodgingRoom | null | undefined): RoomSexHint => {
+    if (!room) return null;
+    if (room.sex === 'M' || room.sex === 'F') return { sex: room.sex, fixed: true };
+    // 2.36.74: a shared room keeps the sex of the arrangement (its class), whoever sleeps there now — the owner: «la hab
+    // de Ocaña compartida les sigue saliendo de mujeres» (another location had put two women in a room for men).
+    const locked = (room.shared?.lock || []).find((x) => x.field === 'gender');
+    const lk = locked ? genderKey(locked.value) : '';
+    if (lk === 'M' || lk === 'F') return { sex: lk, fixed: true };
+    const occ = room.occupants_sex;
+    if (occ === 'M' || occ === 'F' || occ === 'mixed') return { sex: occ, fixed: false };
+    const own = roomGender(room);
+    return own === 'none' ? null : { sex: own, fixed: false };
 };
 
 // ---------------------------------------------------------------------------------------------------

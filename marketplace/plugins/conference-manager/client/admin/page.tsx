@@ -20,7 +20,7 @@ import { qrSvg, qrPng } from "../lib/qr";
 import { parseGeo, GEO_MESSAGES, mapsUrl } from "../lib/geo";
 import { PlacePicker } from "./PlacePicker";
 import { buildXlsx, downloadXlsx } from "../lib/xlsx";
-import { availableColumns, defaultColumnKeys, filterRoster, buildRosterSheet, buildHotelReport, exportFilename, transportByPerson, withoutColumn } from "../lib/exports";
+import { availableColumns, defaultColumnKeys, restoreColumnKeys, filterRoster, buildRosterSheet, buildHotelReport, exportFilename, transportByPerson, withoutColumn } from "../lib/exports";
 import { StatCard } from "../../../../../frontend/src/components/ui/StatCard";
 import { ActionCard } from "../../../../../frontend/src/components/ui/ActionCard";
 import { Overlay } from "./Overlay";
@@ -29,15 +29,19 @@ import { canAutoFocus, LAYER } from "../lib/overlay";
 import { DECO_LAYER_CLASS, HERO_HEAD_CLASS, SHELL_CSS, STAT_GRID_CLASS } from "../lib/phoneLayout";
 import { capacityTotals } from "../lib/locationFilter";
 import { LocationsExcelModal } from "./LocationsExcel";
+import { LodgingExcelModal } from "./LodgingExcel";
 import { SectionPicker } from "./SectionPicker";
 import { WithdrawDeadlineSetting } from "./WithdrawDeadline";
+import { LodgingRevertSetting } from "./LodgingRevert";
 import { RegistrationClosesSetting, LocationRegistrationCloses } from "./RegistrationCloses";
 import { LocationName } from "./LocationName";
 // Lodging explorer (2.13.0) and the pure helpers it shares with this page (status meta, display
 // names, field values, {placeholder} filling) — they live in lib/lodgingView.ts so the explorer never
 // imports this file.
 import LodgingExplorer from "./LodgingExplorer";
+import { roomSexHint } from "../portal/lodgingView";
 import InfantsCard from "./InfantsCard";
+import UnlinkedMinorsCard from "./UnlinkedMinorsCard";
 import PreferredHotelsCard from "./PreferredHotelsCard";
 import { LODGING_STATUS_META, fillVars, filterReviewLocations, genderKey, hotelStats, searchLodging, lodgingStatusMeta, personDisplayName, indexOccupants, moveAdjustments, occupantLocationIds, reviewedLocationOf, reviewedLocationsAmong, runSummaryOf, sharedBedFree, lockMismatch, lockText, pinnedHere, needsLodging } from "../lib/lodgingView";
 // Staff & permissions (2.15.0): who sees which view and which controls (perms.tsx); «Equipo y permisos».
@@ -1024,8 +1028,7 @@ function ExcelExportModal({ conferenceId, slug, onClose }: { conferenceId: numbe
                 const all = new Set(availableColumns(f as any).filter(c => canBarcode || c.key !== 'reg_code').map(c => c.key));
                 let saved: any = null;
                 try { saved = JSON.parse(localStorage.getItem(storeKey) || 'null'); } catch { saved = null; }
-                const keys = Array.isArray(saved?.columns) ? saved.columns.filter((k: string) => all.has(k)) : [];
-                setSelected(keys.length ? keys : defaultColumnKeys(f as any).filter(k => all.has(k)));
+                setSelected(restoreColumnKeys(saved, defaultColumnKeys(f as any), all));
                 if (saved && typeof saved.barcode === 'boolean') setBarcode(saved.barcode);
             })
             .catch((e: any) => addToast(e?.message || 'Error', 'error'))
@@ -1050,7 +1053,7 @@ function ExcelExportModal({ conferenceId, slug, onClose }: { conferenceId: numbe
 
     const generate = async () => {
         if (!selected.length) { addToast(t('excel.columns.none') || 'Elige al menos una columna.', 'warning'); return; }
-        try { localStorage.setItem(storeKey, JSON.stringify({ columns: selected, barcode })); } catch { /* private mode */ }
+        try { localStorage.setItem(storeKey, JSON.stringify({ columns: selected, barcode, dayTime: true })); } catch { /* private mode */ }
         try {
             let images: Map<number, any> | null = null;
             if (barcode && canBarcode) {
@@ -2317,6 +2320,8 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
     const canManage = perms.can('lodging', 'manage');
     const canExcel = perms.can('reports');
     const [reportBusy, setReportBusy] = useState<number | 'all' | null>(null);
+    // «Excel de hospedaje» (2.36.67): who sleeps where, with the columns the admin picks.
+    const [showLodgingExcel, setShowLodgingExcel] = useState(false);
     const hotelReport = async (hotelId: number | null) => {
         setReportBusy(hotelId ?? 'all');
         try { await downloadHotelReport(conferenceId, lodgingConf?.slug, hotelId, perms.can('inscriptions')); }
@@ -2652,6 +2657,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
         <div className="space-y-10 animate-in fade-in duration-500">
             <ReadOnlyNotice section="lodging" />
             {showPlan && <LodgingPlan conferenceId={conferenceId} hotels={hotels} onClose={() => setShowPlan(false)} onApplied={() => { fetchHotels(true); fetchPeople(); }} />}
+            {showLodgingExcel && <LodgingExcelModal conferenceId={conferenceId} slug={lodgingConf?.slug} onClose={() => setShowLodgingExcel(false)} />}
             <div className="flex flex-wrap items-center justify-between gap-4 bg-gray-50/50 p-5 sm:p-8 rounded-[32px] border-2 border-white shadow-sm">
                 <div className="min-w-0">
                     <h2 className="text-3xl font-black text-gray-900 italic tracking-tighter">{t('hotels.and.rooms')}</h2>
@@ -2664,6 +2670,14 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                     className="bg-white border-2 border-gray-100 text-emerald-700 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-emerald-500 transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                     <i className={`fa-solid ${reportBusy === 'all' ? 'fa-spinner animate-spin' : 'fa-file-excel'} text-[10px]`}></i> {t('excel.hotels') || 'Reporte de hoteles (Excel)'}
+                </button>}
+                {canExcel && <button
+                    type="button"
+                    onClick={() => setShowLodgingExcel(true)}
+                    className="bg-white border-2 border-gray-100 text-emerald-700 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-emerald-500 transition-all flex items-center gap-2"
+                    data-testid="lodging-excel-open"
+                >
+                    <i className="fa-solid fa-file-excel text-[10px]"></i> {tx('lodgingx.open', 'Excel de hospedaje')}
                 </button>}
                 {canManage && hotels.length > 0 && <button
                     onClick={() => setShowPlan(true)}
@@ -4978,6 +4992,23 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                 <div className="min-w-0">
                                                                     <div className="font-black text-sm text-gray-900 italic tracking-tighter truncate">{room.room_number}</div>
                                                                     <div className="text-[9px] text-gray-400 font-bold uppercase tracking-widest truncate">{room.hotel_name}</div>
+                                                                    {/* 2.36.76: shared or not, and whom the room is for — as the coordinator saw it. */}
+                                                                    {(() => {
+                                                                        const h = roomSexHint(room);
+                                                                        const sexText = !h ? '' : h.sex === 'mixed' ? 'Mixta (familia)' : `${h.fixed ? 'Solo ' : ''}${h.sex === 'F' ? (h.fixed ? 'mujeres' : 'Mujeres') : (h.fixed ? 'hombres' : 'Hombres')}`;
+                                                                        if (!room.shared && !sexText && !(Number(room.free_beds) > 0)) return null;
+                                                                        return (
+                                                                            <div className="flex flex-wrap gap-1 mt-1" data-review-room-tags="">
+                                                                                {room.shared && <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[9px] font-black uppercase tracking-widest" title="Compartida con otras localidades: estas son las camas de la localidad">
+                                                                                    <i className="fa-solid fa-people-arrows mr-1" aria-hidden="true"></i>Compartida · {room.shared.beds} de {room.shared.room_capacity} camas</span>}
+                                                                                {sexText && <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest ${h.sex === 'F' ? 'bg-pink-50 text-pink-700' : h.sex === 'M' ? 'bg-blue-50 text-blue-700' : 'bg-indigo-50 text-indigo-700'}`}
+                                                                                    title={h.fixed ? 'Sexo asignado a la habitación' : 'Según quién duerme hoy en la habitación (todas las localidades)'}>
+                                                                                    <i className={`fa-solid ${h.sex === 'F' ? 'fa-venus' : h.sex === 'M' ? 'fa-mars' : 'fa-venus-mars'} mr-1`} aria-hidden="true"></i>{sexText}</span>}
+                                                                                {Number(room.free_beds) > 0 && <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[9px] font-black uppercase tracking-widest" data-review-free-beds={room.free_beds}>
+                                                                                    <i className="fa-solid fa-bed mr-1" aria-hidden="true"></i>{Number(room.free_beds) === 1 ? '1 cama libre' : `${room.free_beds} camas libres`}</span>}
+                                                                            </div>
+                                                                        );
+                                                                    })()}
                                                                 </div>
                                                                 <span className={`text-xs font-black whitespace-nowrap ${over ? 'text-rose-600' : 'text-gray-700'}`}>{room.occupied || 0}<span className="text-gray-300">/</span>{room.capacity}</span>
                                                             </div>
@@ -4985,13 +5016,18 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                 <p className="text-[10px] text-gray-300 italic">{t('lodging.room.empty') || 'Vacía'}</p>
                                                             ) : (
                                                                 <ul className="space-y-1">
-                                                                    {room.occupants.map((p: any) => (
-                                                                        <li key={p.id} className="text-xs text-gray-700 flex items-center gap-2">
+                                                                    {room.occupants.map((p: any) => {
+                                                                        const hint = roomSexHint(room);
+                                                                        const wrong = !!(hint && hint.fixed && (hint.sex === 'M' || hint.sex === 'F') && genderKey(p.gender) && genderKey(p.gender) !== hint.sex && !p.no_bed);
+                                                                        return (
+                                                                        <li key={p.id} className={`text-xs flex items-center gap-2 ${wrong ? 'text-rose-700 font-bold' : 'text-gray-700'}`} data-review-wrong-sex={wrong ? '' : undefined}>
                                                                             <i className={`fa-solid ${genderKey(p.gender) === 'F' ? 'fa-venus text-pink-400' : genderKey(p.gender) === 'M' ? 'fa-mars text-blue-400' : 'fa-user text-gray-300'} text-[9px]`}></i>
                                                                             <span className="truncate">{occupantName(p)}</span>
+                                                                            {wrong && <span className="text-[8px] font-black uppercase tracking-widest text-rose-600 bg-rose-50 px-1.5 rounded">No es para {genderKey(p.gender) === 'F' ? 'mujeres' : 'hombres'}</span>}
                                                                             {p.family_group && <span className="text-[8px] font-black uppercase tracking-widest text-indigo-500 bg-indigo-50 px-1.5 rounded">{p.family_group}</span>}
                                                                         </li>
-                                                                    ))}
+                                                                        );
+                                                                    })}
                                                                 </ul>
                                                             )}
                                                         </div>
@@ -5000,6 +5036,34 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                             </div>
                                         )}
                                     </div>
+
+                                    {/* 2.36.77: where the location's free beds are — the owner: «me sale quién está sin cama pero no cuál es
+                                        la habitación que tiene la cama que no están ocupando». */}
+                                    {(() => {
+                                        const free = review.rooms.filter((r: any) => Number(r.free_beds) > 0);
+                                        const n = free.reduce((a: number, r: any) => a + Number(r.free_beds), 0);
+                                        return (
+                                            <div data-review-free-rooms="">
+                                                <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">Camas libres de la localidad ({n})</h4>
+                                                {free.length === 0 ? (
+                                                    <p className="text-xs text-gray-500 font-medium">Todas las camas de la localidad están ocupadas.</p>
+                                                ) : (
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {free.map((r: any) => {
+                                                            const h = roomSexHint(r);
+                                                            const sx = !h || h.sex === 'mixed' ? '' : h.sex === 'F' ? (h.fixed ? ' · solo mujeres' : ' · mujeres') : (h.fixed ? ' · solo hombres' : ' · hombres');
+                                                            return (
+                                                                <span key={r.id} className="px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-gray-800">
+                                                                    <i className="fa-solid fa-bed text-amber-500 mr-1.5" aria-hidden="true"></i>
+                                                                    {r.hotel_name} · {r.room_number} · {Number(r.free_beds) === 1 ? '1 libre' : `${r.free_beds} libres`}{r.shared ? ' · compartida' : ''}{sx}
+                                                                </span>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
 
                                     {/* Unassigned */}
                                     <div>
@@ -5106,6 +5170,10 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
     // Hospedaje › gestionar = run / reset the engine, edit its rules, and move people in the explorer
     // (drag & drop and pickers); «ver» explores who sleeps where without changing anything.
     const canManage = usePerms().can('lodging', 'manage');
+    // «Excel de hospedaje» (2.36.67): who sleeps where, with the columns the admin picks (Reportes permission).
+    const canExcel = usePerms().can('reports');
+    const [showLodgingExcel, setShowLodgingExcel] = useState(false);
+    const { currentConference: assignConf } = useConference();
     // «Ajustar en Asignación» from the review board (2.36.27): the explorer below, filtered by that locality.
     const [reviewFocus, setReviewFocus] = useState<{ locationId: number } | null>(null);
     const [rules, setRules] = useState<AssignmentRule[]>([]);
@@ -5373,6 +5441,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
             <ReadOnlyNotice section="lodging" />
             {showPlan && <LodgingPlan conferenceId={conferenceId} hotels={hotels} onClose={() => setShowPlan(false)} onApplied={() => loadData(true)} />}
             {showReset && <ResetAssignmentsDialog conferenceId={conferenceId} onClose={() => setShowReset(false)} onDone={afterReset} />}
+            {showLodgingExcel && <LodgingExcelModal conferenceId={conferenceId} slug={assignConf?.slug} onClose={() => setShowLodgingExcel(false)} />}
             {/* Premium Header & Summary */}
             <div className="relative overflow-hidden bg-white rounded-3xl p-8 border border-gray-100 shadow-xl shadow-gray-100/50">
                 <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-indigo-50/50 rounded-full blur-3xl"></div>
@@ -5407,8 +5476,16 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
                         </div>
                     </div>
 
-                    {canManage && <div className="flex flex-wrap items-center gap-4">
-                        {hotels.length > 0 && <button
+                    {(canManage || canExcel) && <div className="flex flex-wrap items-center gap-4">
+                        {canExcel && <button
+                            type="button"
+                            onClick={() => setShowLodgingExcel(true)}
+                            className="px-6 py-4 bg-white text-emerald-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border-2 border-gray-100 hover:border-emerald-500 transition-all flex items-center gap-2"
+                            data-testid="lodging-excel-open"
+                        >
+                            <i className="fa-solid fa-file-excel text-[10px]"></i> {tx('lodgingx.open', 'Excel de hospedaje')}
+                        </button>}
+                        {canManage && <>{hotels.length > 0 && <button
                             type="button"
                             onClick={() => setShowPlan(true)}
                             className="px-6 py-4 bg-white text-blue-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border-2 border-gray-100 hover:border-blue-500 transition-all flex items-center gap-2"
@@ -5433,7 +5510,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
                         >
                             {running ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-play text-[8px]"></i>}
                             {t('run.auto.assignment')}
-                        </button>
+                        </button></>}
                     </div>}
                 </div>
             </div>
@@ -5525,6 +5602,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
 
             {/* «Bebés sin cama» (2.36.44): the setting and where each infant sleeps. */}
             <InfantsCard conferenceId={conferenceId} canManage={canManage} refreshKey={inscriptions} onChanged={() => loadData(true)} />
+            <UnlinkedMinorsCard conferenceId={conferenceId} refreshKey={inscriptions} />
 
             {/* «Hotel preferido» (2.36.53): a location's hotel first, without reserving rooms. */}
             <PreferredHotelsCard conferenceId={conferenceId} canManage={canManage} hotels={hotels} locations={locations}
@@ -6112,6 +6190,9 @@ function LocationsPage({ conferenceId }: { conferenceId: number }) {
 
             {/* 2.36.6: until when the coordinators may withdraw their people's registrations from the portal. */}
             <WithdrawDeadlineSetting conferenceId={conferenceId} value={(conference as any)?.withdraw_until} canEdit={canDeadline} tx={tx} addToast={addToast} onSaved={loadLocations} />
+
+            {/* 2.36.73: at the closing, a location that did not send goes back to the suggested arrangement. */}
+            <LodgingRevertSetting conferenceId={conferenceId} conference={conference} locations={locations} canEdit={canDeadline} tx={tx} addToast={addToast} onSaved={loadLocations} />
 
             <div className="flex flex-wrap items-center justify-between gap-4 bg-gray-50/50 p-5 sm:p-8 rounded-[32px] border-2 border-white shadow-sm">
                 <div className="min-w-0">

@@ -132,3 +132,21 @@ test('the coordinator cannot move an infant: they go with their carer', async ()
     await route.handler({ params: {}, query: {}, body: { inscription_id: baby, room_id: r1 }, headers: { 'x-portal-token': token }, cookies: {}, user: null }, res);
     assert.strictEqual(res.statusCode, 409, JSON.stringify(res._body));
 });
+
+test('a location\'s view of a SHARED room counts no bed for an infant: mother + baby in its share of 1 is 1 / 1 (2.36.61)', async () => {
+    const w = await world();
+    const luna = ok(await w.p.call('post', '/hotels', { body: { conference_id: w.cid, name: 'Hotel Luna' } })).id as number;
+    const r1 = ok(await w.p.call('post', '/rooms', { body: { hotel_id: luna, room_number: '1', capacity: 3 } })).id as number;
+    w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 1, 'manual')`, r1, w.norte);
+    const mom = await w.person('Ana', 'F', 30, 'Familia A');
+    const baby = await w.person('Bebé', 'F', 1, 'Familia A');
+    ok(await w.p.call('put', '/assignment/infants', { body: { conference_id: w.cid, age: 3 } }), 'setting');
+    w.p.exec(`UPDATE ${T('inscriptions')} SET room_id = ? WHERE id IN (?, ?)`, r1, mom, baby);
+    ok(await w.p.call('get', '/assignment/infants?conference_id=' + w.cid), 'sync');
+    assert.strictEqual(w.p.one(`SELECT no_bed FROM ${T('inscriptions')} WHERE id = ?`, baby).no_bed, 1);
+    const view = ok(await w.p.call('get', `/locations/${w.norte}/lodging`), 'lodging');
+    const room = view.rooms.find((r: any) => r.id === r1);
+    assert.strictEqual(room.occupied, 1, 'the baby takes no bed of the share');
+    assert.strictEqual(room.capacity, 1);
+    assert.deepStrictEqual(room.occupants.map((o: any) => [o.id, Number(o.no_bed)]).sort(), [[mom, 0], [baby, 1]].sort());
+});

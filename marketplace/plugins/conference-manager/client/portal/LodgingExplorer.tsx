@@ -61,6 +61,7 @@ import {
     genderKey,
     lockLabel,
     genderLabel,
+    roomSexHint,
     groupRoomsByHotel,
     hotelStats,
     isTypingTarget,
@@ -82,6 +83,7 @@ import {
     roomPhrase,
     roomPickerView,
     roomStats,
+    takesNoBed,
     type AssignCandidate,
     type ExplorerNav,
     type GenderFilter,
@@ -258,11 +260,15 @@ const occupancyWord = (st: RoomStats): string => {
 const unlistedLine = (n: number): string =>
     (n === 1 ? '1 cama ocupada por alguien que no aparece en tu lista' : `${n} camas ocupadas por personas que no aparecen en tu lista`);
 
+// 2.36.72: the room's set sex, else who sleeps there now of ANY location — also when the coordinator emptied it or
+// shares it — so its free beds say whom they are for.
 function RoomGenderBadge({ room }: { room: LodgingRoom }) {
-    const g = roomGender(room);
-    if (g === 'none') return null;
-    if (g === 'mixed') return <Badge tone="gray" size="xs" icon="fa-venus-mars">Mixta</Badge>;
-    return <Badge tone={g === 'F' ? 'rose' : 'blue'} size="xs" icon={g === 'F' ? 'fa-venus' : 'fa-mars'}>{g === 'F' ? 'Mujeres' : 'Hombres'}</Badge>;
+    const h = roomSexHint(room);
+    if (!h) return null;
+    if (h.sex === 'mixed') return <Badge tone="gray" size="xs" icon="fa-venus-mars">Mixta</Badge>;
+    const word = h.sex === 'F' ? 'Mujeres' : 'Hombres';
+    const title = h.fixed ? `Habitación solo para ${word.toLowerCase()}.` : `Hoy duermen ${word.toLowerCase()}: sus camas libres son para ${word.toLowerCase()}.`;
+    return <span title={title}><Badge tone={h.sex === 'F' ? 'rose' : 'blue'} size="xs" icon={h.sex === 'F' ? 'fa-venus' : 'fa-mars'}>{h.fixed ? `Solo ${word.toLowerCase()}` : word}</Badge></span>;
 }
 
 function FamilyBadge({ room }: { room: LodgingRoom }) {
@@ -472,6 +478,7 @@ function RoomCard({ room, canDrag, draggingId, chipDragProps, dropProps, ring, o
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                     <span className={cx("text-sm font-black", st.occupancy === 'full' ? 'text-rose-600' : 'text-gray-900')}>{st.occupied}<span className="text-gray-400">/</span>{st.capacity}</span>
+                    {st.infants > 0 && <span className="text-xs font-bold text-sky-700 whitespace-nowrap" data-room-infants={st.infants} title="Bebés sin cama en esta habitación"><i className="fa-solid fa-baby text-[11px]" aria-hidden="true"></i> +{st.infants}</span>}
                     <i className="fa-solid fa-chevron-right text-xs text-gray-300" aria-hidden="true"></i>
                 </div>
             </div>
@@ -492,6 +499,7 @@ function RoomCard({ room, canDrag, draggingId, chipDragProps, dropProps, ring, o
                         {/* The family group under the name, not beside it: a narrow card keeps the whole name readable. */}
                         <span className="min-w-0 flex-1">
                             <span className="block text-sm font-bold text-gray-900 break-words">{attendeeName(a)}</span>
+                            {takesNoBed(a) && <span className="block text-[11px] font-bold text-sky-700 mt-0.5" data-occupant-infant=""><i className="fa-solid fa-baby mr-1" aria-hidden="true"></i>Bebé · sin cama</span>}
                             {a.family_group ? <span className="block text-[11px] font-bold text-amber-700 break-words mt-0.5">Grupo familiar: {String(a.family_group)}</span> : null}
                         </span>
                     </li>
@@ -626,6 +634,11 @@ function OccupantCard({ attendee, fields, editable, busy, canDrag, dragging, chi
                         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-gray-50 border border-gray-100 text-xs font-bold text-gray-600" data-testid="lodging-occupant-gender">
                             <GenderDot gender={attendee.gender} decorative />{gender || 'Género sin indicar'}
                         </span>
+                        )}
+                        {takesNoBed(attendee) && (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-50 border border-sky-100 text-xs font-bold text-sky-800" data-occupant-infant="" title="No ocupa cama: va en la habitación de su mamá">
+                                <i className="fa-solid fa-baby text-[10px]" aria-hidden="true"></i>Bebé · sin cama
+                            </span>
                         )}
                         {Number(attendee.room_locked) ? (
                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800" data-occupant-pinned="">
@@ -777,7 +790,7 @@ function RoomView({ hotel, room, fields, editable, busy, canDrag, draggingId, ch
                 <div className="space-y-2">
                     <div className="flex items-end justify-between gap-3">
                         <span className={cx("text-xs font-black uppercase tracking-widest", st.occupancy === 'full' ? 'text-rose-600' : 'text-gray-500')}>{occupancyWord(st)}</span>
-                        <span className="text-sm font-black text-gray-900">{st.occupied} / {st.capacity} camas ocupadas</span>
+                        <span className="text-sm font-black text-gray-900">{st.occupied} / {st.capacity} camas ocupadas{st.infants > 0 && <span className="text-sky-700" data-room-infants-line=""> · + {st.infants} {st.infants === 1 ? 'bebé' : 'bebés'} sin cama</span>}</span>
                     </div>
                     <CapacityBar percent={st.percent} tone={occupancyTone(st)} label={`${st.occupied} de ${st.capacity} camas ocupadas`} />
                 </div>
