@@ -100,3 +100,54 @@ test('going back never overfills a room, never moves someone fixed by the admini
     assert.strictEqual(p.one(`SELECT room_id FROM ${T('inscriptions')} WHERE id = ?`, bea).room_id, a);
     void sur;
 });
+
+async function portal(p: any, method: string, url: string, token: string, body: any = {}) {
+    const r = p.routes.find((x: any) => x.method === method && x.path === url);
+    if (!r) throw new Error(`no portal route ${method} ${url}`);
+    const res: any = {
+        statusCode: 200, _body: undefined,
+        status(c: number) { this.statusCode = c; return this; },
+        json(x: any) { this._body = JSON.parse(JSON.stringify(x)); return this; },
+        cookie() { return this; }, clearCookie() { return this; }, setHeader() { return this; },
+    };
+    await r.handler({ params: {}, query: {}, body, headers: { 'x-portal-token': token }, cookies: {}, user: null }, res);
+    return { status: res.statusCode, body: res._body };
+}
+
+test('a coordinator never puts someone of the other sex in a shared room — with its people there, or after they left', async () => {
+    const p = await bootPlugin({ quiet: true });
+    const cid = ok(await p.call('post', '/create', { body: { name: 'Congreso', slug: 'shared-sex' } })).id as number;
+    for (const template of ['first_name', 'gender', 'age']) ok(await p.call('post', '/fields', { body: { conference_id: cid, template } }), template);
+    ok(await p.call('post', '/publish', { body: { conference_id: cid, published: true } }));
+    p.exec(`INSERT INTO ${T('assignment_rules')} (conference_id, name, type, enabled, priority, config, params, hard) VALUES (?, 'Separar por género', 'separate_by', 1, 20, 'gender', '{}', 1)`, cid);
+    const norte = ok(await p.call('post', '/locations', { body: { conference_id: cid, name: 'Norte', capacity: 50 } })).id as number;
+    const sur = ok(await p.call('post', '/locations', { body: { conference_id: cid, name: 'Sur', capacity: 50 } })).id as number;
+    const sol = ok(await p.call('post', '/hotels', { body: { conference_id: cid, name: 'Hotel Sol' } })).id as number;
+    const room = async (n: string) => ok(await p.call('post', '/rooms', { body: { hotel_id: sol, room_number: n, capacity: 4, gender: 'Mixed' } })).id as number;
+    const s1 = await room('S1'), s2 = await room('S2');
+    for (const r of [s1, s2]) ok(await p.call('put', `/rooms/${r}/beds`, { body: { shares: [{ location_id: norte, beds: 2 }, { location_id: sur, beds: 2 }] } }), 'split');
+    const person = async (first_name: string, gender: string, location_id: number) =>
+        ok(await p.call('post', '/inscriptions', { body: { conference_id: cid, first_name, gender, age: 30, location_id } }), first_name).id as number;
+    const leo = await person('Leo', 'M', norte), max = await person('Max', 'M', norte);
+    const eva = await person('Eva', 'F', sur), sam = await person('Sam', 'M', sur);
+    ok(await p.call('post', `/inscriptions/${leo}/assign`, { body: { room_id: s1 } }));
+    ok(await p.call('post', `/inscriptions/${max}/assign`, { body: { room_id: s2 } }));
+    ok(await p.call('put', `/${cid}`, { body: { lodging_suggest_save: true } }));
+    assert.match(String(p.one(`SELECT share_lock FROM ${T('rooms')} WHERE id = ?`, s2).share_lock), /"value":"M"/, 'the suggestion gives the shared room its sex');
+
+    const code = p.one(`SELECT code FROM ${T('locations')} WHERE id = ?`, sur).code;
+    const token = ok(await p.call('post', '/portal/login', { anonymous: true, body: { location_id: sur, code } })).token as string;
+    // Norte's man sleeps in S1: Sur cannot put a woman there, can put a man.
+    const no = await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: eva, room_id: s1 });
+    assert.strictEqual(no.status, 409, JSON.stringify(no.body));
+    assert.match(no.body.error, /duermen hombres/);
+    ok(await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: sam, room_id: s1 }), 'a man fits');
+    // Norte's man leaves S2 (the admin moves him): the room stays for men.
+    p.exec(`UPDATE ${T('inscriptions')} SET room_id = NULL WHERE id = ?`, max);
+    const still = await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: eva, room_id: s2 });
+    assert.strictEqual(still.status, 409, JSON.stringify(still.body));
+    // The Excel upload is held the same way.
+    const bulk = await portal(p, 'post', '/portal/lodging/assign', token, { moves: [{ id: eva, room_id: s1 }] });
+    assert.notStrictEqual(bulk.status, 200, JSON.stringify(bulk.body));
+    assert.strictEqual(p.one(`SELECT room_id FROM ${T('inscriptions')} WHERE id = ?`, eva).room_id, null);
+});

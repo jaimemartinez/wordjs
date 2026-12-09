@@ -1896,9 +1896,25 @@ exports.init = async function (wordjs) {
     }
     // A placement into a shared room whose class is fixed: 409 when the person has another value.
     async function assertShareLock(room, person, conferenceId, { admin = false } = {}) {
-        if (!room || room.location_id != null || !room.share_lock) return;
+        if (!room || room.location_id != null) return;
         const shares = (await sharesByRoom([room.id])).get(Number(room.id)) || [];
-        const lock = shareLockOf(room, shares, await shareLockFields(conferenceId));
+        if (!shares.length) return;
+        const lockFields = await shareLockFields(conferenceId);
+        // 2.36.73 (the owner, on a coordinator who put two women in a room shared with another location's men: «nunca
+        // debió haber podido hacer eso»): a coordinator places in a shared room only someone of the sex of the people
+        // of the OTHER locations who sleep there now — with or without a class written on the room. The admin decides.
+        if (!admin && lockFields.has('gender')) {
+            const mine = sexOfText(person && person.gender);
+            const others = mine ? await db.all(
+                `SELECT gender FROM ${T.inscriptions} WHERE room_id = ? AND id <> ? AND status <> 'cancelled' AND ${BED_SQL('')} AND COALESCE(location_id, 0) <> ?`,
+                [room.id, Number(person.id) || 0, Number(person.location_id) || 0]) : [];
+            const theirs = others.map(o => sexOfText(o.gender)).find(x => x && x !== mine);
+            if (theirs) {
+                throw httpError(409, `Esta habitación es compartida con otra localidad y allí duermen ${theirs === 'F' ? 'mujeres' : 'hombres'}; esta persona es ${mine === 'F' ? 'mujer' : 'hombre'}. Elige otra habitación.`);
+            }
+        }
+        if (!room.share_lock) return;
+        const lock = shareLockOf(room, shares, lockFields);
         const p = { ...person, custom_data: parseCd(person.custom_data) };
         const bad = lock.find(x => !lockAllows([x], p));
         if (!bad) return;
@@ -11236,6 +11252,21 @@ exports.init = async function (wordjs) {
         await db.run(`DELETE FROM ${T.lodgingSuggested} WHERE conference_id = ?`, [conferenceId]);
         const rows = await db.all(`SELECT id, room_id FROM ${T.inscriptions} WHERE conference_id = ? AND status <> 'cancelled'`, [conferenceId]);
         for (const r of rows) await db.run(`INSERT INTO ${T.lodgingSuggested} (conference_id, inscription_id, room_id) VALUES (?, ?, ?)`, [conferenceId, r.id, r.room_id == null ? null : r.room_id]);
+        // Each shared room keeps the sex the suggestion gave it (its class, as «Sugerir reparto» writes it): from then on
+        // no coordinator puts there anyone of the other sex, even after its people leave. A room of a family (both
+        // sexes) or empty gets none; a class already written stays.
+        if ((await shareLockFields(conferenceId)).has('gender')) {
+            const shared = await db.all(
+                `SELECT r.id FROM ${T.rooms} r JOIN ${T.hotels} h ON h.id = r.hotel_id
+                 WHERE h.conference_id = ? AND r.location_id IS NULL AND r.share_lock IS NULL AND r.id IN (SELECT room_id FROM ${T.roomBeds})`, [conferenceId]);
+            for (const r of shared) {
+                const here = await db.all(`SELECT gender FROM ${T.inscriptions} WHERE room_id = ? AND status <> 'cancelled' AND ${BED_SQL('')}`, [r.id]);
+                const sexes = new Set(here.map(x => sexOfText(x.gender)));
+                if (sexes.size !== 1 || sexes.has(null)) continue;
+                const value = String(here[0].gender).trim();
+                await db.run(`UPDATE ${T.rooms} SET share_lock = ? WHERE id = ? AND share_lock IS NULL`, [JSON.stringify([{ field: 'gender', value }]), r.id]);
+            }
+        }
         const at = utcStamp();
         await db.run(`UPDATE ${T.conferences} SET lodging_suggested_at = ? WHERE id = ?`, [at, conferenceId]);
         await db.run(`UPDATE ${T.locations} SET lodging_reverted_at = NULL, lodging_reverted_moves = NULL WHERE conference_id = ?`, [conferenceId]);
