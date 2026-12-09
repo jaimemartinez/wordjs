@@ -163,4 +163,10 @@ test('a coordinator never puts someone of the other sex in a shared room — wit
     const no3 = await portal(p, 'post', '/portal/lodging/assign', token, { inscription_id: eva, room_id: s3 });
     assert.strictEqual(no3.status, 409, JSON.stringify(no3.body));
     assert.match(no3.body.error, /duermen hombres/);
+    // 2.36.76: the admin's review of a location shows each room shared or not and its sex, as the coordinator sees it.
+    const review = ok(await p.call('get', `/locations/${sur}/lodging`));
+    const r2: any = review.rooms.find((r: any) => r.id === s2);
+    assert.deepStrictEqual(r2.shared && r2.shared.lock, [{ field: 'gender', value: 'M' }]);
+    assert.strictEqual(r2.shared.beds, 2);
+    assert.strictEqual(r2.occupants_sex, 'mixed');
 });

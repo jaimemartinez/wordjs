@@ -39,6 +39,7 @@ import { LocationName } from "./LocationName";
 // names, field values, {placeholder} filling) — they live in lib/lodgingView.ts so the explorer never
 // imports this file.
 import LodgingExplorer from "./LodgingExplorer";
+import { roomSexHint } from "../portal/lodgingView";
 import InfantsCard from "./InfantsCard";
 import UnlinkedMinorsCard from "./UnlinkedMinorsCard";
 import PreferredHotelsCard from "./PreferredHotelsCard";
@@ -4991,6 +4992,21 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                 <div className="min-w-0">
                                                                     <div className="font-black text-sm text-gray-900 italic tracking-tighter truncate">{room.room_number}</div>
                                                                     <div className="text-[9px] text-gray-400 font-bold uppercase tracking-widest truncate">{room.hotel_name}</div>
+                                                                    {/* 2.36.76: shared or not, and whom the room is for — as the coordinator saw it. */}
+                                                                    {(() => {
+                                                                        const h = roomSexHint(room);
+                                                                        const sexText = !h ? '' : h.sex === 'mixed' ? 'Mixta (familia)' : `${h.fixed ? 'Solo ' : ''}${h.sex === 'F' ? (h.fixed ? 'mujeres' : 'Mujeres') : (h.fixed ? 'hombres' : 'Hombres')}`;
+                                                                        if (!room.shared && !sexText) return null;
+                                                                        return (
+                                                                            <div className="flex flex-wrap gap-1 mt-1" data-review-room-tags="">
+                                                                                {room.shared && <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[9px] font-black uppercase tracking-widest" title="Compartida con otras localidades: estas son las camas de la localidad">
+                                                                                    <i className="fa-solid fa-people-arrows mr-1" aria-hidden="true"></i>Compartida · {room.shared.beds} de {room.shared.room_capacity} camas</span>}
+                                                                                {sexText && <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest ${h.sex === 'F' ? 'bg-pink-50 text-pink-700' : h.sex === 'M' ? 'bg-blue-50 text-blue-700' : 'bg-indigo-50 text-indigo-700'}`}
+                                                                                    title={h.fixed ? 'Sexo asignado a la habitación' : 'Según quién duerme hoy en la habitación (todas las localidades)'}>
+                                                                                    <i className={`fa-solid ${h.sex === 'F' ? 'fa-venus' : h.sex === 'M' ? 'fa-mars' : 'fa-venus-mars'} mr-1`} aria-hidden="true"></i>{sexText}</span>}
+                                                                            </div>
+                                                                        );
+                                                                    })()}
                                                                 </div>
                                                                 <span className={`text-xs font-black whitespace-nowrap ${over ? 'text-rose-600' : 'text-gray-700'}`}>{room.occupied || 0}<span className="text-gray-300">/</span>{room.capacity}</span>
                                                             </div>
@@ -4998,13 +5014,18 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                 <p className="text-[10px] text-gray-300 italic">{t('lodging.room.empty') || 'Vacía'}</p>
                                                             ) : (
                                                                 <ul className="space-y-1">
-                                                                    {room.occupants.map((p: any) => (
-                                                                        <li key={p.id} className="text-xs text-gray-700 flex items-center gap-2">
+                                                                    {room.occupants.map((p: any) => {
+                                                                        const hint = roomSexHint(room);
+                                                                        const wrong = !!(hint && hint.fixed && (hint.sex === 'M' || hint.sex === 'F') && genderKey(p.gender) && genderKey(p.gender) !== hint.sex && !p.no_bed);
+                                                                        return (
+                                                                        <li key={p.id} className={`text-xs flex items-center gap-2 ${wrong ? 'text-rose-700 font-bold' : 'text-gray-700'}`} data-review-wrong-sex={wrong ? '' : undefined}>
                                                                             <i className={`fa-solid ${genderKey(p.gender) === 'F' ? 'fa-venus text-pink-400' : genderKey(p.gender) === 'M' ? 'fa-mars text-blue-400' : 'fa-user text-gray-300'} text-[9px]`}></i>
                                                                             <span className="truncate">{occupantName(p)}</span>
+                                                                            {wrong && <span className="text-[8px] font-black uppercase tracking-widest text-rose-600 bg-rose-50 px-1.5 rounded">No es para {genderKey(p.gender) === 'F' ? 'mujeres' : 'hombres'}</span>}
                                                                             {p.family_group && <span className="text-[8px] font-black uppercase tracking-widest text-indigo-500 bg-indigo-50 px-1.5 rounded">{p.family_group}</span>}
                                                                         </li>
-                                                                    ))}
+                                                                        );
+                                                                    })}
                                                                 </ul>
                                                             )}
                                                         </div>
