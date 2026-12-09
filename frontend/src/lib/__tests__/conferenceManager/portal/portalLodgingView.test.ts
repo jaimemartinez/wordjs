@@ -644,4 +644,12 @@ describe("roomSexHint", () => {
         expect(roomOptionLabel(house, all)).toBe("Casa Hna Ana · Hab · 2 camas · Mujeres");
         expect(roomOptionLabel(empty, all)).toBe("Hotel Sol · E · 2 camas");
     });
+    // 2.36.74: «la hab de Ocaña compartida les sigue saliendo de mujeres» — the room is for men, two women of another
+    // location sleep there now: the class of the shared room wins.
+    it("a shared room's class wins over who sleeps there now", async () => {
+        const { roomSexHint } = await import("../../../../../../marketplace/plugins/conference-manager/client/portal/lodgingView");
+        const room = { id: 6, hotel_name: "Continental", room_number: "4-8", capacity: 2, sex: null, occupants_sex: "F", occupants: [],
+            shared: { beds: 2, room_capacity: 4, lock: [{ field: "gender", value: "M" }] } } as unknown as LodgingRoom;
+        expect(roomSexHint(room)).toEqual({ sex: "M", fixed: true });
+    });
 });

@@ -244,6 +244,11 @@ export type RoomSexHint = { sex: 'M' | 'F' | 'mixed'; fixed: boolean } | null;
 export const roomSexHint = (room: LodgingRoom | null | undefined): RoomSexHint => {
     if (!room) return null;
     if (room.sex === 'M' || room.sex === 'F') return { sex: room.sex, fixed: true };
+    // 2.36.74: a shared room keeps the sex of the arrangement (its class), whoever sleeps there now — the owner: «la hab
+    // de Ocaña compartida les sigue saliendo de mujeres» (another location had put two women in a room for men).
+    const locked = (room.shared?.lock || []).find((x) => x.field === 'gender');
+    const lk = locked ? genderKey(locked.value) : '';
+    if (lk === 'M' || lk === 'F') return { sex: lk, fixed: true };
     const occ = room.occupants_sex;
     if (occ === 'M' || occ === 'F' || occ === 'mixed') return { sex: occ, fixed: false };
     const own = roomGender(room);
