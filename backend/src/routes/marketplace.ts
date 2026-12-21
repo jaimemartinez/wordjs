@@ -106,6 +106,14 @@ const MAX_SOURCES = 12;
 const OFFICIAL_CATALOG_PUBLIC_KEY = '';
 // Test seam only (see __setOfficialCatalogKeyForTests): null = use the embedded constant.
 let officialCatalogKeyOverride: string | null = null;
+
+/** Drop trailing slashes in one linear pass (`/\/+$/` backtracks quadratically on a long run of them). */
+function trimTrailingSlashes(s: string): string {
+    let end = s.length;
+    while (end > 0 && s.charCodeAt(end - 1) === 47 /* / */) end--;
+    return s.slice(0, end);
+}
+
 function officialCatalogKey(): string {
     return officialCatalogKeyOverride !== null ? officialCatalogKeyOverride : OFFICIAL_CATALOG_PUBLIC_KEY;
 }
@@ -1173,7 +1181,7 @@ router.put('/sources', authenticate, isAdmin, asyncHandler(async (req: Request, 
     if (!Array.isArray(arr)) return res.status(400).json({ error: 'sources debe ser un arreglo de URLs.' });
     const clean: string[] = [];
     for (const raw of arr) {
-        const s = String(raw || '').trim().replace(/\/+$/, '');
+        const s = trimTrailingSlashes(String(raw || '').trim());
         if (!s) continue;
         // UI-managed sources must be https (or http://localhost for dev). Arbitrary local-dir sources are
         // NOT settable from the UI — that would let an admin point the server's catalog reader at any path.
@@ -1327,7 +1335,7 @@ router.put('/themes/sources', authenticate, isAdmin, asyncHandler(async (req: Re
     if (!Array.isArray(arr)) return res.status(400).json({ error: 'sources debe ser un arreglo de URLs.' });
     const clean: string[] = [];
     for (const raw of arr) {
-        const s = String(raw || '').trim().replace(/\/+$/, '');
+        const s = trimTrailingSlashes(String(raw || '').trim());
         if (!s) continue;
         try { assertSaneRemote(s); } catch (e: any) {
             return res.status(400).json({ error: `Fuente inválida "${s}": ${e && e.message}` });
