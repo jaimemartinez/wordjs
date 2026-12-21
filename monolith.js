@@ -231,14 +231,22 @@ function pinForwardedHost(req) {
  * The public listener's request handler — the REAL one main() mounts, exported so a test can drive it
  * with stand-ins for the backend app and Next. The order is the contract:
  *
- *   TRACE/TRACK 405 → /healthz → EDGE address check → forwarded-header pins → SEO rewrites → dispatch
+ *   TRACE/TRACK 405 → /healthz → per-client cap → EDGE address check → forwarded-header pins → SEO
+ *   rewrites → dispatch
  *
  * The edge runs BEFORE the pins: they rewrite X-Forwarded-Host to the address the edge judged, and a
  * reverse proxy's own X-Forwarded-Host is one of the signals (REDTEAM R4) that an IP-literal Host is the
  * proxy's upstream address rather than the one the browser used. And before the rewrites, so it judges
  * the URL the client asked for: /sitemap.xml on a foreign name gets the page, not the API's JSON.
+ *
+ * The per-client cap (`limiter`, gateway/src/rate-limit.js createRequestLimiter) is the gateway's public
+ * limiter for this shape: without it pages, /uploads, /themes and /public had no per-client bound here
+ * (the backend's limiter covers the API prefixes only). It runs before the edge so requests for foreign
+ * names count too. `clientOf(req)` returns `{ client, forwarded }`: the address the backend itself
+ * believes (its trust-proxy setting), and, when no proxy is trusted, the first X-Forwarded-For entry
+ * for the shared-proxy allowance. /healthz stays exempt so liveness probes are never throttled.
  */
-function createDispatch({ backendApp, handle, proto, edge }) {
+function createDispatch({ backendApp, handle, proto, edge, limiter, clientOf }) {
     return (req, res) => {
         // Hardening (audit F-09): answer TRACE/TRACK with 405 instead of letting Next handle it as a page
         // (a Cross-Site-Tracing primitive; no WordJS route needs it). Gateway parity — see gateway/src/index.js.
@@ -250,6 +258,13 @@ function createDispatch({ backendApp, handle, proto, edge }) {
         if ((req.url || '/').split('?')[0] === '/healthz') {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             return res.end(JSON.stringify({ status: 'ok', role: 'monolith', pid: process.pid, timestamp: new Date().toISOString() }));
+        }
+        if (limiter) {
+            const who = (typeof clientOf === 'function' && clientOf(req)) || { client: req.socket && req.socket.remoteAddress };
+            if (!limiter.allow(who.client, who.forwarded)) {
+                res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': String(limiter.retryAfterSeconds()) });
+                return res.end(JSON.stringify({ error: 'Too many requests, please try again later.' }));
+            }
         }
         // An address the site does not answer: 421 page (or the API's JSON), redirect alias: 308, repeated
         // or malformed Host: 400 — for pages and static files too, which the backend gate never saw.
@@ -466,7 +481,19 @@ async function main() {
         refused: require(path.join(backendTree, 'core', 'host-policy')).refusedHosts,
     });
     if (!edge) console.warn('[monolith] the backend publishes no host policy (app.hostPolicy): pages are answered on every address.');
-    const dispatch = createDispatch({ backendApp, handle, proto, edge });
+    // Per-client cap on the public listener (gateway parity: the gateway's createPublicLimiter). The
+    // client is the address the backend believes (its `trust proxy`), so both count the same visitor.
+    const clientIpTools = require(path.join(backendTree, 'core', 'client-ip'));
+    const runtimeSettings = require('./gateway/src/runtime-settings.js');
+    const proxyAddr = require(require.resolve('proxy-addr', { paths: [BACKEND] }));
+    const limiter = require('./gateway/src/rate-limit.js').createRequestLimiter(appConfig);
+    const clientOf = (req) => {
+        const trusts = clientIpTools.trustProxyConfigured();
+        const trustFn = typeof backendApp.get === 'function' ? backendApp.get('trust proxy fn') : null;
+        const client = trusts && typeof trustFn === 'function' ? proxyAddr(req, trustFn) : (req.socket && req.socket.remoteAddress);
+        return { client, forwarded: trusts ? '' : runtimeSettings.firstForwardedFor(req.headers['x-forwarded-for']) };
+    };
+    const dispatch = createDispatch({ backendApp, handle, proto, edge, limiter, clientOf });
     const requestListener = (req, res) =>
         helmetMw(req, res, () => compressionMw(req, res, () => dispatch(req, res)));
 
