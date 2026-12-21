@@ -66,7 +66,7 @@
     "jsonwebtoken": "^9.0.2",
     "mailparser": "^3.15.5",
     "multer": "^2.4.0",
-    "mysql2": "^3.27.0",
+    "mysql2": "~3.24.6",
     "nodemailer": "^10.6.7",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
