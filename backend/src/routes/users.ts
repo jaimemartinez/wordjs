@@ -1885,6 +1885,90 @@ router.post('/:id/mfa/reset', can('edit_users'), asyncHandler(async (req: Reques
     res.json({ reset: true, id: userId });
 }));
 
+/**
+ * @swagger
+ * /users/{id}/sessions/revoke:
+ *   post:
+ *     summary: Sign another account out of every device
+ *     description: >-
+ *       Account administration (edit_users, session only) for an account that may be compromised. Every
+ *       session of the account is cut off at once (the same security epoch POST /users/me/sessions/revoke
+ *       stamps), its live streams re-check their credential, and with `tokens` true its API tokens are
+ *       revoked as well. The caller re-authenticates first (password, and a current code with two-factor).
+ *       Not for your own account (use POST /users/me/sessions/revoke), and only an administrator may do
+ *       it to a privileged account.
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               tokens:
+ *                 type: boolean
+ *                 description: Also revoke every API token of the account.
+ *               currentPassword:
+ *                 type: string
+ *               mfaCode:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: "Signed out: { signedOut: true, id, tokensRevoked }"
+ *       400:
+ *         description: rest_cannot_revoke_own_sessions (use POST /users/me/sessions/revoke)
+ *       403:
+ *         description: >-
+ *           rest_forbidden (no edit_users, or a non-administrator acting on a privileged account), the
+ *           step-up refusal, the headless refusal, or rest_account_bound_session.
+ *       404:
+ *         description: rest_user_invalid_id
+ */
+router.post('/:id/sessions/revoke', can('edit_users'), asyncHandler(async (req: Request, res: Response) => {
+    const userId = routeIdOrNull(req.params.id);
+    if (userId === null) {
+        return res.status(400).json({ code: 'rest_invalid_param', message: 'Invalid user ID.', data: { status: 400 } });
+    }
+    const user = await User.findById(userId);
+    if (!user) {
+        return res.status(404).json({ code: 'rest_user_invalid_id', message: 'Invalid user ID.', data: { status: 404 } });
+    }
+    if (req.user.id === userId) {
+        return res.status(400).json({
+            code: 'rest_cannot_revoke_own_sessions',
+            message: 'Use "Sign out everywhere" in My Account for your own sessions.',
+            data: { status: 400 }
+        });
+    }
+    if (protectsNetworkAdmin(req, userId)) return refuseNetworkAdminTarget(res);
+    if (networkHandoff.isHandoffAccount(user)) return networkHandoff.refuseHandoffAccountTarget(res);
+    if (isPrivilegedTarget(user) && req.user.getRole() !== 'administrator') {
+        return res.status(403).json({
+            code: 'rest_forbidden',
+            message: 'Only an administrator can sign a privileged account out.',
+            data: { status: 403 }
+        });
+    }
+    if (await requireAccountStepUp(req, res)) return;
+
+    const ApiToken = require('../models/ApiToken');
+    const withTokens = (req.body || {}).tokens === true;
+    // revokeAllForUser stamps the epoch too; without tokens only the sessions are cut off.
+    const tokensRevoked = withTokens ? await ApiToken.revokeAllForUser(userId) : 0;
+    if (!withTokens) await ApiToken.stampSecurityEpoch(userId);
+    // Open streams (collaboration and notifications, on every node) check their credential again now.
+    try { require('../core/collab-rooms').recheckUser(userId); } catch { /* the periodic re-check still applies */ }
+    await recordAudit(req.user.id, 'user.sessions_revoked', 'user', userId, { username: user.userLogin, byAdministrator: true, tokensRevoked });
+    res.json({ signedOut: true, id: userId, tokensRevoked });
+}));
+
 // ─── Account self-service: profile picture, data export, deleting your own account ───────────────
 // My Account had no avatar (the admin painted the first letter of the name), no way to take your data
 // with you and no way to leave: an account opened through public sign-up could only be closed by asking

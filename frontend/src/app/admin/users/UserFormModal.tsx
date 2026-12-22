@@ -9,6 +9,7 @@ import DialogLayer from "@/components/DialogLayer";
 import { PluginHook, pluginHooks } from "@/lib/plugin-hooks";
 import { useModal } from "@/contexts/ModalContext";
 import UserMfaReset from "./UserMfaReset";
+import UserSessionsRevoke from "./UserSessionsRevoke";
 import AccountCapabilityToggles, { grantedMap } from "./AccountCapabilityToggles";
 import { useRoleOptions } from "@/lib/useRoleOptions";
 import { useI18n } from "@/contexts/I18nContext";
@@ -273,7 +274,10 @@ export default function UserFormModal({ user, onClose, onSuccess }: UserFormModa
                     {/* Outside the <form>: this acts on the SAVED account immediately, it is not part of
                         the pending edit that "Save User" submits. */}
                     {!isNew && userId != null && (
-                        <UserMfaReset userId={userId} username={(user as User).username} targetRole={(user as User).role} />
+                        <>
+                            <UserMfaReset userId={userId} username={(user as User).username} targetRole={(user as User).role} />
+                            <UserSessionsRevoke userId={userId} username={(user as User).username} targetRole={(user as User).role} />
+                        </>
                     )}
                 </div>
 

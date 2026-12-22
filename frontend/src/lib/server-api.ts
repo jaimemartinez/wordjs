@@ -482,6 +482,9 @@ export async function serverResponse(endpoint: string, options: ServerFetchOptio
         const res = await fetch(url, { headers, ...cacheInit });
         // 429 too: a page built from a refused read is not the page, and ISR would keep it.
         if (res.status === 429 || res.status === 502 || res.status === 504) noteBackendUnavailable(); // the gateway's "no upstream"
+        // The gateway's own 503 for a backend that refused the connection (it is down or restarting) carries
+        // this header; a 503 the BACKEND chose (install guard, suspended site) does not, and stays an answer.
+        else if (res.headers?.get?.('x-wordjs-gateway-error')) noteBackendUnavailable();
         return fromRequestedSite(res, requestSiteHost());
     } catch {
         // Backend unreachable during SSR — caller decides how to degrade.
@@ -495,8 +498,9 @@ export async function serverResponse(endpoint: string, options: ServerFetchOptio
  * the backend gave no answer (stopped, restarting, busy preparing a site it just created) came out as a
  * 200 with the defaults — title "WordJS", no menus — or as a 404 for a post that exists, and ISR cached
  * that page and kept serving it after the backend was back. The render now records that it got no
- * answer (a failed connection, or the gateway's 502/504; never a status the backend chose, such as the
- * install guard's or a suspended site's 503), and the public layout and the public pages' not-found
+ * answer (a failed connection, the gateway's 502/504, or its 503 for a backend that is down, marked
+ * X-WordJS-Gateway-Error; never a status the backend chose, such as the install guard's or a suspended
+ * site's 503), and the public layout and the public pages' not-found
  * decisions throw instead of rendering it: Next keeps serving the last good copy, or answers an error
  * that is not cached, and the next request renders again. A build never throws: `next build`
  * prerenders against a backend that cannot answer by design (hermetic-build.js).
