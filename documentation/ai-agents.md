@@ -76,7 +76,7 @@ Every tool call runs **as the bound user** with `req.user` replaced by a narrowe
 | `submit_for_review` | `content:draft` | sets `pending` — how an agent *proposes* publication |
 | `publish_content` | `content:publish` | answers `published`, `scheduled`, or — when the bound user may not publish that content and the site files it for review instead — `submittedForReview` with a notice; never "published" for something that did not go live |
 | `create_term` | `taxonomy:write` | categories and tags |
-| `upload_media` | `media:upload` | base64, ≤ 10 MB, optional title/caption/alt text |
+| `upload_media` | `media:upload` | base64, at most about 7 MB (what one request carries) and never over the site's upload limit (Settings → Media); optional title/caption/alt text |
 | `list_comments`, `moderate_comment` | `comments:moderate` | approve or spam |
 | `get_site_info` | `settings:read` | name, tagline, address, and the EFFECTIVE language tag (`en-US`; `en` when no locale was ever saved) and time zone (`UTC` when none was saved) |
 

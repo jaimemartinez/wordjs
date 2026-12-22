@@ -20,7 +20,7 @@
  *   5. runs the installer's own permission + code scan (validatePluginPermissions) on the STAGED copy —
  *      exactly the files the upload will see, shipped node_modules included;
  *   6. zips `<slug>/…` with fixed entry times, so unchanged sources pack to the same bytes, and refuses
- *      an archive the upload route would refuse (10 MB upload, 5000 entries, 200 MB unpacked).
+ *      an archive the upload route would refuse (50 MB upload, 5000 entries, 200 MB unpacked).
  *
  * Usage (from backend/):
  *   node scripts/pack-plugin.js <slug> [--dir <plugins-folder>] [--out <folder>]
@@ -45,7 +45,7 @@ const walkAst = require('acorn-walk');
 const { stagePackagedStylesheet, PACKAGED_STYLESHEET } = require('./plugin-stylesheet');
 
 // The limits the install path enforces (routes/plugins.ts multer fileSize; core/zip-guard.ts DEFAULTS).
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // = core/zip-guard PLUGIN_PACKAGE_MAX_BYTES (pinned by src/tests/plugin-package-ceiling.test.ts)
 const MAX_ENTRIES = 5000;
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
 
