@@ -145,6 +145,13 @@ const STARTER_CONTENT: Tri[] = [
     { es: "Elige el plan que mejor se adapta a ti.", en: "Choose the plan that suits you best.", pt: "Escolha o plano que melhor se adapta a você." },
     { es: "Lo que dicen de nosotros", en: "What people say about us", pt: "O que dizem sobre nós" },
     { es: "Preguntas frecuentes", en: "Frequently asked questions", pt: "Perguntas frequentes" },
+    // Notice / ProgressBars
+    { es: "Aviso", en: "Notice", pt: "Aviso" },
+    { es: "Escribe aquí la información que el visitante no debe pasar por alto.", en: "Write here what the visitor must not miss.", pt: "Escreva aqui o que o visitante não pode deixar de ver." },
+    { es: "Diseño", en: "Design", pt: "Design" },
+    { es: "Desarrollo", en: "Development", pt: "Desenvolvimento" },
+    { es: "Marketing", en: "Marketing", pt: "Marketing" },
+    { es: "Habilidad", en: "Skill", pt: "Habilidade" },
 ];
 
 let LOOKUP: Map<string, Tri> | null = null;
