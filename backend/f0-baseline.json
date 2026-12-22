@@ -11,7 +11,7 @@
       "paths": 288,
       "operations": 360,
       "coverage": 0.9945,
-      "semanticSha256": "384a0e0b54331a49371a4929a24305ee5a51e21cf22eb766d518303f50090c53"
+      "semanticSha256": "ba2714679049510aa24b303e9573d1444f66fd72fcc407080fbe70d5acb255e4"
     },
     "typingDebt": {
       "requestAny": {

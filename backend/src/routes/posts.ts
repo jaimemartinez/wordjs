@@ -505,7 +505,7 @@ const POST_BODY_NON_STRING_FIELDS: readonly string[] = Object.freeze([
  * back is a value whose shape has to be settled first, like every other one here.
  */
 const LIST_QUERY_STRING_FIELDS: readonly string[] = Object.freeze([
-    'page', 'per_page', 'status', 'type', 'search', 'orderby', 'order', 'author', 'categories', 'tags', 'sticky',
+    'page', 'per_page', 'status', 'type', 'search', 'orderby', 'order', 'author', 'categories', 'tags', 'sticky', 'context',
 ]);
 
 /**
@@ -672,8 +672,11 @@ function isPublicTranslationRef(ref: { type?: string; status?: string }): boolea
  *    builder tree are withheld from every caller who does not manage it. The title, date and author
  *    stay, as they do in WordPress, so a theme can render "this content is password protected".
  */
-async function serializeVisibleContent(post: any, user?: ContentRouteUser) {
-    const json = await post.toJSON(true, user);
+async function serializeVisibleContent(post: any, user?: ContentRouteUser, opts: { summary?: boolean } = {}) {
+    // A list screen (`?context=list`) needs neither the rendered body (every shortcode run per row) nor
+    // the editor tree: the admin table downloaded both for every row it shows.
+    const json = await post.toJSON(!opts.summary, user);
+    if (opts.summary && json.meta && typeof json.meta === 'object') delete json.meta._puck_data;
     if (Array.isArray(json.translations) && json.translations.length) {
         json.translations = await visibleTranslationRefs(json.translations, user);
     }
@@ -841,6 +844,15 @@ async function serializeVisibleContent(post: any, user?: ContentRouteUser) {
  *         schema:
  *           type: string
  *         example: jane-doe
+ *       - in: query
+ *         name: context
+ *         description: >-
+ *           `list` answers each record without its rendered `content` and without `meta._puck_data`
+ *           (the editor tree): what a list screen shows, at a fraction of the bytes. Any other value,
+ *           or none, answers full records.
+ *         schema:
+ *           type: string
+ *           enum: [list]
  *     responses:
  *       200:
  *         description: A list of posts
@@ -1077,7 +1089,8 @@ router.get('/', optionalAuth, asyncHandler(async (req: MaybeAuthenticatedRequest
     res.set('X-WP-Total', total);
     res.set('X-WP-TotalPages', String(totalPages));
 
-    res.json(await Promise.all(posts.map((post: any) => serializeVisibleContent(post, req.user))));
+    const summary = req.query.context === 'list';
+    res.json(await Promise.all(posts.map((post: any) => serializeVisibleContent(post, req.user, { summary }))));
 }));
 
 /**
