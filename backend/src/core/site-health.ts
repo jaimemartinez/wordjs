@@ -56,6 +56,7 @@ const FIX = {
     dbMigration: { href: '/admin/db-migration', label: 'Database migration', labelKey: 'siteHealth.fixLabel.dbMigration' },
     security: { href: '/admin/security', label: 'Security', labelKey: 'siteHealth.fixLabel.security' },
     servers: { href: '/admin/cluster', label: 'Servers', labelKey: 'siteHealth.fixLabel.servers' },
+    siteAddress: { href: '/admin/settings/site-address', label: 'Site address', labelKey: 'siteHealth.fixLabel.siteAddress' },
 } as const;
 
 /**
@@ -330,6 +331,11 @@ async function checkEdge(): Promise<HealthCheck[]> {
         out.push(info.sslEnabled === servesHttps
             ? check('security.edge', 'security', 'ok', servesHttps ? 'https' : 'http', 'Gateway protocol', `The gateway serves ${servesHttps ? 'HTTPS' : 'plain HTTP'}, as configured.`)
             : check('security.edge', 'security', 'warn', info.sslEnabled ? 'onButHttp' : 'offButHttps', 'Gateway protocol', info.sslEnabled ? 'HTTPS is switched on, but the gateway serves plain HTTP: it has no certificate to serve.' : 'HTTPS is switched off, but the gateway still serves HTTPS.', undefined, FIX.security));
+        // The main address against what that listener really serves (QA X1R-01).
+        try {
+            const problem = require('./site-address').mainAddressServingProblem(require('./site-address').canonicalOrigin(), info);
+            if (problem) out.push(check('security.mainAddress', 'security', 'fail', /^https:/.test(problem.mainAddress) ? 'httpsButHttp' : 'httpButHttps', 'Main address', problem.message, { mainAddress: problem.mainAddress, suggested: problem.suggested }, FIX.siteAddress));
+        } catch { /* no main address yet */ }
     }
     let nodes: any[] | null = null;
     try {

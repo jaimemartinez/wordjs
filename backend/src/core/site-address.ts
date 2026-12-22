@@ -1974,6 +1974,38 @@ async function activeNotices(): Promise<string[]> {
  * real IPs (a CDN/WAF bypass for anyone else), and the refused list shows what is being probed.
  * `siteHost` is what the gate attached to the admin's own request ("you are connected via").
  */
+/**
+ * The main address names the gateway's own listener (an explicit port equal to the gateway's) with a protocol
+ * that listener does not serve — `https://host:3000` while the gateway serves plain HTTP on 3000 (QA X1R-01).
+ * Then every link and email points at an address that does not answer, and the account actions, which need a
+ * session started at the main address, cannot be done at all. A main address WITHOUT an explicit port, or on
+ * another port, is left alone: that is a proxy in front (a tunnel or CDN terminating TLS), which is normal.
+ * `info`: the gateway's GET /info answer (cert-manager getConfig): `serving` and `gatewayPort`.
+ */
+function mainAddressServingProblem(canonical: string | null, info: any): { mainAddress: string; serving: 'http' | 'https'; suggested: string; message: string } | null {
+    if (!canonical || !info || info.error) return null;
+    if (info.serving !== 'http' && info.serving !== 'https') return null;
+    const c = hostPolicy.parseSiteUrl(canonical);
+    if (!c || c.port === null || Number(c.port) !== Number(info.gatewayPort)) return null;
+    if (c.scheme === info.serving) return null;
+    const suggested = `${info.serving}://${c.hostname.includes(':') ? `[${c.hostname}]` : c.hostname}:${c.port}`;
+    const message = c.scheme === 'https'
+        ? `The main address ${c.origin} uses https://, but the gateway serves plain HTTP on that port: links and emails point at an address that does not answer, and account actions (they need a session started at the main address) cannot be done. Switch HTTPS on in Security, or make ${suggested} the main address.`
+        : `The main address ${c.origin} uses http://, but the gateway serves HTTPS on that port: links and emails point at an address that does not answer. Make ${suggested} the main address, or switch HTTPS off in Security.`;
+    return { mainAddress: c.origin, serving: info.serving, suggested, message };
+}
+
+async function gatewayInfoQuick(): Promise<any> {
+    if (process.env.WORDJS_MODE === 'mono' || process.env.WORDJS_EMBEDDED === '1') return null;
+    try {
+        const certManager = require('./cert-manager');
+        return await Promise.race([
+            Promise.resolve(certManager.getConfig()).catch(() => null),
+            new Promise((resolve) => setTimeout(() => resolve(null), 3000).unref?.()),
+        ]);
+    } catch { return null; }
+}
+
 async function describeState(siteHost: SiteHost | null): Promise<Record<string, unknown>> {
     const cfg = configManager.getConfig() || {};
     const policy: HostPolicy = policyProvider().get();
@@ -2029,11 +2061,13 @@ async function describeState(siteHost: SiteHost | null): Promise<Record<string, 
         gatewayDrift,
         notices: await activeNotices(),
         warnings: [...policy.warnings],
+        servingProblem: mainAddressServingProblem(policy.canonical ? policy.canonical.origin : null, await gatewayInfoQuick()),
         lastChange: change,
     };
 }
 
 module.exports = {
+    mainAddressServingProblem,
     SiteAddressError,
     TUNNEL_ALIAS_LIFETIME_MS,
     INTERLOCK_WINDOW_MS,
