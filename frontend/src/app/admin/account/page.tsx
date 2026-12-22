@@ -119,7 +119,7 @@ export default function AccountPage() {
         try {
             await usersApi.deleteMe(deletePassword);
             addToast(t('account.delete.done'), "success");
-            setTimeout(() => { logout(); router.replace("/login"); }, 900);
+            setTimeout(() => { logout(); router.replace("/login?deleted=1"); }, 900);
         } catch (err: any) {
             addToast(isBadCurrentPassword(err)
                 ? apiErrorText(t, err, 'account.currentPassword')
