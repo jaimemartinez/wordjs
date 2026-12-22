@@ -41,6 +41,10 @@ before(async () => {
         // app.all() never leaves a route.methods.all key, so the old verb-keyed unmount never matched.
         "  wordjs.http.route('all', '/anyverb', (req, res) => res.status(200).json({ ok: true, verb: req.method }));\n" +
         "  wordjs.shortcodes.add('iso_sc', async (attrs) => '<b>' + (attrs.x || '') + '</b>');\n" +
+        // Bytes as the body (a webmail attachment): delivered as bytes, always as a download.
+        "  wordjs.http.route('get', '/bytes', (req, res) => res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename=\"a.pdf\"' }).send(Buffer.from([37, 80, 68, 70, 0, 255])));\n" +
+        "  wordjs.http.route('get', '/bytes-html', (req, res) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Disposition': 'inline' }).send(Buffer.from('<script>alert(1)</script>')));\n" +
+        "  wordjs.http.route('get', '/bytes-badtype', (req, res) => res.set({ 'Content-Type': 'text/html\\r\\nX-Injected: 1' }).send(new Uint8Array([1, 2, 3])));\n" +
         "  wordjs.http.route('get', '/netcheck', (req, res) => {\n" +
         "    let fetchBlocked = false; try { void fetch; } catch (e) { fetchBlocked = true; }\n" +
         "    let netBlocked = false; try { require('net').createServer(); } catch (e) { netBlocked = true; }\n" +
@@ -70,6 +74,33 @@ test('isolated plugin JSON route is served via host Express + RPC forwarding', a
     const r = await request(app).get(`/api/v1/plugin/${SLUG}/ping?x=hi`);
     assert.strictEqual(r.status, 200);
     assert.deepStrictEqual(r.body, { ok: true, echo: 'hi' });
+});
+
+test('a route that sends bytes delivers those bytes (not a JSON-serialized Buffer), as a download', async () => {
+    const r = await request(app).get(`/api/v1/plugin/${SLUG}/bytes`).buffer(true).parse((res: any, cb: any) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    assert.strictEqual(r.status, 200);
+    assert.ok(Buffer.from(r.body).equals(Buffer.from([37, 80, 68, 70, 0, 255])), 'the exact bytes');
+    assert.strictEqual(r.headers['content-type'], 'application/pdf');
+    assert.strictEqual(r.headers['content-disposition'], 'attachment; filename="a.pdf"');
+    assert.strictEqual(r.headers['x-content-type-options'], 'nosniff');
+    assert.match(String(r.headers['content-security-policy']), /^sandbox/);
+});
+
+test('bytes are never rendered: an inline HTML reply is forced to an attachment, a malformed type to octet-stream', async () => {
+    const html = await request(app).get(`/api/v1/plugin/${SLUG}/bytes-html`);
+    assert.strictEqual(html.status, 200);
+    assert.strictEqual(html.headers['content-disposition'], 'attachment');
+    assert.strictEqual(html.headers['content-type'], 'application/octet-stream', 'a type the browser would run is never kept');
+    assert.strictEqual(html.headers['x-content-type-options'], 'nosniff');
+    assert.match(String(html.headers['content-security-policy']), /^sandbox/);
+    const bad = await request(app).get(`/api/v1/plugin/${SLUG}/bytes-badtype`);
+    assert.strictEqual(bad.status, 200);
+    assert.strictEqual(bad.headers['content-type'], 'application/octet-stream');
+    assert.strictEqual(bad.headers['x-injected'], undefined);
 });
 
 test('isolated plugin async shortcode expands via doShortcodeAsync over RPC', async () => {
