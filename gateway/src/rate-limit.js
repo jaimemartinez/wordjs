@@ -121,18 +121,46 @@ function addressBucket(client) {
  */
 function createUpgradeLimiter(config, { onShared, sharedThreshold = 5 } = {}) {
     const rl = (config && config.rateLimit) || {};
-    const windowMs = Number(rl.upgradeWindowMs) > 0 ? Number(rl.upgradeWindowMs) : 60 * 1000;
-    const max = Number(rl.upgradeMax) > 0 ? Number(rl.upgradeMax) : 120;
-    const multiplier = Number(rl.upgradeSharedMultiplier) >= 1 ? Math.floor(Number(rl.upgradeSharedMultiplier)) : 20;
+    return createWindowLimiter({
+        windowMs: Number(rl.upgradeWindowMs) > 0 ? Number(rl.upgradeWindowMs) : 60 * 1000,
+        max: Number(rl.upgradeMax) > 0 ? Number(rl.upgradeMax) : 120,
+        multiplier: Number(rl.upgradeSharedMultiplier) >= 1 ? Math.floor(Number(rl.upgradeSharedMultiplier)) : 20,
+        onShared,
+        sharedThreshold,
+    });
+}
+
+/**
+ * The monolith's per-client cap on plain requests. In the single-process shape there is no gateway, so
+ * createPublicLimiter (an Express middleware) never runs, and the backend's own limiter only sees the
+ * API prefixes: pages, /uploads, /themes and /public had no cap at all. The monolith's dispatcher must
+ * not run an Express chain (see monolith.js), so this is the same fixed-window counter as upgrades,
+ * with the public limiter's budget: config.rateLimit.windowMs (default 60000) and
+ * config.rateLimit.max (default 1000), shared-proxy allowance as described for createUpgradeLimiter.
+ */
+function createRequestLimiter(config, { onShared, sharedThreshold = 5 } = {}) {
+    const rl = (config && config.rateLimit) || {};
+    return createWindowLimiter({
+        windowMs: Number(rl.windowMs) > 0 ? Number(rl.windowMs) : 60 * 1000,
+        max: Number(rl.max) > 0 ? Number(rl.max) : 1000,
+        multiplier: Number(rl.upgradeSharedMultiplier) >= 1 ? Math.floor(Number(rl.upgradeSharedMultiplier)) : 20,
+        onShared,
+        sharedThreshold,
+    });
+}
+
+/** The fixed-window, per-client counter both limiters above use (semantics: createUpgradeLimiter). */
+function createWindowLimiter({ windowMs, max, multiplier, onShared, sharedThreshold }) {
     let windowStart = Date.now();
-    let totals = new Map();   // peer -> upgrades this window
-    let pairs = new Map();    // peer + forwarded client -> upgrades this window
+    let totals = new Map();   // peer -> requests this window
+    let pairs = new Map();    // peer + forwarded client -> requests this window
     let distinct = new Map(); // peer -> Set of forwarded clients (at most `multiplier` kept)
     let reported = new Set();
     return {
         /**
-         * True when this client may open another upgrade in the current window. `forwarded` is only
-         * passed when no proxy is trusted (see above); with a trusted proxy `client` is already the visitor.
+         * True when this client may make another request in the current window. `forwarded` is only
+         * passed when no proxy is trusted (see createUpgradeLimiter); with a trusted proxy `client` is
+         * already the visitor.
          */
         allow(client, forwarded) {
             const now = Date.now();
@@ -161,7 +189,11 @@ function createUpgradeLimiter(config, { onShared, sharedThreshold = 5 } = {}) {
             pairs.set(pairKey, n);
             return true;
         },
+        /** Seconds until the current window ends (for Retry-After). */
+        retryAfterSeconds() {
+            return Math.max(1, Math.ceil((windowStart + windowMs - Date.now()) / 1000));
+        },
     };
 }
 
-module.exports = { createPublicLimiter, createUpgradeLimiter, limiterStore };
+module.exports = { createPublicLimiter, createUpgradeLimiter, createRequestLimiter, limiterStore };

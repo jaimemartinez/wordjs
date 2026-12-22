@@ -293,6 +293,69 @@ describe('the monolith before install, and with a backend that publishes no poli
     });
 });
 
+describe('the monolith caps requests per client (gateway parity)', () => {
+    // Without the gateway, createPublicLimiter never runs and the backend's limiter only covers the API
+    // prefixes: pages and static files had no per-client bound. MUTATION PROOF: drop the `if (limiter)`
+    // block in createDispatch and the 4th request below is answered 200.
+    const { createRequestLimiter } = require('../src/rate-limit');
+    const serve = async (opts) => {
+        const server = http.createServer(monolith.createDispatch({ backendApp: (req, res) => res.end('backend'), handle: (req, res) => res.end('next'), proto: 'http', edge: null, ...opts }));
+        await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+        return server;
+    };
+
+    it('a burst from one client gets 429 with Retry-After past the cap, on pages and static files; /healthz stays exempt', async () => {
+        const server = await serve({ limiter: createRequestLimiter({ rateLimit: { max: 3, windowMs: 60000 } }) });
+        try {
+            const port = server.address().port;
+            const statuses = [];
+            for (const p of ['/about', '/uploads/a.png', '/_next/static/x.js', '/themes/t.css']) {
+                statuses.push((await harness.request({ port, path: p, headers: { host: 'localhost' } })).status);
+            }
+            assert.deepStrictEqual(statuses, [200, 200, 200, 429]);
+            const r = await harness.request({ port, path: '/about', headers: { host: 'localhost' } });
+            assert.strictEqual(r.status, 429);
+            assert.ok(Number(r.headers['retry-after']) >= 1);
+            assert.strictEqual((await harness.request({ port, path: '/healthz', headers: { host: 'localhost' } })).status, 200);
+        } finally {
+            await new Promise((done) => server.close(() => done()));
+        }
+    });
+
+    it('limiterExempt requests (Next dev-server traffic in dev mode) spend no budget; everything else still does', async () => {
+        const server = await serve({
+            limiter: createRequestLimiter({ rateLimit: { max: 2, windowMs: 60000 } }),
+            limiterExempt: (req) => req.url.startsWith('/_next/'),
+        });
+        try {
+            const port = server.address().port;
+            const hit = async (p) => (await harness.request({ port, path: p, headers: { host: 'localhost' } })).status;
+            for (let i = 0; i < 10; i++) assert.strictEqual(await hit(`/_next/static/chunk-${i}.js`), 200);
+            assert.deepStrictEqual([await hit('/a'), await hit('/b'), await hit('/c')], [200, 200, 429]);
+            assert.strictEqual(await hit('/_next/static/late.js'), 200);
+        } finally {
+            await new Promise((done) => server.close(() => done()));
+        }
+    });
+
+    it('the client comes from clientOf (the backend\'s trusted address), so visitors behind a trusted proxy have their own budget', async () => {
+        const server = await serve({
+            limiter: createRequestLimiter({ rateLimit: { max: 2, windowMs: 60000 } }),
+            clientOf: (req) => ({ client: req.headers['x-test-client'], forwarded: '' }),
+        });
+        try {
+            const port = server.address().port;
+            const hit = async (who) => (await harness.request({ port, path: '/', headers: { host: 'localhost', 'x-test-client': who } })).status;
+            assert.deepStrictEqual([await hit('203.0.113.1'), await hit('203.0.113.1'), await hit('203.0.113.1')], [200, 200, 429]);
+            assert.strictEqual(await hit('203.0.113.2'), 200);
+            // One IPv6 /64 is one client.
+            assert.deepStrictEqual([await hit('2001:db8::1'), await hit('2001:db8::2'), await hit('2001:db8::3')], [200, 200, 429]);
+        } finally {
+            await new Promise((done) => server.close(() => done()));
+        }
+    });
+});
+
 describe('the monolith behind a TLS-terminating proxy (REDTEAM R12)', () => {
     // The production shape: nginx or an ingress terminates TLS and forwards to the container's plain-http
     // listener (WORDJS_HTTP=1), Host preserved. The dispatcher used to pin X-Forwarded-Proto to its own
