@@ -178,7 +178,9 @@ test('anthropic: SDK request carries the model, low effort, the key header and t
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
     assert.strictEqual(res.body.suggestion, 'A calm, practical guide to brewing coffee at home with simple tools.', 'label and quotes stripped');
     const call = seen.anthropic[0];
-    assert.strictEqual(call.headers['x-api-key'], SECRET_KEY);
+    // SDK 1.x (API version 2026-10-21) sends the key as a bearer token, never in X-Api-Key.
+    assert.strictEqual(call.headers.authorization, `Bearer ${SECRET_KEY}`);
+    assert.strictEqual(call.headers['x-api-key'], undefined);
     assert.match(String(call.headers['anthropic-beta']), /server-side-fallback-2026-07-01/);
     assert.strictEqual(call.body.model, 'claude-sonnet-5-5');
     assert.strictEqual(call.body.fallbacks, 'default');
