@@ -105,7 +105,7 @@ import { pickInsertZone } from "./insertZone";
 import ShortcutsDialog from "./ShortcutsDialog";
 import SaveStateChip from "./SaveStateChip";
 import { settledPrimaryLabel } from "./saveChipModel";
-import { localizedDefaults } from "@/lib/verso/defaultContent";
+import { localizedDefaults, newBlockProps } from "@/lib/verso/defaultContent";
 import BlockPalette from "./BlockPalette";
 import OutlineTree from "./OutlineTree";
 import PropertiesPanel from "./PropertiesPanel";
@@ -453,13 +453,8 @@ export default function VersoEditor({
             const def = registry.get(type);
             if (!def) return;
             const id = crypto.randomUUID();
-            const defaults = localizedDefaults(def.defaultProps, language);
-            const item: VersoItem = { type, props: { ...defaults, id } };
-            // Materializa los slots declarados que defaultProps no trae (contenedores recién
-            // insertados sin zona de drop) — mismo criterio que el Verso Lab.
-            for (const [fieldKey, field] of Object.entries(def.fields)) {
-                if (field.type === "slot" && !(fieldKey in item.props)) item.props[fieldKey] = [];
-            }
+            // Defaults + the empty slots a fresh container needs (shared with drag-and-drop).
+            const item: VersoItem = { type, props: newBlockProps(def, language, id) };
             const doc = handle.getDoc();
             const selected = handle.getState().selection.nodeId;
             const node = selected ? doc.nodes[selected] : undefined;
