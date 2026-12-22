@@ -1853,7 +1853,7 @@ export const emailTemplatesApi = {
     preview: (id: string, lang: EmailLang, draft?: Partial<EmailTemplateText>, layout?: Partial<EmailLayoutSettings>) =>
         apiPost<EmailRendered>(`/email-templates/${encodeURIComponent(id)}/preview`, { lang, draft, layout }),
     test: (id: string, lang: EmailLang, draft?: Partial<EmailTemplateText>) =>
-        apiPost<{ sent: boolean; to: string }>(`/email-templates/${encodeURIComponent(id)}/test`, { lang, draft }),
+        apiPost<{ sent: boolean; queued?: boolean; to: string }>(`/email-templates/${encodeURIComponent(id)}/test`, { lang, draft }),
     saveLayout: (layout: EmailLayoutSettings) => apiPut<EmailLayoutSettings>("/email-templates/layout", layout),
 };
 
