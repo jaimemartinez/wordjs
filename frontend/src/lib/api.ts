@@ -1072,7 +1072,8 @@ export type MarketplaceSignature = 'verified' | 'unsigned';
  * normalized URL (trailing slashes dropped, lowercased) — look a row up with marketplaceSourceKey().
  * Optional: an older backend does not send it.
  */
-export type MarketplaceSources = { configured: string[]; default: string; usingDefault: boolean; keys?: Record<string, string> };
+// `effective`: the sources the catalog is really read from ("local" = a directory on the server).
+export type MarketplaceSources = { configured: string[]; default: string; usingDefault: boolean; effective?: string[]; keys?: Record<string, string> };
 
 /** The server's normalization of a source URL (core/plugin-origins normSource). */
 export const normMarketplaceSource = (u: string) => String(u || '').replace(/\/+$/, '').toLowerCase();

@@ -209,8 +209,21 @@ async function resolveSources(): Promise<{ url: string; isLocal: boolean }[]> {
     }
     const single = String((await getOption('marketplace_source', '')) || '').trim().replace(/\/+$/, '');
     if (single) return [{ url: single, isLocal: !/^https?:\/\//i.test(single) }];
-    if (fs.existsSync(path.join(LOCAL_DIST, INDEX_FILE))) return [{ url: LOCAL_DIST, isLocal: true }];
+    if (useLocalDist(INDEX_FILE)) return [{ url: LOCAL_DIST, isLocal: true }];
     return [{ url: DEFAULT_REMOTE, isLocal: false }];
+}
+
+/**
+ * The repo-local `marketplace/dist` is a development convenience: `npm run build:marketplace` in a git
+ * checkout, then browse what was just built. On an installed site a `dist` left on disk (built once by
+ * hand, or by an older version) silently hid the official catalog — the Marketplace kept offering
+ * plugin versions from months before while the sources screen named the official URL. It is honored
+ * only in a git checkout; anywhere else the official default applies until an administrator saves a
+ * source (or sets the legacy `marketplace_source` to a local directory, for an offline install).
+ */
+function useLocalDist(indexFile: string, distDir: string = LOCAL_DIST): boolean {
+    if (!fs.existsSync(path.join(distDir, indexFile))) return false;
+    return fs.existsSync(path.join(distDir, '..', '..', '.git')); // <repo>/marketplace/dist → <repo>/.git
 }
 
 // The official catalog's own release path, derived from DEFAULT_REMOTE so the two cannot drift: any
@@ -1193,7 +1206,7 @@ router.post('/adopt', authenticate, isAdmin, asyncHandler(async (req: Request, r
  * /marketplace/sources:
  *   get:
  *     summary: Get the admin-configured plugin marketplace source URLs (+ the built-in default)
- *     description: Independent from the theme source list. usingDefault is true only when nothing has ever been configured, in which case the resolver falls back to the legacy single-source option, then to the repo-local dist when it carries a plugin index, and finally to the built-in default. An explicitly saved empty list is a configuration, not a default.
+ *     description: Independent from the theme source list. usingDefault is true only when nothing has ever been configured, in which case the resolver falls back to the legacy single-source option, then to the repo-local dist when it carries a plugin index (only in a git checkout), and finally to the built-in default. An explicitly saved empty list is a configuration, not a default.
  *     tags: [Plugins]
  *     security:
  *       - bearerAuth: []
@@ -1213,6 +1226,11 @@ router.post('/adopt', authenticate, isAdmin, asyncHandler(async (req: Request, r
  *                   type: string
  *                 usingDefault:
  *                   type: boolean
+ *                 effective:
+ *                   type: array
+ *                   items:
+ *                     type: string
+ *                   description: The sources the catalog is actually read from, in order ("local" for a directory on the server). With nothing configured this is the legacy single source, a git checkout's own marketplace/dist build, or the default.
  *                 keys:
  *                   type: object
  *                   additionalProperties:
@@ -1277,7 +1295,10 @@ router.post('/adopt', authenticate, isAdmin, asyncHandler(async (req: Request, r
  */
 router.get('/sources', authenticate, isAdmin, asyncHandler(async (_req: Request, res: Response) => {
     const configured = await readConfiguredSources();
-    res.json({ configured: configured || [], default: DEFAULT_REMOTE, usingDefault: configured === null, keys: await readSourceKeys() });
+    // `effective`: what the catalog is really read from — with nothing configured that may be the legacy
+    // single option or a development checkout's local build, not the default the list would suggest.
+    const effective = (await resolveSources()).map((s) => (s.isLocal ? 'local' : s.url));
+    res.json({ configured: configured || [], default: DEFAULT_REMOTE, usingDefault: configured === null, effective, keys: await readSourceKeys() });
 }));
 
 router.put('/sources', authenticate, isAdmin, asyncHandler(async (req: Request, res: Response) => {
@@ -1340,7 +1361,7 @@ async function resolveThemeSources(): Promise<{ url: string; isLocal: boolean }[
     if (configured !== null) {
         return configured.slice(0, MAX_SOURCES).map((url) => ({ url, isLocal: !/^https?:\/\//i.test(url) }));
     }
-    if (fs.existsSync(path.join(LOCAL_DIST, THEMES_INDEX_FILE))) return [{ url: LOCAL_DIST, isLocal: true }];
+    if (useLocalDist(THEMES_INDEX_FILE)) return [{ url: LOCAL_DIST, isLocal: true }];
     return [{ url: DEFAULT_REMOTE, isLocal: false }];
 }
 
@@ -1744,4 +1765,5 @@ module.exports.__setOfficialCatalogKeyForTests = (key: string | null): void => {
     themesCatalogCache = null;
 };
 
+module.exports._useLocalDist = useLocalDist; // tests: when a marketplace/dist on disk is honored
 module.exports._fetchRemote = fetchRemote; // tests: the download bounds, driven directly
