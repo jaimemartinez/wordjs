@@ -31,7 +31,7 @@ const STYLES = `
 .wjnl-err { background: #fef2f2; color: #b91c1c; }
 .wjnl-banner { margin-bottom: 1rem; padding: .7rem .9rem; font-size: .95rem; font-weight: 600; border-radius: .6rem; background: #ecfdf5; color: #047857; }
 .wjnl-banner-err { background: #fef2f2; color: #b91c1c; }
-@media (max-width: 480px) { .wjnl-form { flex-direction: column; } .wjnl-btn { width: 100%; } }
+@media (max-width: 480px) { .wjnl-form { flex-direction: column; } .wjnl-input { flex: 0 0 auto; width: 100%; } .wjnl-btn { width: 100%; } }
 `;
 
 export const versoComponentDef = {
