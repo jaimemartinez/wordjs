@@ -484,7 +484,7 @@ export async function serverResponse(endpoint: string, options: ServerFetchOptio
         if (res.status === 429 || res.status === 502 || res.status === 504) noteBackendUnavailable(); // the gateway's "no upstream"
         // The gateway's own 503 for a backend that refused the connection (it is down or restarting) carries
         // this header; a 503 the BACKEND chose (install guard, suspended site) does not, and stays an answer.
-        else if (res.headers.get('x-wordjs-gateway-error')) noteBackendUnavailable();
+        else if (res.headers?.get?.('x-wordjs-gateway-error')) noteBackendUnavailable();
         return fromRequestedSite(res, requestSiteHost());
     } catch {
         // Backend unreachable during SSR — caller decides how to degrade.
