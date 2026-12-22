@@ -201,6 +201,8 @@ export default function BackupsPage() {
                 subtitle={t('backups.subtitle')}
                 icon="fa-box-archive"
             />
+            {/* What a backup holds, so nobody counts on it to rebuild what it does not hold (QA X1R-03). */}
+            <p className="mb-6 max-w-3xl text-sm text-gray-500" data-testid="backup-scope">{t('backups.scope')}</p>
 
             {restoring && (
                 <div role="status" className="mb-6 p-4 bg-blue-50 text-blue-700 rounded-xl border border-blue-100 flex items-center gap-3">
