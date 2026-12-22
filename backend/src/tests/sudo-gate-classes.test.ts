@@ -99,7 +99,7 @@ const metaOf = (userId: number, key: string) => dbAsync.get(
 /** Every persona that a per-door test needs its OWN copy of, so one door's failures never fund another's. */
 const DOOR_PERSONAS = ['doorMe', 'doorTwin', 'doorMfa', 'doorMfaEnable', 'doorSessions', 'doorPassword', 'doorDeleteMe'];
 /** …and the doors that need a privileged caller to be reachable at all (DELETE /plugins/:slug is isAdmin). */
-const ADMIN_DOOR_PERSONAS = ['doorPluginAdmin', 'doorCertUpload', 'doorCertConfig', 'doorCertAcme', 'doorCertProvision', 'doorCertDnsFinish', 'doorWebhookCreate', 'doorWebhookMove', 'doorMfaPolicy', 'doorRestore', 'doorImportAccounts', 'doorRolePrivileged', 'doorAiKeyMove', 'doorMediaSave', 'doorAuditHeadAccept', 'doorPluginFilesAccept', 'doorSiteCanonical', 'doorSiteAliases', 'doorSitePolicy', 'doorAccountMailSmtp', 'doorAccountMailProvider', 'doorEmailTemplateSave', 'doorEmailTemplateReset', 'doorNetworkEnable', 'doorServerSettings', 'doorRedisSettings', 'doorClusterToken', 'doorClusterRevoke', 'doorClusterRemove', 'doorClusterForwards', 'doorUpdate', 'doorRedisTest', 'doorMediaTest', 'doorUserCreateAdmin', 'doorUserMfaReset', 'doorAuditSettings', 'doorDuplicates'];
+const ADMIN_DOOR_PERSONAS = ['doorPluginAdmin', 'doorCertUpload', 'doorCertConfig', 'doorCertAcme', 'doorCertProvision', 'doorCertDnsFinish', 'doorWebhookCreate', 'doorWebhookMove', 'doorMfaPolicy', 'doorRestore', 'doorImportAccounts', 'doorRolePrivileged', 'doorAiKeyMove', 'doorMediaSave', 'doorAuditHeadAccept', 'doorPluginFilesAccept', 'doorSiteCanonical', 'doorSiteAliases', 'doorSitePolicy', 'doorAccountMailSmtp', 'doorAccountMailProvider', 'doorEmailTemplateSave', 'doorEmailTemplateReset', 'doorNetworkEnable', 'doorServerSettings', 'doorRedisSettings', 'doorClusterToken', 'doorClusterRevoke', 'doorClusterRemove', 'doorClusterForwards', 'doorUpdate', 'doorRedisTest', 'doorMediaTest', 'doorUserCreateAdmin', 'doorUserMfaReset', 'doorUserSessionsRevoke', 'doorAuditSettings', 'doorDuplicates'];
 /** …and the network doors (routes/network.ts), whose caller must also be a NETWORK administrator. */
 const NETWORK_DOOR_PERSONAS = ['doorNetworkCreate', 'doorNetworkAddress', 'doorNetworkSuspend', 'doorNetworkResume', 'doorNetworkOffer', 'doorNetworkWithdraw', 'doorNetworkQuotaDefault', 'doorNetworkQuotaSite', 'doorNetworkDelete', 'doorNetworkCertIssue', 'doorNetworkCertInstall', 'doorNetworkHandoff', 'doorNetworkDisable', 'doorNetworkAdminAdd', 'doorNetworkAdminRemove'];
 /** …and the code-checking doors that ask for the password only past the account's failure ceiling. */
@@ -1210,6 +1210,13 @@ test('CLASS 2 — EVERY sudo-gated door recovers, not just the one the report na
                 .send({ currentPassword: pw }),
             alsoExpect: (r: any) => r.status === 200,
         },
+        // Signing someone else out everywhere: the caller's password first.
+        {
+            site: 'users.ts POST /:id/sessions/revoke', name: 'POST /users/:id/sessions/revoke', persona: 'doorUserSessionsRevoke',
+            send: (p: string, pw: string) => request(app).post(`${B}/users/${U.nsvictim}/sessions/revoke`).set('Authorization', asUser(p))
+                .send({ currentPassword: pw }),
+            alsoExpect: (r: any) => r.status === 200 && r.body.signedOut === true,
+        },
         {
             site: 'network.ts DELETE /admins/:id', name: 'DELETE /network/admins/:id', persona: 'doorNetworkAdminRemove',
             send: (p: string, pw: string) => withMultisite(() => request(app).delete(`${B}/network/admins/999999`).set('Authorization', asUser(p))
@@ -1352,6 +1359,10 @@ test('CLASS 3 — an administrator API token cannot drive ANY account-security w
         {
             name: 'POST /users/me/sessions/revoke',
             run: () => request(app).post(`${B}/users/me/sessions/revoke`).set('Authorization', bearer).send({ currentPassword: PASSWORD }),
+        },
+        {
+            name: 'POST /users/:id/sessions/revoke',
+            run: () => request(app).post(`${B}/users/${victim}/sessions/revoke`).set('Authorization', bearer).send({ tokens: true, currentPassword: PASSWORD }),
         },
         {
             name: 'DELETE /users/:id',
