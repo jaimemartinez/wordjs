@@ -633,10 +633,15 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                     // Built for a newer WordJS than this one: no install or update here — it
                                     // would leave a blank screen. Update WordJS first.
                                     <div className="w-full text-amber-800 text-[11px] font-semibold leading-snug bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-center" data-wjs-needs-newer-core={e.id}>
+                                        {e.coreTooNew ? (
+                                            // Above an upper bound: updating WordJS cannot help (QA M3-28).
+                                            <div data-wjs-core-too-new="">{fill(t("plugins.marketplace.coreTooNew"), { range: e.requiresWordjs || "", current: e.currentWordjs || "" })}</div>
+                                        ) : (<>
                                         <div>{fill(t("plugins.marketplace.needsNewerCore"), { version: e.minWordjs || e.requiresWordjs || "" })}</div>
                                         <Link href="/admin/update" className="inline-flex items-center gap-1 mt-1.5 font-bold underline">
                                             <i className="fa-solid fa-cloud-arrow-down text-[10px]" aria-hidden="true" /> {t("plugins.marketplace.goToUpdates")}
                                         </Link>
+                                        </>)}
                                     </div>
                                 ) : e.installed && !e.updateAvailable ? (
                                     <div className="flex items-center gap-2 text-emerald-600 text-xs font-black uppercase tracking-wider bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3 justify-center w-full shadow-sm">
