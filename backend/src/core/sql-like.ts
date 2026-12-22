@@ -20,21 +20,46 @@ function containsPattern(term: string): string {
     return `%${escaped}%`;
 }
 
-/** Does the site run on sqlite-native, whose connections carry `wjs_fold` (core/sqlite-functions)? */
-function onNativeSqlite(): boolean {
-    try { return String(require('../config/database').getDbType().driver || '') === 'sqlite-native'; } catch { return false; }
-}
-
 /**
  * The SQL for "column contains ?" — pair it with containsPattern(term). On sqlite-native both sides
  * go through `wjs_fold` (Unicode lower-case without accents, core/sqlite-functions), because SQLite's
  * LOWER()/LIKE fold ASCII only; MySQL's collation already ignores case and accents. sqlite-legacy
- * (sql.js) keeps LOWER(): its user functions are not reliable across the handles it re-creates, and it
- * is the fallback engine the panel offers to move off in one step.
+ * (sql.js) has no user functions (they are not reliable across the handles it re-creates; it is the
+ * fallback engine the panel offers to move off in one step): it folds accented Latin capitals in SQL.
  */
 function containsSql(column: string, engine?: string): string {
-    if (engine ? engine === 'sqlite-native' : onNativeSqlite()) return `wjs_fold(${column}) LIKE wjs_fold(?) ESCAPE '${ESCAPE_CHAR}'`;
+    const driver = engine || currentDriver();
+    if (driver === 'sqlite-native') return `wjs_fold(${column}) LIKE wjs_fold(?) ESCAPE '${ESCAPE_CHAR}'`;
+    if (driver === 'sqlite-legacy') return `LOWER(${latinUpperFolded(column)}) LIKE ? ESCAPE '${ESCAPE_CHAR}'`;
     return `LOWER(${column}) LIKE ? ESCAPE '${ESCAPE_CHAR}'`;
 }
 
-module.exports = { containsPattern, containsSql };
+function currentDriver(): string {
+    try { return String(require('../config/database').getDbType().driver || ''); } catch { return ''; }
+}
+
+/**
+ * sqlite-legacy has no user functions to lean on, and SQLite's LOWER() folds ASCII only: once the term was
+ * lower-cased (so "jos" finds "José"), a title spelled "Ünïcödé" no longer matched "Ünïcödé" — its "Ü"
+ * stayed upper-case in the column while the term carried "ü" (QA M3-25). The column's accented Latin
+ * capitals (Latin-1 and the few Latin Extended-A ones Spanish, Portuguese and French use) are mapped to
+ * their small letters in plain SQL first; the term is lower-cased in JS as before.
+ */
+const LATIN_UPPER = 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞŒŠŽŸ';
+function latinUpperFolded(column: string): string {
+    let sql = column;
+    for (const ch of LATIN_UPPER) sql = `REPLACE(${sql}, '${ch}', '${ch.toLowerCase()}')`;
+    return sql;
+}
+
+/**
+ * The words of a search box, for an engine that matches substrings (LIKE): each must appear, in any order,
+ * as the full-text engines answer — "ipsum dolor" finds "dolor sit ipsum" (QA M3-25: sqlite-legacy looked
+ * for the literal phrase). At most `max` words, so a pasted paragraph stays a bounded query.
+ */
+function searchWords(term: string, max = 8): string[] {
+    const words = String(term).trim().split(/\s+/).filter(Boolean);
+    return words.length ? words.slice(0, max) : [];
+}
+
+module.exports = { containsPattern, containsSql, searchWords };
