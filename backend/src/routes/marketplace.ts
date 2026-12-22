@@ -678,9 +678,14 @@ router.get('/catalog', authenticate, isAdmin, asyncHandler(async (req: Request, 
  *                 type: string
  *                 enum: [adopt, discard]
  *                 description: Only for a fresh install over data a previous uninstall kept (its data directory or tables). adopt keeps and reconnects them; discard removes them once the new package installs. Without it such an install is refused with 409 existing_plugin_data, listing what was found.
+ *               background:
+ *                 type: boolean
+ *                 description: Answer 202 at once with a job (GET /marketplace/jobs/{id}) instead of holding the request open while the package downloads and installs. The job's result is this route's answer. 409 marketplace_job_running while a job for the same plugin runs.
  *     responses:
  *       200:
  *         description: The pipeline result. The status is the one the install or update pipeline returns, so a refusal inside the pipeline surfaces with its own status and body.
+ *       202:
+ *         description: "background: true - { job } to follow at GET /marketplace/jobs/{id}"
  *       400:
  *         description: Missing id, an existingData other than adopt or discard, a catalog entry naming an unsafe file or a path outside the local marketplace directory, a package over the size ceiling, a remote entry with no sha256, a sha256 mismatch - the package is never installed unverified - or catalogSlugMismatch, an archive that would install under a different slug than the catalog entry's id
  *       401:
@@ -862,15 +867,20 @@ function readAllowDowngrade(body: any): { ok: true; value: boolean } | { ok: fal
     return { ok: true, value: v };
 }
 
-const handleMarketplaceApply = asyncHandler(async (req: Request, res: Response) => {
+/**
+ * Install or update one catalog entry: the work of POST /install and POST /update, as `{status, body}`.
+ * `step` reports where it is (download, install) for a background job (QA 150 / S2-17).
+ */
+async function applyMarketplace(req: Request, step: (s: 'download' | 'install') => void = () => {}): Promise<{ status: number; body: any }> {
     const allow = readAllowDowngrade(req.body);
-    if (!allow.ok) return res.status(400).json({ error: 'allowDowngrade must be true or false.' });
+    if (!allow.ok) return { status: 400, body: { error: 'allowDowngrade must be true or false.' } };
     const found = await findCatalogEntry((req.body || {}).id);
-    if (!found.entry) return res.status(found.status as number).json(found.body);
+    if (!found.entry) return { status: found.status as number, body: found.body };
     const entry = found.entry;
     const file = String(entry.file || '');
+    step('download');
     const pkg = await fetchVerifiedPackage(entry);
-    if (!pkg.buf) return res.status(pkg.status as number).json(pkg.body);
+    if (!pkg.buf) return { status: pkg.status as number, body: pkg.body };
     const buf = pkg.buf;
 
     // Hand off to the shared upload pipeline via a temp file (the pipeline owns cleanup of the FILE; we
@@ -890,16 +900,17 @@ const handleMarketplaceApply = asyncHandler(async (req: Request, res: Response) 
         const refusal = downgradeRefusal(entry, buf, slug, installedPlugin.version, allow.value);
         if (refusal) {
             await recordAudit(req.user && req.user.id, 'marketplace.update', 'plugin', slug, applyAuditDetail(entry, { ok: false, status: refusal.status }));
-            return res.status(refusal.status).json(refusal.body);
+            return { status: refusal.status, body: refusal.body };
         }
     }
     // Data a previous uninstall kept (data/ and tables) is adopted or discarded only on the admin's
     // explicit answer; without one the install answers 409 existing_plugin_data, as an upload does.
     const existingData = req.body && (req.body.existingData === 'adopt' || req.body.existingData === 'discard') ? req.body.existingData : undefined;
     if (req.body && req.body.existingData !== undefined && !existingData) {
-        return res.status(400).json({ error: 'existingData must be "adopt" or "discard".' });
+        return { status: 400, body: { error: 'existingData must be "adopt" or "discard".' } };
     }
     const origin = { source: String(entry.source || ''), catalogId: slug, version: entry.version != null ? String(entry.version) : null };
+    step('install');
     const tmp = createInstallTmp();
     try {
         // wx = create-exclusive: fails outright rather than writing through anything that already exists.
@@ -909,7 +920,7 @@ const handleMarketplaceApply = asyncHandler(async (req: Request, res: Response) 
             // In-place update (preserves data/tables/grants, gated to the install origin, fail-safe rollback).
             const result = await runPluginUpdate(slug, tmp.zipPath, origin);
             await recordAudit(req.user && req.user.id, 'marketplace.update', 'plugin', slug, applyAuditDetail(entry, result));
-            return res.status(result.status).json(result.body);
+            return { status: result.status, body: result.body };
         }
         // Fresh install — then record where it came from so future updates are bound to this source.
         //
@@ -930,13 +941,109 @@ const handleMarketplaceApply = asyncHandler(async (req: Request, res: Response) 
         }
         if (result.ok) { try { await pluginOrigins.setPluginOrigin(slug, origin); } catch { /* non-fatal */ } }
         await recordAudit(req.user && req.user.id, 'marketplace.install', 'plugin', slug, applyAuditDetail(entry, result));
-        return res.status(result.status).json(result.body);
+        return { status: result.status, body: result.body };
     } finally {
         // ALWAYS — including the throw paths inside the pipeline. The zip is already gone by then; this
         // removes the scratch directory so os-tmp cannot accumulate one empty dir per install attempt.
         tmp.dispose();
     }
+}
+
+
+// ─── Background installs (QA 150 / S2-17) ─────────────────────────────────────────────────────────────
+//
+// A large plugin (several MB, a sandbox to provision) takes longer than some proxies keep a request open:
+// the browser shows "Load failed" although the install goes on. With `background: true` the route answers
+// 202 at once with a job id, and GET /marketplace/jobs/:id says where it is and, at the end, carries the
+// exact answer the synchronous route would have given ({status, body}). Jobs live in this process's
+// memory for an hour; one job per plugin at a time.
+
+type ApplyJob = {
+    id: string; slug: string; kind: 'install' | 'update'; actorId: number | null;
+    state: 'running' | 'done'; step: 'queued' | 'download' | 'install';
+    startedAt: string; finishedAt: string | null; result: { status: number; body: any } | null;
+};
+const applyJobs = new Map<string, ApplyJob>();
+const JOB_TTL_MS = 60 * 60 * 1000;
+const MAX_JOBS = 50;
+
+function pruneJobs(now = Date.now()): void {
+    for (const [id, j] of applyJobs) {
+        if (j.state === 'done' && j.finishedAt && now - Date.parse(j.finishedAt) > JOB_TTL_MS) applyJobs.delete(id);
+    }
+    while (applyJobs.size > MAX_JOBS) {
+        const oldestDone = [...applyJobs.values()].find((j) => j.state === 'done');
+        if (!oldestDone) break;
+        applyJobs.delete(oldestDone.id);
+    }
+}
+
+function publicJob(j: ApplyJob) {
+    return { id: j.id, slug: j.slug, kind: j.kind, state: j.state, step: j.step, startedAt: j.startedAt, finishedAt: j.finishedAt, result: j.result };
+}
+
+const handleMarketplaceApply = asyncHandler(async (req: Request, res: Response) => {
+    const body = req.body || {};
+    if (body.background !== undefined && typeof body.background !== 'boolean') {
+        return res.status(400).json({ error: 'background must be true or false.' });
+    }
+    if (body.background !== true) {
+        const r = await applyMarketplace(req);
+        return res.status(r.status).json(r.body);
+    }
+    pruneJobs();
+    const slug = String(body.id || '');
+    const busy = [...applyJobs.values()].find((j) => j.slug === slug && j.state === 'running');
+    if (busy) return res.status(409).json({ error: `'${slug}' is already being installed.`, code: 'marketplace_job_running', job: publicJob(busy) });
+    if (applyJobs.size >= MAX_JOBS) return res.status(429).json({ error: 'Too many installs at once; try again in a moment.', code: 'marketplace_jobs_full' });
+    const job: ApplyJob = {
+        id: require('crypto').randomUUID(), slug, kind: req.path.endsWith('/update') ? 'update' : 'install',
+        actorId: req.user && req.user.id != null ? Number(req.user.id) : null,
+        state: 'running', step: 'queued', startedAt: new Date().toISOString(), finishedAt: null, result: null,
+    };
+    applyJobs.set(job.id, job);
+    // Runs in this request's async context (site, actor), after the answer is sent.
+    applyMarketplace(req, (s) => { job.step = s; })
+        .then((r) => { job.result = r; })
+        .catch((e: any) => {
+            log.error({ err: e, slug }, '[marketplace] background install failed');
+            job.result = { status: 500, body: { error: 'The install failed on the server; the server log has the details.' } };
+        })
+        .finally(() => { job.state = 'done'; job.finishedAt = new Date().toISOString(); });
+    res.status(202).json({ job: publicJob(job) });
 });
+
+/**
+ * @swagger
+ * /marketplace/jobs/{id}:
+ *   get:
+ *     summary: Where a background install or update is
+ *     description: >-
+ *       A job started by POST /marketplace/install or /marketplace/update with `background: true`. `step` is
+ *       queued, download or install while `state` is running; once `state` is done, `result` is the answer the
+ *       synchronous route would have given ({status, body}). Jobs are kept in memory for an hour.
+ *     tags: [Marketplace]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: "{ job: { id, slug, kind, state, step, startedAt, finishedAt, result } }"
+ *       404:
+ *         description: No such job (unknown, or older than an hour)
+ */
+router.get('/jobs/:id', authenticate, isAdmin, (req: Request, res: Response) => {
+    res.set('Cache-Control', 'no-store');
+    const job = applyJobs.get(String(req.params.id || ''));
+    if (!job) return res.status(404).json({ error: 'No such install job.', code: 'marketplace_job_not_found' });
+    res.json({ job: publicJob(job) });
+});
+
 router.post('/install', authenticate, isAdmin, handleMarketplaceApply);
 /**
  * @swagger
@@ -961,9 +1068,14 @@ router.post('/install', authenticate, isAdmin, handleMarketplaceApply);
  *               allowDowngrade:
  *                 type: boolean
  *                 description: Only for an installed plugin. Replacing it with an older version (by the catalog's version or the package manifest's) is refused with 409 downgradeRefused unless this is true.
+ *               background:
+ *                 type: boolean
+ *                 description: Answer 202 at once with a job (GET /marketplace/jobs/{id}) instead of holding the request open while the package downloads and installs. The job's result is this route's answer. 409 marketplace_job_running while a job for the same plugin runs.
  *     responses:
  *       200:
  *         description: The pipeline result. The status is the one the install or update pipeline returns, so a refusal inside the pipeline surfaces with its own status and body.
+ *       202:
+ *         description: "background: true - { job } to follow at GET /marketplace/jobs/{id}"
  *       400:
  *         description: Missing id, a catalog entry naming an unsafe file, a package over the size ceiling, a remote entry with no sha256, a sha256 mismatch - the package is never installed unverified - or catalogSlugMismatch, an archive that would install under a different slug than the catalog entry's id
  *       401:
