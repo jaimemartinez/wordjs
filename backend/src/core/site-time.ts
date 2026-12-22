@@ -55,4 +55,51 @@ async function siteDatePair(date: Date = new Date()): Promise<{ local: string; g
     return { local: await siteLocalDateTime(date), gmt: gmtDateTime(date) };
 }
 
-module.exports = { gmtDateTime, localDateTimeIn, siteTimeZone, siteLocalDateTime, siteDatePair };
+/** `YYYY-MM-DD`, optionally followed by ` HH:MM[:SS[.fff]]` (or `T…`), with NO zone designator. */
+const ZONELESS_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/;
+
+/** The UTC moment at which the wall clock of `timeZone` reads the given fields (DST-aware). */
+function instantOfWallClock(fields: number[], timeZone: string): Date {
+    const [y, mo, d, h, mi, sec] = fields;
+    const wall = Date.UTC(y, mo - 1, d, h, mi, sec);
+    // Two passes: the zone offset at the first guess, then at the corrected moment (DST edges).
+    let guess = wall;
+    for (let i = 0; i < 2; i++) {
+        const shown = localDateTimeIn(new Date(guess), timeZone);
+        const m = ZONELESS_RE.exec(shown);
+        if (!m) break;
+        const shownMs = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+        guess += wall - shownMs;
+    }
+    return new Date(guess);
+}
+
+/**
+ * Read a date a client sent. A value WITH a zone (`…Z`, `…+02:00`, a timestamp) is that moment. A value
+ * WITHOUT one is the site's wall clock — the same reading the API's `date` field is written in, so a
+ * GET → PUT round trip keeps the date where it was (it used to be read in the SERVER's zone, and moved by
+ * the difference on every save). Null when it is not a date.
+ */
+async function parseSiteDate(value: unknown): Promise<Date | null> {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value === 'string') {
+        const m = ZONELESS_RE.exec(value.trim());
+        if (m) {
+            const fields = [+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)];
+            const d = instantOfWallClock(fields, await siteTimeZone());
+            return Number.isNaN(d.getTime()) ? null : d;
+        }
+    }
+    if (typeof value !== 'string' && typeof value !== 'number') return null;
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** A `date_gmt` value as an explicit UTC instant string (`…Z`), so parseSiteDate reads it as UTC. */
+function gmtInput(value: unknown): string | null {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const v = value.trim();
+    return ZONELESS_RE.test(v) ? `${v.replace(' ', 'T')}${v.length === 10 ? 'T00:00:00' : ''}Z` : v;
+}
+
+module.exports = { gmtDateTime, localDateTimeIn, siteTimeZone, siteLocalDateTime, siteDatePair, parseSiteDate, gmtInput };
