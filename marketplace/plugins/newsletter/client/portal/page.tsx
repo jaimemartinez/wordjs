@@ -37,7 +37,9 @@ export default function NewsletterPortal() {
         const action = params.get("nl");
         const token = params.get("nl_token") || "";
         if ((action !== "confirm" && action !== "unsubscribe") || !token) { setState({ phase: "nolink", error: "" }); return; }
-        fetch(`${API}/${action}?token=${encodeURIComponent(token)}`, { cache: "no-store" })
+        // A fixed route per action: nothing taken from the address goes into the request path.
+        const route = action === "confirm" ? `${API}/confirm` : `${API}/unsubscribe`;
+        fetch(`${route}?token=${encodeURIComponent(token)}`, { cache: "no-store" })
             .then(async (res) => {
                 const body = await res.json().catch(() => ({}));
                 if (res.ok) setState({ phase: action === "confirm" ? "confirmed" : "unsubscribed", error: "" });
