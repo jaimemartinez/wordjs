@@ -858,3 +858,15 @@ test('the catalog merge strips a review claim that did not come from the officia
     // which is exactly the data a hostile index controls.
     assert.match(src, /const official = isOfficialSource\(s\.url, s\.isLocal\)/, 'official must be derived from the source');
 });
+
+// QA S4-R2-04: memberships was the one first-party plugin missing from the ledger, so the official catalog
+// showed it "UNREVIEWED" beside 31 "FIRST-PARTY" entries. Every plugin this repository ships has an entry.
+test('every plugin in marketplace/plugins has a review ledger entry', () => {
+    const repo = path.join(__dirname, '..', '..', '..');
+    const ledger = JSON.parse(fs.readFileSync(path.join(repo, 'marketplace', 'reviews.json'), 'utf8'));
+    const shipped = fs.readdirSync(path.join(repo, 'marketplace', 'plugins'), { withFileTypes: true })
+        .filter((d) => d.isDirectory() && fs.existsSync(path.join(repo, 'marketplace', 'plugins', d.name, 'manifest.json')))
+        .map((d) => d.name);
+    assert.ok(shipped.length > 20, `positive control: ${shipped.length} plugins`);
+    assert.deepEqual(shipped.filter((slug) => !ledger[slug] || !ledger[slug].status), []);
+});
