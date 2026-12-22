@@ -19,9 +19,12 @@ import {
     actionBarModel,
     duplicateSelected,
     editSelectedInline,
+    groupSelected,
     moveSelected,
     removeSelected,
     selectParent,
+    toggleLockSelected,
+    ungroupSelected,
 } from "./actionBarCommands";
 
 const BAR_BTN_CLS =
@@ -139,7 +142,14 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
             {btn("content_copy", 15, "Duplicar bloque", "Duplicar bloque (Ctrl+D)", () => duplicateSelected(handle, nodeId))}
             {model.canEditInline &&
                 btn("edit", 16, "Editar texto", "Editar texto (doble clic)", () => editSelectedInline(handle, registry, nodeId))}
-            {btn("delete", 16, "Eliminar bloque", "Eliminar bloque (Supr)", () => removeSelected(handle, nodeId))}
+            {model.canGroup &&
+                btn("view_agenda", 16, "Agrupar en sección", "Agrupar en sección (Ctrl+G)", () => groupSelected(handle, registry, nodeId))}
+            {model.canUngroup &&
+                btn("view_stream", 16, "Desagrupar", "Desagrupar (Ctrl+Shift+G)", () => ungroupSelected(handle, nodeId))}
+            {model.locked
+                ? btn("lock", 15, "Desbloquear bloque", "Desbloquear bloque: se podrá mover y eliminar", () => toggleLockSelected(handle, nodeId))
+                : btn("lock_open", 15, "Bloquear bloque", "Bloquear bloque: no se podrá mover ni eliminar", () => toggleLockSelected(handle, nodeId))}
+            {btn("delete", 16, "Eliminar bloque", model.canRemove ? "Eliminar bloque (Supr)" : "Bloqueado: desbloquéalo para eliminarlo", () => removeSelected(handle, nodeId), !model.canRemove)}
         </div>
     );
 }
