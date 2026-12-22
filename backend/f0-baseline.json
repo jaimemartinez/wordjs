@@ -3,15 +3,15 @@
   "snapshot": {
     "restSource": {
       "routeFiles": 53,
-      "endpointDeclarations": 363,
+      "endpointDeclarations": 364,
       "mountDeclarations": 133,
-      "semanticSha256": "b140fddfd2e0ff46170d457cbf5969bd1b172fcbfbd22f3ccd7bcb04302ff112"
+      "semanticSha256": "be46d4e679e33b28d0d1291dfdd5bdd40bd0d33f65546846095ba355872f26f7"
     },
     "openapi": {
-      "paths": 289,
-      "operations": 361,
+      "paths": 290,
+      "operations": 362,
       "coverage": 0.9945,
-      "semanticSha256": "aa0c1eb1ed1547132fe7171d9fba3ff332c07cb7b69b9a670c05dfb22efd7918"
+      "semanticSha256": "afa77e30b3d87d63e0e30196cfaa66169a1923eecdfebf88b0825fc191b1eca5"
     },
     "typingDebt": {
       "requestAny": {
