@@ -418,6 +418,43 @@ test('resetting another account\'s second factor asks for confirmation', async (
     assert.strictEqual(await mfa.isEnabled(U.otheradmin.id), false);
 });
 
+// ── An administrator signs another account out everywhere ──────────────────────────────────────
+
+test('an administrator can sign another account out of every device, and revoke its API tokens', async () => {
+    await policyOff();
+    const victim = U.sub2;
+    // A session the victim (or whoever holds it) already has, and an API token.
+    const stolen = cookieFor(sessionOf('sub2'));
+    const { token } = await ApiToken.generate({ userId: victim.id, name: 'leaked', scopes: ['read'] });
+    assert.strictEqual((await request(app).get('/api/v1/users/me').set('Cookie', stolen)).status, 200, 'precondition: the session works');
+    // The security epoch has one-second resolution: the session above must be strictly older.
+    await new Promise((r) => setTimeout(r, 1100));
+
+    const admin = cookieFor(sessionOf('root'));
+    const bare = await request(app).post(`/api/v1/users/${victim.id}/sessions/revoke`).set('Cookie', admin).send({ tokens: true });
+    assert.strictEqual(bare.status, 403, JSON.stringify(bare.body));
+    assert.strictEqual(bare.body.code, 'rest_sudo_required', 'the caller re-authenticates first');
+
+    const ok = await request(app).post(`/api/v1/users/${victim.id}/sessions/revoke`).set('Cookie', admin).send({ tokens: true, currentPassword: PW });
+    assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+    assert.strictEqual(ok.body.signedOut, true);
+    assert.strictEqual(ok.body.tokensRevoked, 1);
+
+    assert.strictEqual((await request(app).get('/api/v1/users/me').set('Cookie', stolen)).status, 401, 'the old session is cut off');
+    assert.strictEqual((await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${token}`)).status, 401, 'the token is revoked');
+    // A token issued in the same second as the epoch is refused too (one-second resolution): sign in later.
+    await new Promise((r) => setTimeout(r, 1100));
+    const fresh = await request(app).get('/api/v1/users/me').set('Cookie', cookieFor(sessionOf('sub2')));
+    assert.strictEqual(fresh.status, 200, 'signing in again works');
+
+    const own = await request(app).post(`/api/v1/users/${U.root.id}/sessions/revoke`).set('Cookie', admin).send({ currentPassword: PW });
+    assert.strictEqual(own.status, 400);
+    assert.strictEqual(own.body.code, 'rest_cannot_revoke_own_sessions');
+
+    const asSubscriber = await request(app).post(`/api/v1/users/${U.otheradmin.id}/sessions/revoke`).set('Cookie', cookieFor(sessionOf('sub'))).send({ currentPassword: PW });
+    assert.strictEqual(asSubscriber.status, 403, 'needs edit_users');
+});
+
 // ── The enrollment code is spent ─────────────────────────────────────────────────────────────────
 
 test('the code that completes 2FA enrollment cannot be used again', async () => {
