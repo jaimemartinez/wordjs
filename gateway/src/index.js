@@ -28,7 +28,7 @@ require('winston-daily-rotate-file');
 const fs = require('fs');
 const path = require('path');
 
-const { createProxyServer, createUpstreamAgent, upstreamAgents, httpKeepAliveAgent } = require('./proxy-config');
+const { createProxyServer, createUpstreamAgent, reloadingAgents, httpKeepAliveAgent } = require('./proxy-config');
 const { helmetOptions } = require('./security-headers');
 const clusterCa = require('./cluster-ca');
 const purge = require('./purge');
@@ -481,18 +481,11 @@ if (cluster.isPrimary) {
     const MTLS_KEY = path.join(CERTS_DIR, 'gateway-internal.key');
     const MTLS_CERT = path.join(CERTS_DIR, 'gateway-internal.crt');
     // Per-role verifying agents (src/proxy-config.js): a target is probed as the role that owns it.
-    let healthAgents = null;
-
-    if (fs.existsSync(MTLS_CA) && fs.existsSync(MTLS_KEY) && fs.existsSync(MTLS_CERT)) {
-        try {
-            healthAgents = upstreamAgents({
-                ca: fs.readFileSync(MTLS_CA),
-                key: fs.readFileSync(MTLS_KEY),
-                cert: fs.readFileSync(MTLS_CERT)
-            });
-            logger.info('[Gateway] Primary mTLS Agent loaded for health checks.');
-        } catch (e) { logger.error(`[Gateway] Failed to load mTLS agent: ${e.message}`); }
-    }
+    // Read from disk again whenever the cluster identity appears or is renewed (reloadingAgents).
+    const healthAgentSource = reloadingAgents({ caPath: MTLS_CA, keyPath: MTLS_KEY, certPath: MTLS_CERT }, {
+        onLoad: (how) => logger.info(`[Gateway] Primary mTLS agent ${how} for health checks.`),
+        onError: (e) => logger.error(`[Gateway] Failed to load mTLS agent: ${e.message}`),
+    });
 
     // Health Checks
     setInterval(async () => {
@@ -506,6 +499,7 @@ if (cluster.isPrimary) {
             if (!inflight.has(key)) {
                 const start = Date.now();
                 const isHttps = url.startsWith('https:');
+                const healthAgents = isHttps ? healthAgentSource.current() : null;
                 const httpsAgent = isHttps ? (healthAgents && healthAgents.forRole(role)) : null;
                 if (isHttps && !httpsAgent) {
                     inflight.set(key, Promise.resolve({ ok: false, error: new Error(`no verified identity for role '${role}'`) }));
@@ -794,17 +788,16 @@ if (cluster.isPrimary) {
                 // Authorization is the same mTLS identity the rest of this listener requires: only a peer
                 // holding a cluster-CA cert with CN=backend can reach it, and the only thing it can ask
                 // for is cache INVALIDATION — never content injection.
-                let purgeAgent = null;
+                // Purges go to frontend nodes only, so the only identity accepted is CN=frontend. Rebuilt
+                // when the cluster identity on disk is renewed (reloadingAgents).
+                const purgeAgentSource = reloadingAgents({ caPath: MTLS_CA, keyPath: MTLS_KEY, certPath: MTLS_CERT }, {
+                    build: (creds) => createUpstreamAgent(creds, ['frontend']),
+                    onError: (e) => logger.error(`[Gateway] Failed to load the purge mTLS agent: ${e.message}`),
+                });
                 const purgeUpstreamAgent = () => {
-                    if (!purgeAgent) {
-                        // Purges go to frontend nodes only, so the only identity accepted is CN=frontend.
-                        purgeAgent = createUpstreamAgent({
-                            ca: fs.readFileSync(MTLS_CA),
-                            key: fs.readFileSync(MTLS_KEY),
-                            cert: fs.readFileSync(MTLS_CERT)
-                        }, ['frontend']);
-                    }
-                    return purgeAgent;
+                    const agent = purgeAgentSource.current();
+                    if (!agent) throw new Error('no cluster identity to reach the frontend nodes with');
+                    return agent;
                 };
                 internalApp.post('/purge', requireIdentity(['backend']), async (req, res) => {
                     // Express 4 does not catch async rejections, and this handler runs in the PRIMARY —
@@ -1332,21 +1325,21 @@ if (cluster.isPrimary) {
 
     // One verifying agent per upstream ROLE (src/proxy-config.js upstreamAgents): an https target is
     // only accepted when its certificate names the role that owns the route the request resolved to.
-    let proxyAgents = null;
-    if (fs.existsSync(MTLS_CA) && fs.existsSync(MTLS_KEY) && fs.existsSync(MTLS_CERT)) {
-        proxyAgents = upstreamAgents({
-            ca: fs.readFileSync(MTLS_CA),
-            key: fs.readFileSync(MTLS_KEY),
-            cert: fs.readFileSync(MTLS_CERT)
-        });
-        logger.info(`[Gateway] Worker ${process.pid} mTLS ENABLED for upstream.`);
-    }
+    // Read from disk, and read again whenever the cluster identity appears or is renewed: a worker that
+    // started before the node had its certificate used to stay without one, and every call to a backend
+    // that had since turned mutual TLS on failed with CERTIFICATE_REQUIRED (reloadingAgents).
+    const proxyAgentSource = reloadingAgents({ caPath: MTLS_CA, keyPath: MTLS_KEY, certPath: MTLS_CERT }, {
+        onLoad: (how) => logger.info(`[Gateway] Worker ${process.pid} mTLS ${how === 'loaded' ? 'ENABLED' : 'identity reloaded'} for upstream.`),
+        onError: (e) => logger.error(`[Gateway] Worker ${process.pid} could not load the mTLS identity: ${e.message}`),
+    });
+    proxyAgentSource.current();
     // The agent for one resolved upstream: plain keep-alive for http, the role's verifying agent for
     // https — and null (refuse) for an https target whose role has no agent. The one exception is the
     // pre-install bootstrap on a gateway that has no cluster identity yet: there is nothing to verify
     // with, and it only ever dials this machine's loopback (false = Node's default agent, as before).
     const agentFor = (upstream) => {
         if (!upstream.target.startsWith('https:')) return httpKeepAliveAgent;
+        const proxyAgents = proxyAgentSource.current();
         if (proxyAgents) return proxyAgents.forRole(upstream.role) || null;
         return upstream.bootstrap ? false : null;
     };
