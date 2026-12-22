@@ -63,6 +63,7 @@ registerTranslations({
         "wpImport.allowPrivate.hint": "Para un WordPress en tu red local, una intranet o un servidor de pruebas. Solo el sitio del que se exportó este archivo; cualquier otra dirección privada, de loopback o de metadatos de la nube se sigue rechazando.",
         "wpImport.authorFallback": "Las entradas cuyo autor de WordPress no se encuentre se asignan a {user}.",
         "wpImport.you": "ti",
+        "wpImport.progress": "Importando: {done} de {total} elementos. Puedes dejar esta página abierta; la importación sigue en el servidor.",
         "wpImport.importing": "Importando…",
         "wpImport.start": "Iniciar importación",
         "wpImport.cancel": "Cancelar",
@@ -134,6 +135,7 @@ registerTranslations({
         "wpImport.allowPrivate.hint": "For a WordPress on your local network, an intranet or a staging server. Only the site this file was exported from; every other private, loopback or cloud-metadata address stays refused.",
         "wpImport.authorFallback": "Posts whose WordPress author isn't found are assigned to {user}.",
         "wpImport.you": "you",
+        "wpImport.progress": "Importing: {done} of {total} items. Keep this page open if you like; the import carries on on the server.",
         "wpImport.importing": "Importing…",
         "wpImport.start": "Start import",
         "wpImport.cancel": "Cancel",
@@ -205,6 +207,7 @@ registerTranslations({
         "wpImport.allowPrivate.hint": "Para um WordPress na sua rede local, numa intranet ou num servidor de testes. Apenas o site de onde este ficheiro foi exportado; qualquer outro endereço privado, de loopback ou de metadados da nuvem continua recusado.",
         "wpImport.authorFallback": "Posts cujo autor do WordPress não for encontrado são atribuídos a {user}.",
         "wpImport.you": "você",
+        "wpImport.progress": "Importando: {done} de {total} itens. Pode deixar esta página aberta; a importação continua no servidor.",
         "wpImport.importing": "Importando…",
         "wpImport.start": "Iniciar importação",
         "wpImport.cancel": "Cancelar",
@@ -254,6 +257,7 @@ export default function ImportPage() {
     const [phase, setPhase] = useState<Phase>("idle");
     const [analysis, setAnalysis] = useState<WxrAnalysis | null>(null);
     const [summary, setSummary] = useState<ImportSummary | null>(null);
+    const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
     const [error, setError] = useState<string>("");
     const [dragOver, setDragOver] = useState(false);
 
@@ -295,10 +299,13 @@ export default function ImportPage() {
                 media,
                 allowHttp: media === "download" ? allowHttp : false,
                 allowPrivateSource: media === "download" && privateSourceAllowed ? allowPrivateSource : false,
+                onProgress: (p) => setProgress(p),
             });
+            setProgress(null);
             setSummary(res.summary);
             setPhase("done");
         } catch (e) {
+            setProgress(null);
             setError(e instanceof Error ? e.message : t("wpImport.importFailed"));
             setPhase("ready");
         }
@@ -441,8 +448,18 @@ export default function ImportPage() {
                         >
                             {t("wpImport.start")}
                         </Button>
-                        <Button variant="ghost" size="md" onClick={reset}>{t("wpImport.cancel")}</Button>
+                        <Button variant="ghost" size="md" onClick={reset} disabled={phase === "importing"}>{t("wpImport.cancel")}</Button>
                     </div>
+                    {phase === "importing" && progress && progress.total > 0 && (
+                        <div className="space-y-1" role="status" aria-live="polite">
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                                <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${Math.min(100, Math.round((progress.done / progress.total) * 100))}%` }}></div>
+                            </div>
+                            <p className="text-sm text-gray-500">
+                                {t("wpImport.progress").replace("{done}", String(progress.done)).replace("{total}", String(progress.total))}
+                            </p>
+                        </div>
+                    )}
                 </div>
             )}
 
