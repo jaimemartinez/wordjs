@@ -71,6 +71,10 @@ async function enroll() {
     const secret = setup.body.secret;
     // The code that completes enrollment is spent, so enroll with the previous step's (still inside the
     // ±1 drift window) and leave the current one for the test.
+    // Not right before a 30 s boundary: a step change between computing that code and the server checking
+    // it put it two steps back, outside the window, and enrollment failed at random on a loaded runner.
+    const untilNextStep = 30_000 - (Date.now() % 30_000);
+    if (untilNextStep < 3_000) await new Promise((r) => setTimeout(r, untilNextStep + 100));
     const enable = await request(app).post(`${B}/auth/mfa/enable`).set('Authorization', bearer(jwtFor(uid, 'mfauser')))
         .send({ currentPassword: PASSWORD, code: totp.totp(secret, { time: Math.floor(Date.now() / 1000) - 30 }) });
     assert.strictEqual(enable.status, 200, JSON.stringify(enable.body));

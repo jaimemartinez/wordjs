@@ -17,6 +17,8 @@ const log = require('../core/module-logger').moduleLogger('routes/posts');
  * A post date the API cannot take as it is: unparseable ("not-a-date" became "now"), or a calendar day
  * that does not exist ("2025-02-30" was rolled over to March 2nd). Absent or empty means "now/unchanged".
  */
+const siteTimeInput = (v: unknown): string | null => require('../core/site-time').gmtInput(v);
+
 function isInvalidPostDate(value: any): boolean {
     if (value === undefined || value === null || value === '') return false;
     if (typeof value !== 'string' && typeof value !== 'number') return true;
@@ -472,7 +474,7 @@ router.param('id', requireRouteId(NOT_FOUND));
 
 /** Body fields of POST /posts and PUT /posts/:id that are STRINGS (or absent). */
 const POST_BODY_STRING_FIELDS: readonly string[] = Object.freeze([
-    'title', 'content', 'excerpt', 'status', 'type', 'slug', 'comment_status', 'date', 'language',
+    'title', 'content', 'excerpt', 'status', 'type', 'slug', 'comment_status', 'date', 'date_gmt', 'language',
     // The entry password (null or an empty string clears it) and the version stamp of the edit-conflict check.
     'password', 'expectedModified',
 ]);
@@ -715,7 +717,7 @@ async function serializeVisibleContent(post: any, user?: ContentRouteUser) {
  *           type: string
  *         date:
  *           type: string
- *           description: Server-local time, `YYYY-MM-DD HH:MM:SS` without a zone; read `dateGmt` for the exact instant.
+ *           description: The site's wall clock (Settings, Time zone), `YYYY-MM-DD HH:MM:SS` without a zone; read `dateGmt` for the exact instant.
  *         dateGmt:
  *           type: string
  *           description: The same instant in UTC, `YYYY-MM-DD HH:MM:SS`.
@@ -1349,7 +1351,12 @@ router.post('/:id/unlock', unlockLimiter, optionalAuth, asyncHandler(async (req:
  *               date:
  *                 type: string
  *                 format: date-time
- *                 description: Publish date. A 'publish' with a future date is stored as 'future' and auto-publishes at that moment.
+ *                 description: >-
+ *                   Publish date. A 'publish' with a future date is stored as 'future' and auto-publishes at
+ *                   that moment. Without a zone it is read as the site's wall clock, the way `date` is answered.
+ *               date_gmt:
+ *                 type: string
+ *                 description: The exact instant in UTC (`YYYY-MM-DD HH:MM:SS` or ISO 8601). Wins over `date`.
  *     responses:
  *       201:
  *         description: Post created
@@ -1379,7 +1386,7 @@ router.post('/', authenticate, asyncHandler(async (req: AuthenticatedRequest<Rec
         categories,
         tags,
         meta,
-        date,
+        date: rawDate,
         language,
         password,
         sticky
@@ -1486,6 +1493,10 @@ router.post('/', authenticate, asyncHandler(async (req: AuthenticatedRequest<Rec
     // date is the ONLY thing that schedules: the model resolves a future date into 'future' by itself.
     // A caller who may not publish may not choose WHEN the post goes live either, so the date is
     // dropped rather than forwarded (absent → the model stamps "now", the same as any plain draft).
+    const date_gmt = (req.body as unknown as Record<string, unknown>).date_gmt;
+    if (isInvalidPostDate(date_gmt)) return invalidParamValue(res, 'date_gmt', 'Not a valid date (use ISO 8601, e.g. 2026-10-21T10:00:00Z).');
+    // `date_gmt` is the exact instant and wins; `date` without a zone is the site's wall clock.
+    const date = siteTimeInput(date_gmt) ?? rawDate;
     if (isInvalidPostDate(date)) return invalidParamValue(res, 'date', 'Not a valid date (use ISO 8601, e.g. 2026-10-21T10:00:00Z).');
     const requestedDate = mayPublish ? date : undefined;
 
@@ -1657,7 +1668,7 @@ router.put('/:id', authenticate, asyncHandler(async (req: AuthenticatedRequest<I
         tags,
         meta,
         autosave,
-        date,
+        date: rawDate,
         language,
         password,
         sticky,
@@ -1734,6 +1745,10 @@ router.put('/:id', authenticate, asyncHandler(async (req: AuthenticatedRequest<I
     // Hence the test is the CAPABILITY, not the shape of the request: no publish cap → no date. Absent
     // is not empty here (Post.update only touches the date columns when the key arrives non-empty), so
     // dropping it leaves the stored date exactly as it was.
+    const date_gmt = (req.body as unknown as Record<string, unknown>).date_gmt;
+    if (isInvalidPostDate(date_gmt)) return invalidParamValue(res, 'date_gmt', 'Not a valid date (use ISO 8601, e.g. 2026-10-21T10:00:00Z).');
+    // `date_gmt` is the exact instant and wins; `date` without a zone is the site's wall clock.
+    const date = siteTimeInput(date_gmt) ?? rawDate;
     if (isInvalidPostDate(date)) return invalidParamValue(res, 'date', 'Not a valid date (use ISO 8601, e.g. 2026-10-21T10:00:00Z).');
     const requestedDate = mayPublish ? date : undefined;
 
