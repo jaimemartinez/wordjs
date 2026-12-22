@@ -322,6 +322,22 @@ describe('the monolith caps requests per client (gateway parity)', () => {
         }
     });
 
+    it('limiterExempt requests (Next dev-server traffic in dev mode) spend no budget; everything else still does', async () => {
+        const server = await serve({
+            limiter: createRequestLimiter({ rateLimit: { max: 2, windowMs: 60000 } }),
+            limiterExempt: (req) => req.url.startsWith('/_next/'),
+        });
+        try {
+            const port = server.address().port;
+            const hit = async (p) => (await harness.request({ port, path: p, headers: { host: 'localhost' } })).status;
+            for (let i = 0; i < 10; i++) assert.strictEqual(await hit(`/_next/static/chunk-${i}.js`), 200);
+            assert.deepStrictEqual([await hit('/a'), await hit('/b'), await hit('/c')], [200, 200, 429]);
+            assert.strictEqual(await hit('/_next/static/late.js'), 200);
+        } finally {
+            await new Promise((done) => server.close(() => done()));
+        }
+    });
+
     it('the client comes from clientOf (the backend\'s trusted address), so visitors behind a trusted proxy have their own budget', async () => {
         const server = await serve({
             limiter: createRequestLimiter({ rateLimit: { max: 2, windowMs: 60000 } }),

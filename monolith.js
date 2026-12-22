@@ -244,9 +244,10 @@ function pinForwardedHost(req) {
  * (the backend's limiter covers the API prefixes only). It runs before the edge so requests for foreign
  * names count too. `clientOf(req)` returns `{ client, forwarded }`: the address the backend itself
  * believes (its trust-proxy setting), and, when no proxy is trusted, the first X-Forwarded-For entry
- * for the shared-proxy allowance. /healthz stays exempt so liveness probes are never throttled.
+ * for the shared-proxy allowance. /healthz stays exempt so liveness probes are never throttled, and so is
+ * whatever `limiterExempt(req)` accepts (main() passes Next's own dev-server traffic in dev mode only).
  */
-function createDispatch({ backendApp, handle, proto, edge, limiter, clientOf }) {
+function createDispatch({ backendApp, handle, proto, edge, limiter, clientOf, limiterExempt }) {
     return (req, res) => {
         // Hardening (audit F-09): answer TRACE/TRACK with 405 instead of letting Next handle it as a page
         // (a Cross-Site-Tracing primitive; no WordJS route needs it). Gateway parity — see gateway/src/index.js.
@@ -259,7 +260,7 @@ function createDispatch({ backendApp, handle, proto, edge, limiter, clientOf }) 
             res.writeHead(200, { 'Content-Type': 'application/json' });
             return res.end(JSON.stringify({ status: 'ok', role: 'monolith', pid: process.pid, timestamp: new Date().toISOString() }));
         }
-        if (limiter) {
+        if (limiter && !(typeof limiterExempt === 'function' && limiterExempt(req))) {
             const who = (typeof clientOf === 'function' && clientOf(req)) || { client: req.socket && req.socket.remoteAddress };
             if (!limiter.allow(who.client, who.forwarded)) {
                 res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': String(limiter.retryAfterSeconds()) });
@@ -493,7 +494,11 @@ async function main() {
         const client = trusts && typeof trustFn === 'function' ? proxyAddr(req, trustFn) : (req.socket && req.socket.remoteAddress);
         return { client, forwarded: trusts ? '' : runtimeSettings.firstForwardedFor(req.headers['x-forwarded-for']) };
     };
-    const dispatch = createDispatch({ backendApp, handle, proto, edge, limiter, clientOf });
+    // In dev mode Next serves every module as its own chunk and keeps HMR traffic going, so one page load
+    // is hundreds of /_next requests from the same address: a normal editing session (or the E2E suite)
+    // runs into the cap. Production serves a few bundled files there and counts them like everything else.
+    const limiterExempt = dev ? (req) => /^\/(?:_next\/|__nextjs)/.test((req.url || '/').split('?')[0]) : null;
+    const dispatch = createDispatch({ backendApp, handle, proto, edge, limiter, clientOf, limiterExempt });
     const requestListener = (req, res) =>
         helmetMw(req, res, () => compressionMw(req, res, () => dispatch(req, res)));
 
