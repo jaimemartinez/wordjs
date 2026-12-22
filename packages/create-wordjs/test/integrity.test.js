@@ -176,3 +176,22 @@ test('installing a release without a checksum needs the explicit --allow-unverif
     assert.strictEqual(parseArgs(['upgrade', '.', '--yes']).allowUnverified, false);
     assert.strictEqual(parseArgs(['upgrade', '.', '--yes', '--allow-unverified']).allowUnverified, true);
 });
+
+test('the embedded release keys are Ed25519 public keys, and signatures are required from a set release', () => {
+    const crypto = require('crypto');
+    const { RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, signatureVerdict: verdict } = require('../index.js');
+    assert.ok(RELEASE_SIGNING_KEYS.length >= 1);
+    for (const pem of RELEASE_SIGNING_KEYS) {
+        const key = crypto.createPublicKey(pem);
+        assert.strictEqual(key.type, 'public');
+        assert.strictEqual(key.asymmetricKeyType, 'ed25519');
+    }
+    assert.match(String(SIGNATURE_REQUIRED_SINCE), /^v\d+\.\d+\.\d+$/);
+    // With the real keys: an unsigned release from that tag on is refused, an older one is not.
+    assert.strictEqual(verdict({ tag: SIGNATURE_REQUIRED_SINCE, checksumText: 'x', signatureText: null }).ok, false);
+    assert.strictEqual(verdict({ tag: 'v2.11.29', checksumText: 'x', signatureText: null }).ok, true);
+    // A signature made with some other key never passes.
+    const other = crypto.generateKeyPairSync('ed25519');
+    const sig = crypto.sign(null, Buffer.from('x'), other.privateKey).toString('base64');
+    assert.strictEqual(verdict({ tag: SIGNATURE_REQUIRED_SINCE, checksumText: 'x', signatureText: sig }).ok, false);
+});
