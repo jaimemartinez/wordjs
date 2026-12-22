@@ -148,8 +148,38 @@ export const resolveDynamicBlocks = cache(async (data: unknown): Promise<unknown
     //    visitor sees, not literal markup/entities;
     //  - OffCanvas interiors are skipped (a heading inside a closed drawer cannot be scrolled to —
     //    its ToC link would be permanently dead).
+    //  - a heading WITHOUT an anchor gets one from its text when the page has a ToC (`h-` + a slug,
+    //    unique on the page), and decorate() below renders that same id on the heading: an author who
+    //    drops a ToC on a page of plain headings must not get an empty index.
     const headings: Array<{ id: string; level: string; title: string }> = [];
     const seenHeadingIds = new Set<string>();
+    const autoAnchors = new WeakMap<object, string>();
+    const explicitIds = new Set<string>();
+    if (needToc) {
+        const walkIds = (nodes: unknown): void => {
+            if (!Array.isArray(nodes)) return;
+            for (const n of nodes) {
+                if (!n || typeof n !== "object") continue;
+                const node = n as { type?: string; props?: Record<string, unknown> };
+                const eid = node.props && typeof node.props.elementId === "string" ? node.props.elementId.trim() : "";
+                if (eid) explicitIds.add(eid);
+                if (node.type === "Symbol") walkIds(symbolItems.get(Number((node.props as { symbolId?: unknown } | undefined)?.symbolId)) ?? []);
+                if (node.props) for (const v of Object.values(node.props)) if (Array.isArray(v)) walkIds(v);
+            }
+        };
+        walkIds((data as { content?: unknown }).content);
+    }
+    const autoAnchorFor = (node: object, title: string): string => {
+        const known = autoAnchors.get(node);
+        if (known) return known;
+        const slug = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+        const base = `h-${slug || "section"}`;
+        let id = base;
+        for (let i = 2; explicitIds.has(id) || seenHeadingIds.has(id); i++) id = `${base}-${i}`;
+        autoAnchors.set(node, id);
+        return id;
+    };
     const collectHeadings = (nodes: unknown, inDrawer: boolean): void => {
         if (!Array.isArray(nodes)) return;
         for (const n of nodes) {
@@ -157,7 +187,11 @@ export const resolveDynamicBlocks = cache(async (data: unknown): Promise<unknown
             const node = n as { type?: string; props?: Record<string, unknown> };
             if (node.type === "Heading" && !inDrawer) {
                 const p = node.props as { elementId?: unknown; level?: unknown; title?: unknown } | undefined;
-                const id = typeof p?.elementId === "string" ? p.elementId.trim() : "";
+                let id = typeof p?.elementId === "string" ? p.elementId.trim() : "";
+                if (!id && needToc) {
+                    const text = headingPlainText(typeof p?.title === "string" ? p.title : "");
+                    if (text) id = autoAnchorFor(node, text);
+                }
                 if (id && !seenHeadingIds.has(id)) {
                     seenHeadingIds.add(id);
                     headings.push({
@@ -251,6 +285,12 @@ export const resolveDynamicBlocks = cache(async (data: unknown): Promise<unknown
                 // ref → [], so the block's empty path runs (nothing on public, notice while editing).
                 const { key } = navRefOf(props);
                 props = { ...props, resolvedMenu: menuItems.get(key) ?? [] };
+            }
+
+            if (node.type === "Heading") {
+                // The anchor the ToC links to, when the heading has none of its own (see collectHeadings).
+                const auto = autoAnchors.get(n as object);
+                if (auto) props = { ...props, elementId: auto };
             }
 
             if (node.type === "SiteLogo") {

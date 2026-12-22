@@ -206,3 +206,23 @@ describe("the layout decides nothing for a user held at two-factor enrolment", (
         expect(layoutRouteDecision({ user: enrolled, pathname: "/admin/plugin/conference-manager", pluginMenus: [], menusLoading: true })).toEqual({ kind: "wait" });
     });
 });
+
+describe("the collapsed sidebar names its icon-only links", () => {
+    it("collapsed: every menu link carries its label as aria-label and the icon is hidden from readers", () => {
+        asUser("administrator", ["*"]);
+        const html = renderToStaticMarkup(<Sidebar isOpen={false} onClose={() => undefined} isCollapsed />);
+        const links = Array.from(html.matchAll(/<a [^>]*href="\/admin[^"]*"[^>]*>/g)).map((m) => m[0]);
+        const menuLinks = links.filter((a) => a.includes("rounded-[20px]"));
+        expect(menuLinks.length).toBeGreaterThan(3);
+        for (const a of menuLinks) expect(a).toMatch(/aria-label="[^"]+"/);
+        expect(html).not.toMatch(/<i class="fa-solid [^"]*group-hover:scale-110/);
+    });
+
+    it("expanded: the visible label names the link, no aria-label is added", () => {
+        asUser("administrator", ["*"]);
+        const html = renderToStaticMarkup(<Sidebar isOpen={false} onClose={() => undefined} />);
+        const menuLinks = Array.from(html.matchAll(/<a [^>]*href="\/admin[^"]*"[^>]*>/g)).map((m) => m[0]).filter((a) => a.includes("rounded-[20px]"));
+        expect(menuLinks.length).toBeGreaterThan(3);
+        for (const a of menuLinks) expect(a).not.toMatch(/aria-label=/);
+    });
+});
