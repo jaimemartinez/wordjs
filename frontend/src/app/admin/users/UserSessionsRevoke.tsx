@@ -7,7 +7,7 @@ import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { apiErrorText } from "@/lib/apiErrorText";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
-import { Checkbox } from "@/components/ui";
+import { Checkbox, UnstyledButton } from "@/components/ui";
 
 /**
  * "Sign out everywhere" for ANOTHER account — the client half of POST /users/:id/sessions/revoke.
@@ -76,14 +76,14 @@ export default function UserSessionsRevoke({ userId, username, targetRole, class
                         containerClassName="mb-3"
                     />
                     {(stepUp.needsPassword || stepUp.needsCode) && <div className="mb-3 max-w-sm"><MfaStepUpFields stepUp={stepUp} /></div>}
-                    <button
+                    <UnstyledButton
                         type="button"
                         onClick={handleRevoke}
                         disabled={busy}
                         className="px-6 py-3 border-2 border-red-100 text-red-600 rounded-2xl hover:bg-red-50 font-bold text-xs uppercase tracking-widest transition-all disabled:opacity-50"
                     >
                         {busy ? t("userSessions.revoking") : t("userSessions.revoke")}
-                    </button>
+                    </UnstyledButton>
                 </>
             )}
         </div>

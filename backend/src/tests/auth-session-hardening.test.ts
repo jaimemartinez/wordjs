@@ -442,6 +442,8 @@ test('an administrator can sign another account out of every device, and revoke 
 
     assert.strictEqual((await request(app).get('/api/v1/users/me').set('Cookie', stolen)).status, 401, 'the old session is cut off');
     assert.strictEqual((await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${token}`)).status, 401, 'the token is revoked');
+    // A token issued in the same second as the epoch is refused too (one-second resolution): sign in later.
+    await new Promise((r) => setTimeout(r, 1100));
     const fresh = await request(app).get('/api/v1/users/me').set('Cookie', cookieFor(sessionOf('sub2')));
     assert.strictEqual(fresh.status, 200, 'signing in again works');
 
