@@ -67,5 +67,5 @@ test('the happy path installs the browser alone and proves it launches before an
     const launch = step.search(/launches && exit 0/);
     assert.ok(launch > plain, 'nothing proves the browser launches before falling back to apt');
     assert.ok(firstApt > launch, 'apt runs before the launch check — every PR would pay for the stalled mirror again');
-    assert.match(job, /uses: actions\/cache@v\d+\n\s+with:\n\s+path: ~\/\.cache\/ms-playwright\n/, 'the browser download is not cached between runs');
+    assert.match(job, /uses: actions\/cache@(?:v\d+|[0-9a-f]{40} # v[\d.]+)\n\s+with:\n\s+path: ~\/\.cache\/ms-playwright\n/, 'the browser download is not cached between runs');
 });

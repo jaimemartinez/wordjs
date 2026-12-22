@@ -1,5 +1,18 @@
 import type { Request, Response } from 'express';
 import type { SiteHost, SiteUrl } from '../core/host-policy';
+
+/**
+ * local@domain.tld with no whitespace and exactly one '@', at most 254 characters (the longest address
+ * SMTP carries). Checked by hand rather than with a regular expression so hostile input stays linear-time.
+ */
+function looksLikeEmailAddress(value: string): boolean {
+    if (value.length === 0 || value.length > 254 || /\s/.test(value)) return false;
+    const at = value.indexOf('@');
+    if (at <= 0 || at !== value.lastIndexOf('@')) return false;
+    // Some '.' inside the domain with text on both sides of it.
+    return value.slice(at + 2, -1).includes('.');
+}
+
 const express = require('express');
 const log = require('../core/module-logger').moduleLogger('routes/setup');
 const router = express.Router();
@@ -691,8 +704,7 @@ router.post('/install', async (req: Request, res: Response) => {
     const fail = (msg: string) => res.status(400).json({ error: msg });
     if (!siteName || !String(siteName).trim()) return fail('Site name is required.');
     if (!adminUser || !/^[a-zA-Z0-9_.-]{3,}$/.test(String(adminUser))) return fail('Admin username must be at least 3 characters (letters, numbers, . _ -).');
-    // 254 characters is the longest address SMTP carries; the cap also keeps the pattern linear-time on hostile input.
-    if (!adminEmail || String(adminEmail).length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(adminEmail))) return fail('A valid admin email is required.');
+    if (!adminEmail || !looksLikeEmailAddress(String(adminEmail))) return fail('A valid admin email is required.');
     if (!adminPassword || String(adminPassword).length < 10) return fail('Admin password must be at least 10 characters.');
     // bcrypt reads 72 BYTES at most (models/User passwordTooLong); checked here before anything is written.
     if (Buffer.byteLength(String(adminPassword), 'utf8') > 72) return fail('Admin password must not exceed 72 bytes (about 72 plain letters; accented letters count as 2 and emoji as 4).');
