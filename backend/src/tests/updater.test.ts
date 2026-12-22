@@ -43,7 +43,7 @@ const CLI = path.join(ROOT, 'packages', 'create-wordjs', 'index.js');
 const MAIN = 'localhost:3000';
 fs.writeFileSync(path.join(BACKEND, 'wordjs-config.json'), JSON.stringify({ installedAt: '2026-01-01T00:00:00.000Z', dbDriver: 'sqlite-native', siteUrl: `http://${MAIN}` }, null, 2));
 process.chdir(BACKEND);
-const ENV_KEYS = ['WORDJS_SUPERVISED', 'WORDJS_EMBEDDED', 'WORDJS_DOCKER', 'KUBERNETES_SERVICE_HOST'];
+const ENV_KEYS = ['WORDJS_SUPERVISED', 'WORDJS_EMBEDDED', 'WORDJS_DOCKER', 'KUBERNETES_SERVICE_HOST', 'WORDJS_SPLIT_SUPERVISOR'];
 const SAVED_ENV: Record<string, string | undefined> = {};
 for (const key of ENV_KEYS) { SAVED_ENV[key] = process.env[key]; delete process.env[key]; }
 process.env.WORDJS_SUPERVISED = '1';
@@ -182,6 +182,24 @@ describe('where the panel may update, and what it says otherwise', () => {
                 assert.match(env.how, how, reason);
             } finally { reset(); }
         }
+    });
+});
+
+describe('a one-machine split install under the root npm start may update (QA S2-13)', () => {
+    test('WORDJS_SPLIT_SUPERVISOR=1 (scripts/start-split.js) lifts the split refusal, and only that one', () => {
+        delete process.env.WORDJS_EMBEDDED;
+        process.env.WORDJS_SPLIT_SUPERVISOR = '1';
+        try {
+            assert.strictEqual(updater.environment().canUpdate, true, JSON.stringify(updater.environment()));
+            probeState.writable = false;
+            try { assert.strictEqual(updater.environment().reason, 'not_writable'); } finally { probeState.writable = true; }
+            delete process.env.WORDJS_SUPERVISED;
+            try { assert.strictEqual(updater.environment().reason, 'no_supervisor'); } finally { process.env.WORDJS_SUPERVISED = '1'; }
+        } finally {
+            delete process.env.WORDJS_SPLIT_SUPERVISOR;
+            process.env.WORDJS_EMBEDDED = '1';
+        }
+        assert.strictEqual(updater.environment().canUpdate, true);
     });
 });
 
