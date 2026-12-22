@@ -106,12 +106,12 @@ updates:
       # supported runtimes do not have.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # mysql2 3.27 refuses to fetch the server's RSA key over a connection without TLS, so on MySQL 8
+      # mysql2 3.26 refuses to fetch the server's RSA key over a connection without TLS, so on MySQL 8
       # without TLS a caching_sha2_password user that is not in the server's cache cannot sign in:
-      # every new per-plugin user, and the main user after MySQL restarts. It stays on 3.24 until
+      # every new per-plugin user, and the main user after MySQL restarts. It stays on 3.25 until
       # WordJS supplies the key (or TLS) itself.
       - dependency-name: "mysql2"
-        versions: [">=3.27.0"]
+        versions: [">=3.26.0"]
 
   # ── gateway ──────────────────────────────────────────────────────────────────────────────────────
   - package-ecosystem: "npm"
