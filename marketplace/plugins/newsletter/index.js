@@ -154,16 +154,16 @@ exports.init = async function (wordjs) {
     /**
      * The confirm link. It always lands on the SITE's own origin (never a client-chosen host): the
      * page the visitor subscribed from, when that page is on the site's origin, through the block's
-     * ?nl=confirm deep link (the visitor sees "confirmed" on the page they know), else the backend
-     * confirm route itself.
+     * ?nl=confirm deep link (the visitor sees "confirmed" on the page they know), else the plugin's own
+     * page /portal/newsletter, which shows the result (the API route itself answers JSON).
      */
     function buildConfirmUrl(siteBase, pageUrl, token) {
         try {
             if (pageUrl && new URL(pageUrl).origin === new URL(siteBase).origin) {
-                return pageUrl + '?nl=confirm&nl_token=' + token;
+                return pageUrl + (pageUrl.includes('?') ? '&' : '?') + 'nl=confirm&nl_token=' + token;
             }
         } catch (e) { /* fall through to the API route */ }
-        return `${siteBase}/api/v1/plugin/newsletter/public/confirm?token=${token}`;
+        return `${siteBase}/portal/newsletter?nl=confirm&nl_token=${token}`;
     }
 
     /**
@@ -500,26 +500,25 @@ exports.init = async function (wordjs) {
             );
             if (!subs.length) return res.status(400).json({ error: 'No hay suscriptores confirmados.' });
 
-            // Unsubscribe-link base fallback: the origin of the first subscriber that recorded a
-            // source page, else a root-relative '/'.
-            let fallbackBase = '/';
-            for (let i = 0; i < subs.length; i++) {
-                if (subs[i].source_url) {
-                    try {
-                        fallbackBase = new URL(subs[i].source_url).origin;
-                    } catch (e) {
-                        // keep '/'
+            // The unsubscribe link: the page the subscriber signed up on (it has the block, which handles
+            // the ?nl= deep link) when that page is on the site's origin, else /portal/newsletter. A bare
+            // '/' fallback was a relative link in an email, and the site's home has no block to read it.
+            let siteBase = '';
+            try { siteBase = String((await wordjs.site.url()) || '').replace(/\/+$/, ''); } catch (e) { siteBase = ''; }
+            const unsubLink = (sub) => {
+                try {
+                    if (sub.source_url && siteBase && new URL(sub.source_url).origin === new URL(siteBase).origin) {
+                        return sub.source_url + (sub.source_url.includes('?') ? '&' : '?') + 'nl=unsubscribe&nl_token=' + sub.token;
                     }
-                    break;
-                }
-            }
+                } catch (e) { /* the portal page below */ }
+                return siteBase + '/portal/newsletter?nl=unsubscribe&nl_token=' + sub.token;
+            };
 
             let sent = 0;
             let failed = 0;
             for (let i = 0; i < subs.length; i++) {
                 const sub = subs[i];
-                const base = sub.source_url || fallbackBase;
-                const unsubUrl = base + '?nl=unsubscribe&nl_token=' + sub.token;
+                const unsubUrl = unsubLink(sub);
                 try {
                     await mail({
                         to: sub.email,
