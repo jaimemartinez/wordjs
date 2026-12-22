@@ -17,6 +17,8 @@ interface ConfirmationModalProps {
     isDanger?: boolean;
     /** A text box under the message: the dialog is then a prompt, and Enter confirms. */
     input?: { defaultValue: string; placeholder?: string; inputType?: "text" | "email" | "url" | "number" };
+    /** An informative notice (alert): one button, nothing to cancel. */
+    hideCancel?: boolean;
 }
 
 export default function ConfirmationModal({
@@ -29,9 +31,11 @@ export default function ConfirmationModal({
     cancelText,
     isDanger = false,
     input,
+    hideCancel = false,
 }: ConfirmationModalProps) {
     const titleId = useId();
     const cancelRef = useRef<HTMLButtonElement>(null);
+    const confirmRef = useRef<HTMLButtonElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const [value, setValue] = useState(input?.defaultValue ?? "");
@@ -41,7 +45,7 @@ export default function ConfirmationModal({
 
     // Escape closes, focus starts on Cancel (the non-destructive default) or in a prompt's text box,
     // Tab stays inside, and closing hands focus back to whatever opened it (it used to land on <body>).
-    useDialogFocus(panelRef, { open: isOpen, onClose, initialFocus: input ? inputRef : cancelRef });
+    useDialogFocus(panelRef, { open: isOpen, onClose, initialFocus: input ? inputRef : hideCancel ? confirmRef : cancelRef });
 
     const confirmNow = () => {
         onConfirm(input ? value : undefined);
@@ -107,14 +111,17 @@ export default function ConfirmationModal({
                         />
                     )}
                     <div className="flex justify-end gap-3">
+                        {!hideCancel && (
+                            <button
+                                ref={cancelRef}
+                                onClick={onClose}
+                                className="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-colors"
+                            >
+                                {cancelText ?? t("dialog.cancel", lang)}
+                            </button>
+                        )}
                         <button
-                            ref={cancelRef}
-                            onClick={onClose}
-                            className="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-colors"
-                        >
-                            {cancelText ?? t("dialog.cancel", lang)}
-                        </button>
-                        <button
+                            ref={confirmRef}
                             onClick={confirmNow}
                             className={`px-5 py-2.5 rounded-lg text-white font-medium shadow-sm transition-colors ${isDanger
                                     ? "bg-red-600 hover:bg-red-700"

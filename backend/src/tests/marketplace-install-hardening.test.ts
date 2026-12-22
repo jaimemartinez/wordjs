@@ -156,6 +156,51 @@ describe('fresh install is pinned to the catalog slug', () => {
     });
 });
 
+// QA 150 / S2-17: a large install held one long request open, which a proxy can cut ("Load failed" on a
+// phone although the install went on). With background: true it is a job, and its result is exactly the
+// answer the synchronous route gives.
+describe('background installs', () => {
+    const waitFor = async (id: string) => {
+        for (let i = 0; i < 200; i++) {
+            const r = await request(app).get(`${B}/marketplace/jobs/${id}`).set('Authorization', session());
+            assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+            if (r.body.job.state === 'done') return r.body.job;
+            await new Promise((res) => setTimeout(res, 25));
+        }
+        throw new Error('the job never finished');
+    };
+
+    it('answers 202 with a job whose result is the synchronous answer', async () => {
+        const res = await request(app).post(`${B}/marketplace/install`).set('Authorization', session()).send({ id: PIN_SLUG, background: true });
+        assert.strictEqual(res.status, 202, JSON.stringify(res.body));
+        assert.strictEqual(res.body.job.slug, PIN_SLUG);
+        assert.strictEqual(res.body.job.kind, 'install');
+        const job = await waitFor(res.body.job.id);
+        assert.strictEqual(job.result.status, 400);
+        assert.strictEqual(job.result.body.code, 'catalogSlugMismatch');
+        assert.ok(job.finishedAt);
+        assert.strictEqual(fs.existsSync(pluginDir(PIN_OTHER)), false);
+
+        const up = await request(app).post(`${B}/marketplace/update`).set('Authorization', session()).send({ id: DOWN_SLUG, background: true });
+        assert.strictEqual(up.status, 202);
+        assert.strictEqual(up.body.job.kind, 'update');
+        const done = await waitFor(up.body.job.id);
+        assert.strictEqual(done.result.status, 409);
+        assert.strictEqual(done.result.body.code, 'downgradeRefused');
+        assert.strictEqual(manifestVersion(DOWN_SLUG), '1.10.0');
+    });
+
+    it('refuses a malformed flag, and an unknown job is 404; jobs are for administrators', async () => {
+        const bad = await request(app).post(`${B}/marketplace/install`).set('Authorization', session()).send({ id: PIN_SLUG, background: 'yes' });
+        assert.strictEqual(bad.status, 400);
+        const none = await request(app).get(`${B}/marketplace/jobs/nope`).set('Authorization', session());
+        assert.strictEqual(none.status, 404);
+        assert.strictEqual(none.body.code, 'marketplace_job_not_found');
+        const anon = await request(app).get(`${B}/marketplace/jobs/nope`);
+        assert.strictEqual(anon.status, 401);
+    });
+});
+
 describe('downgrades need an explicit request', () => {
     it('semver precedence, not string order', () => {
         const { isLowerVersion } = marketplace;

@@ -459,14 +459,19 @@ function buildMcpServer(ctx: AgentCallContext): any {
 
     // ── media:upload ────────────────────────────────────────────────────────────────────────────────
     if (has('media:upload')) {
-        const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+        // What one MCP request can carry: the API's JSON body limit (10 MB, index.ts) holds the file as
+        // base64 (4/3 of its size) plus the JSON-RPC envelope. The site's own upload limit (Settings →
+        // Media) applies below that, read at call time, so a smaller limit is never bypassed here and the
+        // message names the limit that actually refused the file (QA S2-15).
+        const MAX_UPLOAD_BYTES = Math.floor((10 * 1024 * 1024 - 64 * 1024) * 3 / 4);
+        const uploadLimit = require('./upload-limit');
         server.registerTool('upload_media', {
             title: 'Upload media',
             description: 'Upload a file (image, PDF, …) to the media library from base64 data. The same file-type checks as a browser upload apply. The result is { uploaded: { id, url, ... } }; use the url to place the file in a post body.',
             inputSchema: {
                 filename: z.string().min(1).max(200).describe('The file name with its extension, e.g. "photo.jpg".'),
                 mime_type: z.string().min(3).max(100).describe('The MIME type of the file, e.g. "image/jpeg" or "application/pdf". It must match the contents.'),
-                data_base64: z.string().min(4).max(Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 4).describe('The file contents, base64-encoded (at most 10 MB once decoded).'),
+                data_base64: z.string().min(4).max(Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 4).describe('The file contents, base64-encoded (at most about 7 MB once decoded, and never more than the site\'s upload limit).'),
                 title: z.string().max(500).optional().describe('Optional title in the media library.'),
                 alt_text: z.string().max(1000).optional().describe('Alternative text describing an image for people who cannot see it.'),
                 caption: z.string().max(2000).optional().describe('Optional caption shown under the media.'),
@@ -474,7 +479,14 @@ function buildMcpServer(ctx: AgentCallContext): any {
             annotations: { destructiveHint: false, idempotentHint: false },
         }, guarded('upload_media', ['media:upload'], true, async (a) => {
             const data = Buffer.from(a.data_base64, 'base64');
-            if (!data.length || data.length > MAX_UPLOAD_BYTES) return fail('The file is empty or larger than 10 MB.');
+            if (!data.length) return fail('The file is empty.');
+            const siteLimit = await uploadLimit.maxUploadBytes();
+            const limit = Math.min(siteLimit, MAX_UPLOAD_BYTES);
+            if (data.length > limit) {
+                return fail(limit === siteLimit
+                    ? `The file is larger than this site's upload limit (${uploadLimit.formatUploadLimit(siteLimit)}, Settings → Media).`
+                    : `The file is larger than one MCP request can carry (${uploadLimit.formatUploadLimit(MAX_UPLOAD_BYTES)}); upload it from the media library instead.`);
+            }
             // title/caption/alt ride as multipart fields of the same upload, exactly as the media library
             // sends them, so they are saved under the same media:upload gate as the file itself.
             const fields: Record<string, string> = {};
