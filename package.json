@@ -8,7 +8,7 @@
   "description": "Dynamic Service Gateway for WordJS",
   "main": "gateway/src/index.js",
   "scripts": {
-    "start": "concurrently -k -p \"[{name}]\" -n \"GATEWAY,BACKEND,FRONTEND\" -c \"bgBlue.bold,bgMagenta.bold,bgGreen.bold\" \"npm run prod:gateway\" \"npm run prod:backend\" \"npm run prod:frontend\"",
+    "start": "node scripts/start-split.js",
     "prod:gateway": "cd gateway && node src/index.js",
     "prod:backend": "cd backend && npm start",
     "prod:frontend": "cd frontend && npm start",
