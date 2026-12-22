@@ -285,6 +285,9 @@ interface FetchOrigin {
  * the run's total byte budget, a redirect loop, or a timeout — every one of which the caller records per
  * item and continues past.
  */
+// How many attachment downloads run ahead of the one being stored (MediaImporter.prefetchAhead).
+const PREFETCH_AHEAD = 3;
+
 async function fetchAttachment(
     rawUrl: string, settings: MediaSettings, budget: DownloadBudget, hops = 0,
     origin: FetchOrigin = { privateSource: false }, deadline = Date.now() + settings.deadlineMs,
@@ -637,6 +640,13 @@ class MediaImporter {
     private plans: Map<string, PlacedPath | string> = new Map();
     /** url-relative path -> stored relative path, for the files placement had to move. */
     private renames: Map<string, string> = new Map();
+    /**
+     * Downloads started ahead of their turn (prefetchAhead), by URL. Files are fetched one after another
+     * otherwise, so a migration with hundreds of images spent most of its time waiting on round trips;
+     * a few are now in flight while the current one is stored. Each settles to its bytes or its error,
+     * never rejects, and is consumed once by importAttachment.
+     */
+    private prefetched: Map<string, Promise<{ body?: Buffer; origin: FetchOrigin; error?: string }>> = new Map();
     /** The run-wide download budget the per-chunk handler enforces. */
     private budget: DownloadBudget;
     /** Distinguishes the temp names of two files being placed in the same directory. */
@@ -732,6 +742,28 @@ class MediaImporter {
      */
     pathRenames(): Map<string, string> { return this.renames; }
 
+    /**
+     * Start downloading the next attachments while the current one is stored, at most PREFETCH_AHEAD in
+     * flight. The same checks run as for a download in turn (fetchAttachment: SSRF guard, per-file and
+     * per-run caps); nothing is written until importAttachment takes the bytes.
+     */
+    prefetchAhead(urls: string[]): void {
+        if (this.settings.mode !== 'download') return;
+        for (const raw of urls) {
+            if (this.prefetched.size >= PREFETCH_AHEAD) return;
+            const url = String(raw || '').trim();
+            if (!url || this.prefetched.has(url) || this.existingIdFor(url) !== null) continue;
+            // Only while the run's budget could pay every download in flight in full: once it might run
+            // out, files are fetched in turn again, so a spent budget still refuses the next file before
+            // its socket is opened.
+            const inFlight = this.prefetched.size + 1;
+            if (this.budget.fetched + (inFlight + 1) * this.settings.maxFileBytes > this.settings.maxTotalBytes) return;
+            const origin: FetchOrigin = { privateSource: false };
+            this.prefetched.set(url, fetchAttachment(url, this.settings, this.budget, 0, origin)
+                .then((body) => ({ body, origin }), (e: any) => ({ origin, error: e?.message || String(e) })));
+        }
+    }
+
     private fail(url: string, reason: string): MediaImportOutcome {
         this.stats.failed++;
         if (this.stats.failures.length < 100) this.stats.failures.push({ url, reason });
@@ -744,6 +776,10 @@ class MediaImporter {
      */
     async importAttachment(att: WxrAttachment): Promise<MediaImportOutcome> {
         const url = String(att.attachmentUrl || '').trim();
+        // Taken (and so freed) first, whichever way this item ends: a download started ahead for an item
+        // that turns out to be skipped is simply dropped.
+        const ahead = url ? this.prefetched.get(url) : undefined;
+        if (url) this.prefetched.delete(url);
 
         if (this.settings.mode === 'skip') {
             this.stats.skipped++;
@@ -781,9 +817,16 @@ class MediaImporter {
         if (typeof placed === 'string') return this.fail(url, placed);
 
         let body: Buffer;
-        const origin: FetchOrigin = { privateSource: false };
+        let origin: FetchOrigin = { privateSource: false };
         try {
-            body = await fetchAttachment(url, this.settings, this.budget, 0, origin);
+            if (ahead) {
+                const got = await ahead;
+                origin = got.origin;
+                if (got.error !== undefined || !got.body) return this.fail(url, got.error || 'download failed');
+                body = got.body;
+            } else {
+                body = await fetchAttachment(url, this.settings, this.budget, 0, origin);
+            }
         } catch (e: any) {
             return this.fail(url, e?.message || String(e));
         } finally {
