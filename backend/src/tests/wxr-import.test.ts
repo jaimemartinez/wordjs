@@ -286,6 +286,9 @@ describe('WXR importer (fast-xml-parser v5)', () => {
         const chainBPath = '/wp-content/uploads/2025/05/chain-1.jpg';
         // One run, post listed BEFORE its image (how WordPress exports): QA X3-03.
         const sameRunPath = '/wp-content/uploads/2025/06/same-run.jpg';
+        // Four slow files, to see the downloads overlap (S3R-03: one after another took minutes).
+        const parallelDir = '/wp-content/uploads/2025/09/';
+        const parallel = { active: 0, max: 0 };
 
         before(async () => {
             const sharp = require('sharp');
@@ -318,10 +321,22 @@ describe('WXR importer (fast-xml-parser v5)', () => {
                 [chainBPath]: chainBBytes,
                 [sameRunPath]: jpeg,
             };
+            for (let i = 1; i <= 4; i++) served[`${parallelDir}par-${i}.jpg`] = jpeg;
             requests = [];
             server = http.createServer((req: any, res: any) => {
                 requests.push(req.url);
                 const body = Object.prototype.hasOwnProperty.call(served, req.url) ? served[req.url] : null;
+                if (body && String(req.url).startsWith(parallelDir)) {
+                    // Slow on purpose, and counted: how many of these downloads overlap.
+                    parallel.active++;
+                    parallel.max = Math.max(parallel.max, parallel.active);
+                    setTimeout(() => {
+                        parallel.active--;
+                        res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': String(body.length) });
+                        res.end(body);
+                    }, 120);
+                    return;
+                }
                 if (body) {
                     res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': String(body.length) });
                     res.end(body);
@@ -339,6 +354,38 @@ describe('WXR importer (fast-xml-parser v5)', () => {
 
         after(async () => {
             if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+        });
+
+        it('downloads the next files while one is stored, and stores every one of them', async () => {
+            const items = [1, 2, 3, 4].map((i) => `
+	<item>
+		<title>Par ${i}</title>
+		<wp:post_id>${9500 + i}</wp:post_id>
+		<wp:post_date><![CDATA[2025-09-0${i} 09:00:00]]></wp:post_date>
+		<wp:post_name><![CDATA[par-${i}]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>0</wp:post_parent>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url>${origin}${parallelDir}par-${i}.jpg</wp:attachment_url>
+		<wp:post_mime_type><![CDATA[image/jpeg]]></wp:post_mime_type>
+		<wp:postmeta><wp:meta_key><![CDATA[_wp_attached_file]]></wp:meta_key><wp:meta_value><![CDATA[2025/09/par-${i}.jpg]]></wp:meta_value></wp:postmeta>
+	</item>`).join('');
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+<channel><title>Parallel</title><link>https://par.fixture.example</link><wp:wxr_version>1.2</wp:wxr_version>
+<wp:base_site_url>https://par.fixture.example</wp:base_site_url>${items}
+</channel></rss>`;
+            parallel.max = 0;
+            const progress: number[] = [];
+            const summary = await importWxr(xml, { defaultAuthorId: adminId, media: 'download', allowHttp: true, onProgress: (p: any) => progress.push(p.done) });
+            assert.strictEqual(summary.media.downloaded, 4, JSON.stringify(summary.media.failures));
+            assert.ok(parallel.max >= 2, `downloads overlapped (at most ${parallel.max} at once)`);
+            assert.ok(parallel.max <= 4, 'and stay bounded');
+            for (let i = 1; i <= 4; i++) assert.ok(fs.existsSync(onDisk('2025', '09', `par-${i}.jpg`)), `par-${i}.jpg stored`);
+            assert.strictEqual(progress[0], 0);
+            assert.deepStrictEqual([...progress].sort((a, b) => a - b), progress, 'progress only moves forward');
+            // The tests below count what the server was asked for from here on.
+            requests.length = 0;
         });
 
         it('refuses an http:// attachment when the http opt-in is off — and never opens a connection', async () => {

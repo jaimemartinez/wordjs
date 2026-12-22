@@ -13,6 +13,7 @@
  */
 
 const RETRY_AFTER_SECONDS = 10;
+const GATEWAY_ERROR_HEADER = 'X-WordJS-Gateway-Error';
 
 /** Does this request come from a browser navigating to a page (rather than an API client)? */
 function wantsHtmlPage(req) {
@@ -66,6 +67,9 @@ function sendUpstreamFailure(req, res, kind) {
     const down = kind === 'down';
     const status = down ? 503 : 502;
     res.statusCode = status;
+    // Says the GATEWAY answered, not the service: the frontend's server-side reads take a 503 from the
+    // backend itself (install guard, suspended site) as an answer, and this one as "no answer".
+    res.setHeader(GATEWAY_ERROR_HEADER, down ? 'upstream-down' : 'upstream-error');
     if (down) res.setHeader('Retry-After', String(RETRY_AFTER_SECONDS));
     res.setHeader('Cache-Control', 'no-store');
     if (wantsHtmlPage(req)) {
@@ -79,4 +83,4 @@ function sendUpstreamFailure(req, res, kind) {
         : { error: 'Upstream Error', message: 'The upstream service could not complete the request.' }));
 }
 
-module.exports = { sendUpstreamFailure, wantsHtmlPage, RETRY_AFTER_SECONDS };
+module.exports = { sendUpstreamFailure, wantsHtmlPage, RETRY_AFTER_SECONDS, GATEWAY_ERROR_HEADER };

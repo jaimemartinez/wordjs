@@ -824,6 +824,13 @@ export const usersApi = {
      */
     revokeSessions: (currentPassword: string) =>
         apiPost<{ signedOut: boolean }>("/users/me/sessions/revoke", { currentPassword }),
+    /**
+     * An administrator signs ANOTHER account out of every device (POST /users/:id/sessions/revoke):
+     * edit_users, never yourself, an administrator for a privileged account, with the caller's step-up.
+     * `tokens` also revokes the account's API tokens.
+     */
+    revokeSessionsFor: (userId: number, opts: { tokens?: boolean; currentPassword?: string; mfaCode?: string } = {}) =>
+        apiPost<{ signedOut: boolean; id: number; tokensRevoked: number }>(`/users/${userId}/sessions/revoke`, opts),
     /** Profile picture: re-encoded server-side to a 256×256 WebP. Answers the updated user. */
     uploadAvatar: (file: File) => {
         const form = new FormData();
@@ -1657,7 +1664,7 @@ export const importApi = {
             headers: {}, // let the browser set the multipart boundary
         });
     },
-    wordpress: (
+    wordpress: async (
         file: File,
         options: {
             defaultAuthorId?: number;
@@ -1669,8 +1676,10 @@ export const importApi = {
             /** Download from the export's own site even on a private network (backend core/wxr-media). */
             allowPrivateSource?: boolean;
             importAttachments?: boolean;
+            /** Called while a long import runs in the background: items of the export handled so far. */
+            onProgress?: (progress: { done: number; total: number }) => void;
         } = {}
-    ) => {
+    ): Promise<{ success: boolean; summary: ImportSummary }> => {
         const fd = new FormData();
         fd.append("file", file);
         if (options.defaultAuthorId) fd.append("defaultAuthorId", String(options.defaultAuthorId));
@@ -1679,13 +1688,34 @@ export const importApi = {
         fd.append("allowHttp", options.allowHttp ? "1" : "0");
         fd.append("allowPrivateSource", options.allowPrivateSource ? "1" : "0");
         fd.append("importAttachments", options.importAttachments ? "1" : "0");
-        return api<{ success: boolean; summary: ImportSummary }>("/import/wordpress", {
+        // A long import answers 202 with a background job; follow it until it is done (or failed).
+        const first = await api<{ success: boolean; summary?: ImportSummary; job?: WxrImportJob }>("/import/wordpress", {
             method: "POST",
             body: fd,
             headers: {},
         });
+        if (first.summary) return { success: true, summary: first.summary };
+        let job = first.job;
+        while (job && job.status === "running") {
+            options.onProgress?.(job.progress);
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            job = (await api<{ job: WxrImportJob }>(`/import/wordpress/jobs/${encodeURIComponent(job.id)}`)).job;
+        }
+        if (job && job.status === "done" && job.summary) return { success: true, summary: job.summary };
+        throw new Error(job?.error?.message || "The import failed.");
     },
 };
+
+/** A WordPress import running in the background (POST /import/wordpress answered 202). */
+export interface WxrImportJob {
+    id: string;
+    status: "running" | "done" | "failed";
+    startedAt: string;
+    finishedAt: string | null;
+    progress: { done: number; total: number };
+    summary: ImportSummary | null;
+    error: { code: string; message: string } | null;
+}
 
 // ── Scoped API tokens (personal access tokens for headless clients) ────────────────────────────────
 export interface ApiToken {
@@ -1823,7 +1853,7 @@ export const emailTemplatesApi = {
     preview: (id: string, lang: EmailLang, draft?: Partial<EmailTemplateText>, layout?: Partial<EmailLayoutSettings>) =>
         apiPost<EmailRendered>(`/email-templates/${encodeURIComponent(id)}/preview`, { lang, draft, layout }),
     test: (id: string, lang: EmailLang, draft?: Partial<EmailTemplateText>) =>
-        apiPost<{ sent: boolean; to: string }>(`/email-templates/${encodeURIComponent(id)}/test`, { lang, draft }),
+        apiPost<{ sent: boolean; queued?: boolean; to: string }>(`/email-templates/${encodeURIComponent(id)}/test`, { lang, draft }),
     saveLayout: (layout: EmailLayoutSettings) => apiPut<EmailLayoutSettings>("/email-templates/layout", layout),
 };
 
