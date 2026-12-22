@@ -573,6 +573,16 @@ export default function SiteAddressPage() {
                             </div>
                         )}
 
+                        {state.servingProblem && (
+                            <div role="alert" className="rounded-3xl border-2 border-rose-200 bg-rose-50 px-6 py-5">
+                                <h3 className="text-sm font-bold text-rose-900">{t("siteAddress.serving.title")}</h3>
+                                <p className="mt-1 text-sm text-rose-900/90">{fillTemplate(t(state.servingProblem.serving === "http" ? "siteAddress.serving.bodyHttp" : "siteAddress.serving.bodyHttps"), state.servingProblem)}</p>
+                                <Button variant="secondary" size="md" className="mt-3" onClick={() => openChange(state.servingProblem!.suggested)}>
+                                    {fillTemplate(t("siteAddress.useAddress"), { address: state.servingProblem.suggested })}
+                                </Button>
+                            </div>
+                        )}
+
                         {state.gatewayDrift && (
                             <div role="alert" className="rounded-3xl border-2 border-amber-200 bg-amber-50 px-6 py-5">
                                 <h3 className="text-sm font-bold text-amber-900">{t("siteAddress.drift.title")}</h3>
