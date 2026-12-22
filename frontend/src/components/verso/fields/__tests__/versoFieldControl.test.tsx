@@ -56,6 +56,10 @@ describe("VersoFieldControl — markup y accesibilidad por tipo", () => {
     expect(token).toContain('type="color"');
     expect(token).toContain('value="var(--wjs-color-primary)"');
     expect(render({ type: "text", label: "Título" }, "x", { name: "title" })).not.toContain('type="color"');
+    // No #hex (empty = the theme's, a token): the swatch says "unset" instead of showing black (QA M1-36).
+    expect(hex).not.toContain("data-color-unset");
+    expect(token).toContain("data-color-unset");
+    expect(render({ type: "text", label: "Fondo (vacío = tema)" }, "", { name: "bg" })).toMatch(/data-color-unset=""[\s\S]*aria-hidden="true"/);
   });
 
   it("textarea: valor y label", () => {
