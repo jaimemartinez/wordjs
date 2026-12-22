@@ -1398,11 +1398,33 @@ router.put('/me', networkHandoff.refuseHandoffSession, asyncHandler(async (req: 
     // proved the password (a changed address always demands it — see recoveryChanged).
     if (await primaryEmailTakenByAnother(email, req.user.id)) return unusableEmail(res);
 
+    // CONFIRMED BY MAIL (core/email-change, QA M2-42): when the site can deliver account mail, a new
+    // primary address is not written here. It waits for the link sent to it; the current address stays.
+    const emailChange = require('../core/email-change');
+    let pendingEmail: { email: string; expires: number } | null = null;
+    if (isRealEmailChange(req.user.userEmail, email) && await emailChange.emailChangeNeedsConfirmation()) {
+        delete updateData.email;
+        pendingEmail = await emailChange.requestEmailChange(req.user, String(email), require('../core/email-templates').langFromRequest(req));
+        await recordAudit(req.user.id, 'user.email_change.requested', 'user', req.user.id, {});
+    }
+
     const updated = await User.update(req.user.id, updateData);
     // A changed recovery address invalidates any reset link already in flight to the old one.
     if (recoveryChanged) await invalidatePendingPasswordReset(req.user.id);
     await recordProfileWriteAudit(req.user.id, req.user.id, updateData);
-    res.json(updated.toJSON());
+    res.json(pendingEmail ? { ...updated.toJSON(), pendingEmail } : updated.toJSON());
+}));
+
+/**
+ * GET /users/me/email-change — the change of the own address that is waiting for its link, or null.
+ * DELETE /users/me/email-change — forget it (its link stops working).
+ */
+router.get('/me/email-change', asyncHandler(async (req: Request, res: Response) => {
+    res.json({ pending: await require('../core/email-change').pendingEmailChange(req.user.id) });
+}));
+router.delete('/me/email-change', networkHandoff.refuseHandoffSession, asyncHandler(async (req: Request, res: Response) => {
+    await require('../core/email-change').cancelEmailChange(req.user.id);
+    res.json({ pending: null });
 }));
 
 /**

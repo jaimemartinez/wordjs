@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/contexts/I18nContext";
-import { usersApi, selfEditNeedsCurrentPassword, withSudoProof, isBadCurrentPassword } from "@/lib/api";
+import { usersApi, selfEditNeedsCurrentPassword, withSudoProof, isBadCurrentPassword, type PendingEmailChange } from "@/lib/api";
 import MfaSetup from "@/components/MfaSetup";
 import { avatarInitial } from "@/lib/avatarInitial";
 import { roleDisplayName } from "@/lib/roleOptions";
@@ -17,12 +17,24 @@ import { passwordTooLong } from "@/lib/passwordRules";
 registerTranslations({
     es: {
         "account.email": "Correo electrónico",
+        "account.emailChange.sent": "Te enviamos un enlace a {email}. El cambio se aplica cuando lo sigas.",
+        "account.emailChange.pending": "Cambio pendiente a {email}: sigue el enlace que te enviamos a esa dirección. Mientras tanto se sigue usando la actual.",
+        "account.emailChange.cancel": "Cancelar el cambio",
+        "account.emailChange.cancelled": "Cambio de correo cancelado.",
     },
     en: {
         "account.email": "Email",
+        "account.emailChange.sent": "We sent a link to {email}. The change applies when you follow it.",
+        "account.emailChange.pending": "Change to {email} pending: follow the link we sent to that address. Until then the current one stays in use.",
+        "account.emailChange.cancel": "Cancel the change",
+        "account.emailChange.cancelled": "Email change cancelled.",
     },
     pt: {
         "account.email": "E-mail",
+        "account.emailChange.sent": "Enviamos um link para {email}. A alteração se aplica quando você segui-lo.",
+        "account.emailChange.pending": "Alteração para {email} pendente: siga o link que enviamos para esse endereço. Até lá o atual continua em uso.",
+        "account.emailChange.cancel": "Cancelar a alteração",
+        "account.emailChange.cancelled": "Alteração de e-mail cancelada.",
     },
 });
 
@@ -49,6 +61,8 @@ export default function AccountPage() {
     // freshly-mounted form must never look like an edit).
     const [loaded, setLoaded] = useState<{ personalEmail: string; email: string }>({ personalEmail: "", email: "" });
     const [savingProfile, setSavingProfile] = useState(false);
+    // A new primary address waiting for the link sent to it (sites that can send account mail).
+    const [pendingEmail, setPendingEmail] = useState<PendingEmailChange | null>(null);
 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
@@ -137,6 +151,23 @@ export default function AccountPage() {
         }
     }, [user]);
 
+    useEffect(() => {
+        if (!user) return;
+        let alive = true;
+        usersApi.pendingEmailChange().then((r) => { if (alive) setPendingEmail(r.pending); }, () => { /* no notice */ });
+        return () => { alive = false; };
+    }, [user]);
+
+    const cancelEmailChange = async () => {
+        try {
+            await usersApi.cancelEmailChange();
+            setPendingEmail(null);
+            addToast(t('account.emailChange.cancelled'), "success");
+        } catch (err: any) {
+            addToast(apiErrorText(t, err, 'account.profileError'), "error");
+        }
+    };
+
     // ONE source for "does this save need the password?" — shared with the user editor and the user
     // modal (see selfEditNeedsCurrentPassword in lib/api). Renaming yourself still needs nothing.
     const profileNeedsPassword = selfEditNeedsCurrentPassword(loaded, { personalEmail, email });
@@ -145,11 +176,19 @@ export default function AccountPage() {
         e.preventDefault();
         setSavingProfile(true);
         try {
-            await usersApi.updateMe(withSudoProof(loaded, { displayName, personalEmail, email }, profilePassword));
-            setLoaded({ personalEmail, email });
+            const saved = await usersApi.updateMe(withSudoProof(loaded, { displayName, personalEmail, email }, profilePassword));
             await refreshUser();
             setProfilePassword("");
-            addToast(t('account.profileUpdated'), "success");
+            if (saved && saved.pendingEmail) {
+                // The address did not change yet: the field shows the one still in use.
+                setPendingEmail(saved.pendingEmail);
+                setEmail(loaded.email);
+                setLoaded({ personalEmail, email: loaded.email });
+                addToast(t('account.emailChange.sent').replace('{email}', saved.pendingEmail.email), "success");
+            } else {
+                setLoaded({ personalEmail, email });
+                addToast(t('account.profileUpdated'), "success");
+            }
         } catch (err: any) {
             // A sudo refusal is about the PASSWORD, not about the profile: saying "could not update
             // profile" while the real cause is the password field is how this screen looked broken.
@@ -274,6 +313,12 @@ export default function AccountPage() {
                                 <div>
                                     <label htmlFor="account-field-email" className={labelCls}>{t('account.email')}</label>
                                     <input id="account-field-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className={inputCls} />
+                                    {pendingEmail && (
+                                        <div role="status" data-pending-email="" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 leading-relaxed">
+                                            <p className="break-words">{t('account.emailChange.pending').replace('{email}', pendingEmail.email)}</p>
+                                            <button type="button" onClick={cancelEmailChange} className="mt-1 font-semibold underline hover:text-amber-700">{t('account.emailChange.cancel')}</button>
+                                        </div>
+                                    )}
                                 </div>
                                 <div>
                                     <label htmlFor="account-field-2" className={labelCls}>{t('account.personalEmail')}</label>

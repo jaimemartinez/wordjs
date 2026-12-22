@@ -604,6 +604,7 @@ app.use(MFA_SUBTREE, (req: Request, res: Response, next: NextFunction) => {
 app.use(`${config.api.prefix}/auth/register`, authLimiter);
 app.use(`${config.api.prefix}/auth/forgot-password`, authLimiter); // public, unauthenticated — throttle abuse
 app.use(`${config.api.prefix}/auth/reset-password`, authLimiter);
+app.use(`${config.api.prefix}/auth/confirm-email-change`, authLimiter); // public token-consume
 app.use(`${config.api.prefix}/auth/verify-email`, authLimiter); // public token-consume — throttle abuse
 app.use(`${config.api.prefix}/media`, uploadLimiter);
 // A GraphQL upload (the multipart request spec, `uploadMedia`) is POST /media dispatched in process, which
