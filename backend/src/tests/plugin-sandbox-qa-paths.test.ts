@@ -222,7 +222,10 @@ test('a plugin multipart route bounds its text fields as well as its file', asyn
     const multer = require('multer');
     const { MULTIPART_LIMITS } = require('../core/plugin-isolate');
     const src = fs.readFileSync(path.join(__dirname, '..', 'core', 'plugin-isolate.ts'), 'utf8');
-    assert.match(src, /multer\(\{ dest: stagingDir, limits: MULTIPART_LIMITS\(maxFileSize\) \}\)/, 'the route uses the shared limits');
+    assert.match(src, /multer\(\{ dest: stagingDir, limits: MULTIPART_LIMITS\(limit\) \}\)/, 'the route uses the shared limits');
+    // …sized by the panel's upload limit (Settings → Media), read per request — not a fixed number.
+    assert.match(src, /require\('\.\/upload-limit'\)\.maxUploadBytes\(\)\.then\(\(limit: number\) =>/);
+    assert.doesNotMatch(src, /let maxFileSize = 10 \* 1024 \* 1024/);
     const L = MULTIPART_LIMITS(1024 * 1024);
     for (const k of ['fields', 'fieldSize', 'parts', 'fieldNameSize', 'headerPairs']) assert.ok(Number.isFinite(L[k]) && L[k] > 0, k);
 
