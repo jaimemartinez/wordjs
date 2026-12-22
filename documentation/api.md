@@ -531,7 +531,8 @@ Base path: `/api/v1` (the routes below sit under `/import`). Migrates an existin
 | Method | Endpoint                | Auth  | Description                                              |
 | :----- | :---------------------- | :---- | :------------------------------------------------------ |
 | `POST` | `/import/wordpress/analyze` | Admin | **Dry-run.** Parse the WXR and return entity counts; writes nothing |
-| `POST` | `/import/wordpress`         | Admin | **Run the import** (idempotent / re-runnable)           |
+| `POST` | `/import/wordpress`         | Admin | **Run the import** (idempotent / re-runnable); a long run answers `202` with a background `job`, one per site (`409 import_running` for another) |
+| `GET`  | `/import/wordpress/jobs/:id` | Admin | Follow a background import: `running` with `progress`, `done` with `summary`, `failed` with `error` |
 
 **Run-time form options** (multipart fields alongside `file`, only read by `POST /import/wordpress`):
 
