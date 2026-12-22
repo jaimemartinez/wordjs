@@ -128,7 +128,12 @@ export default function FindReplaceDialog({ open, onClose, handle, registry, fra
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                     <span className="text-[12px] text-[var(--ed-on-surface-variant)]" aria-live="polite" data-verso-find-count="">
-                        {query ? trf("{n} coincidencias en {blocks} textos", { n: total, blocks: hits.length }) : ""}
+                        {query
+                            ? `${trf(total === 1 ? "{n} coincidencia" : "{n} coincidencias", { n: total })} · ${trf(
+                                  hits.length === 1 ? "{n} texto" : "{n} textos",
+                                  { n: hits.length },
+                              )}`
+                            : ""}
                     </span>
                     <UnstyledButton
                         type="button"

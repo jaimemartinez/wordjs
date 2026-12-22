@@ -114,13 +114,27 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
             setMenuFor(null);
             moreRef.current?.focus();
         };
-        doc.addEventListener("pointerdown", onDown, true);
-        doc.addEventListener("keydown", onKey, true);
+        // The bar lives in the editor's document, but most "outside" presses land on the canvas,
+        // which is an iframe with its own document: listen there too.
+        const docs: Document[] = [doc];
+        for (const frame of Array.from(doc.querySelectorAll("iframe"))) {
+            try {
+                if (frame.contentDocument) docs.push(frame.contentDocument);
+            } catch {
+                /* cross-origin frame: none of ours */
+            }
+        }
+        for (const d of docs) {
+            d.addEventListener("pointerdown", onDown, true);
+            d.addEventListener("keydown", onKey, true);
+        }
         const first = menuRef.current?.querySelector<HTMLElement>("[role=menuitem]");
         first?.focus();
         return () => {
-            doc.removeEventListener("pointerdown", onDown, true);
-            doc.removeEventListener("keydown", onKey, true);
+            for (const d of docs) {
+                d.removeEventListener("pointerdown", onDown, true);
+                d.removeEventListener("keydown", onKey, true);
+            }
         };
     }, [menuOpen]);
     if (!model) return null;
@@ -154,7 +168,7 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
         >
             <MSym name={icon} size={16} className="text-[var(--ed-on-surface-variant)]" />
             <span className="flex-1">{tr(name)}</span>
-            {shortcut && <span className="text-[11px] text-[var(--ed-on-surface-variant)]">{shortcut}</span>}
+            {shortcut && <span className="text-[11px] text-[var(--ed-on-surface-variant)] pointer-coarse:hidden">{shortcut}</span>}
         </UnstyledButton>
     );
     // Encima del bloque; si no cabe (borde superior del canvas), dentro del bloque. El alto es el
