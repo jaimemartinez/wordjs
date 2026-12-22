@@ -747,18 +747,23 @@ async function sendTemplated(id: string, to: string, options: RenderOptions = {}
 }
 
 /** Send the sample of a message to `to` through its transport, WAITING for the answer (Settings → Emails). */
-async function sendSample(id: string, lang: string, to: string, draft?: TemplateEdit): Promise<void> {
+// 'delivered' or 'queued' (accepted, not out yet); a message no recipient got THROWS (502).
+async function sendSample(id: string, lang: string, to: string, draft?: TemplateEdit): Promise<'delivered' | 'queued'> {
     const t = getTemplate(id);
     const m = await renderSample(id, lang, draft);
     const msg = { to, subject: m.subject, text: m.text, html: m.html };
     try {
         if (t.transport === 'account') {
             await require('./account-mail').sendAccountMail(msg);
-            return;
+            return 'delivered';
         }
-        const send = require('./mail-provider').sendMailFn();
+        const provider = require('./mail-provider');
+        const send = provider.sendMailFn();
         if (typeof send !== 'function') throw new EmailTemplateError('This site has no mail provider: install and set up a mail plugin first.', 409, 'email_no_provider');
-        await send(msg);
+        // The provider resolves even when it could not deliver: read what it answered.
+        const outcome = provider.deliveryOutcome(await send(msg));
+        if (outcome.state === 'failed') throw new EmailTemplateError(`The test was not sent: ${outcome.reason}`, 502, 'email_send_failed');
+        return outcome.state;
     } catch (e: any) {
         if (e instanceof EmailTemplateError) throw e;
         if (e && e.code === 'account_mail_unavailable') throw new EmailTemplateError('Account email is not set up: configure it in Settings → Account email first.', 409, 'account_mail_unavailable');

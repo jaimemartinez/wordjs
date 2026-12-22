@@ -681,7 +681,8 @@ class Post {
         let effectiveStatus = requestedStatus;
         let scheduledWhenMs: number | null = null;
         if (date !== undefined && date !== null && date !== '') {
-            const d = new Date(date);
+            // A date without a zone is the site's wall clock (core/site-time.parseSiteDate).
+            const d = (await siteTime.parseSiteDate(date)) || new Date(NaN);
             if (!Number.isNaN(d.getTime())) {
                 postDate = await siteTime.siteLocalDateTime(d);
                 postDateGmt = siteTime.gmtDateTime(d);
@@ -1725,7 +1726,7 @@ class Post {
         /** Did the CALLER name a date (as opposed to one this method stamped)? */
         let explicitDate = false;
         if (data.date !== undefined && data.date !== null && data.date !== '') {
-            const d = new Date(data.date);
+            const d = (await require('../core/site-time').parseSiteDate(data.date)) || new Date(NaN);
             if (!Number.isNaN(d.getTime())) {
                 whenMs = d.getTime();
                 explicitDate = true;
