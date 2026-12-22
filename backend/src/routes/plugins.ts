@@ -97,7 +97,7 @@ const upload = multer({
     // Sigue siendo almacenamiento EN DISCO — memoryStorage cargaria en RAM plugins enteros.
     dest: OS_TMP_DIR,
     limits: {
-        fileSize: 10 * 1024 * 1024, // 10MB limit
+        fileSize: require('../core/zip-guard').PLUGIN_PACKAGE_MAX_BYTES, // 50 MB, the same ceiling as a marketplace install
         // SECURITY: Prevent CVE-2025-47935/47944 DoS
         files: 1,           // Only 1 plugin zip per request
         fields: 10,         // Minimal fields needed

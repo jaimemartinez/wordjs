@@ -79,7 +79,7 @@ const THEMES_INDEX_FILE = 'marketplace-themes-index.json';
 const DEFAULT_REMOTE = 'https://github.com/jaimemartinez/wordjs/releases/latest/download';
 // Repo-local dist (present in dev checkouts / self-hosted full clones).
 const LOCAL_DIST = path.resolve(__dirname, '../../../marketplace/dist');
-const MAX_ZIP_BYTES = 10 * 1024 * 1024; // mirror the upload route's multer cap
+const MAX_ZIP_BYTES = require('../core/zip-guard').PLUGIN_PACKAGE_MAX_BYTES; // the upload route's multer cap too
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 // Catalog entry filenames are produced by our own build script; enforce that shape strictly so a
