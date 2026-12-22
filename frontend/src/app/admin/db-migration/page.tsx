@@ -339,7 +339,7 @@ export default function DbMigrationPage() {
                             )}
 
                             {/* Option: Postgres */}
-                            {status.currentDriver !== 'postgres' && status.availableDrivers?.includes('postgres') && (
+                            {(status.currentDriver !== 'postgres' || status.sameEngineMove) && status.availableDrivers?.includes('postgres') && (
                                 <div className="group bg-white p-6 md:p-8 rounded-3xl md:rounded-[40px] border border-gray-100 shadow-lg hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
                                     <div className="absolute inset-0 bg-gradient-to-r from-indigo-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
                                     <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -348,8 +348,8 @@ export default function DbMigrationPage() {
                                                 <i className="fa-solid fa-network-wired"></i>
                                             </div>
                                             <div>
-                                                <h3 className="text-xl font-bold text-gray-900 group-hover:text-indigo-700 transition-colors">{t('dbMigration.toPostgres.title')}</h3>
-                                                <p className="text-gray-500 font-medium mt-1">{t('dbMigration.toPostgres.desc')}</p>
+                                                <h3 className="text-xl font-bold text-gray-900 group-hover:text-indigo-700 transition-colors">{t(status.currentDriver === 'postgres' ? 'dbMigration.toPostgres.moveTitle' : 'dbMigration.toPostgres.title')}</h3>
+                                                <p className="text-gray-500 font-medium mt-1">{t(status.currentDriver === 'postgres' ? 'dbMigration.sameEngine.desc' : 'dbMigration.toPostgres.desc')}</p>
                                                 <div className="flex gap-2 mt-3">
                                                     <span className="px-2 py-1 bg-indigo-50 text-indigo-700 text-xs font-bold rounded uppercase">{t('dbMigration.badge.scalable')}</span>
                                                     <span className="px-2 py-1 bg-gray-100 text-gray-600 text-xs font-bold rounded uppercase">{t('dbMigration.badge.secure')}</span>
@@ -368,7 +368,7 @@ export default function DbMigrationPage() {
                             )}
 
                             {/* Option: MySQL / MariaDB */}
-                            {status.currentDriver !== 'mysql' && status.availableDrivers?.includes('mysql') && (
+                            {(status.currentDriver !== 'mysql' || status.sameEngineMove) && status.availableDrivers?.includes('mysql') && (
                                 <div className="group bg-white p-6 md:p-8 rounded-3xl md:rounded-[40px] border border-gray-100 shadow-lg hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
                                     <div className="absolute inset-0 bg-gradient-to-r from-teal-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
                                     <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -377,8 +377,8 @@ export default function DbMigrationPage() {
                                                 <i className="fa-solid fa-database"></i>
                                             </div>
                                             <div>
-                                                <h3 className="text-xl font-bold text-gray-900 group-hover:text-teal-700 transition-colors">{t('dbMigration.toMysql.title')}</h3>
-                                                <p className="text-gray-500 font-medium mt-1">{t('dbMigration.toMysql.desc')}</p>
+                                                <h3 className="text-xl font-bold text-gray-900 group-hover:text-teal-700 transition-colors">{t(status.currentDriver === 'mysql' ? 'dbMigration.toMysql.moveTitle' : 'dbMigration.toMysql.title')}</h3>
+                                                <p className="text-gray-500 font-medium mt-1">{t(status.currentDriver === 'mysql' ? 'dbMigration.sameEngine.desc' : 'dbMigration.toMysql.desc')}</p>
                                                 <div className="flex gap-2 mt-3">
                                                     <span className="px-2 py-1 bg-teal-50 text-teal-700 text-xs font-bold rounded uppercase">{t('dbMigration.badge.popular')}</span>
                                                     <span className="px-2 py-1 bg-gray-100 text-gray-600 text-xs font-bold rounded uppercase">MySQL 8+</span>
