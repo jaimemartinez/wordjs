@@ -770,8 +770,8 @@ export function LangSwitcherBlock({ resolvedTranslations, style = "inline", labe
  * ── TableOfContents (ToC) ────────────────────────────────────────────────────────────────────────────
  *
  * An in-page index of the page's headings. `resolvedHeadings` (each { id, level, title }) is collected
- * from the content tree by resolveDynamicBlocks — ONLY headings that carry a non-empty elementId (a real
- * anchor). The SERVER SHELL renders the `<nav>` of `#id` links (works with no JS); a tiny client island
+ * from the content tree by resolveDynamicBlocks: every heading with an anchor, and a heading without one
+ * gets an `h-<slug>` anchor that the same pass renders on it. The SERVER SHELL renders the `<nav>` of `#id` links (works with no JS); a tiny client island
  * adds scroll-spy active-state when enabled, so the links themselves never depend on JS. Empty (no
  * eligible headings) → nothing on public, a notice while editing. Emits `.wjs-toc`; bc('toc').
  *
@@ -799,7 +799,7 @@ export function TableOfContentsBlock({ resolvedHeadings, title = "En esta págin
         if (isEditing) {
             return (
                 <div className={cx(bc("toc", "toc--empty"), "wjs-toc")} style={safeCss(css)}>
-                    La tabla de contenidos listará los títulos de esta página que tengan un ID / ancla. Aún no hay ninguno en el rango elegido.
+                    La tabla de contenidos listará los títulos de esta página en el rango elegido (los que no tienen ID / ancla reciben uno al publicar).
                 </div>
             );
         }

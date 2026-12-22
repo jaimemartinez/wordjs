@@ -9,6 +9,7 @@ import { PluginHook, pluginHooks } from "@/lib/plugin-hooks";
 import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
 import UserMfaReset from "../UserMfaReset";
+import UserSessionsRevoke from "../UserSessionsRevoke";
 import AccountCapabilityToggles, { grantedMap } from "../AccountCapabilityToggles";
 import { useRoleOptions } from "@/lib/useRoleOptions";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
@@ -260,12 +261,20 @@ export default function UserEditorPage() {
                 "Save" submits. The same panel is on the users-list modal — both editors must offer the
                 escape hatch, or the capability exists only on whichever one you happened to open. */}
             {!isNew && userId != null && (
-                <UserMfaReset
-                    userId={userId}
-                    username={formData.username}
-                    targetRole={formData.role}
-                    className="bg-white rounded-3xl md:rounded-[40px] border-2 border-gray-50 shadow-xl shadow-gray-100/50 p-5 sm:p-8 mt-6 max-w-2xl"
-                />
+                <>
+                    <UserMfaReset
+                        userId={userId}
+                        username={formData.username}
+                        targetRole={formData.role}
+                        className="bg-white rounded-3xl md:rounded-[40px] border-2 border-gray-50 shadow-xl shadow-gray-100/50 p-5 sm:p-8 mt-6 max-w-2xl"
+                    />
+                    <UserSessionsRevoke
+                        userId={userId}
+                        username={formData.username}
+                        targetRole={formData.role}
+                        className="bg-white rounded-3xl md:rounded-[40px] border-2 border-gray-50 shadow-xl shadow-gray-100/50 p-5 sm:p-8 mt-6 max-w-2xl"
+                    />
+                </>
             )}
         </div>
     );
