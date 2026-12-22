@@ -30,7 +30,11 @@ jobs:
             label: "Linux current (Landlock + seccomp)"
           - os: ubuntu-22.04
             label: "Linux Ubuntu 22.04 runner (Landlock + seccomp)"
-          - os: macos-15
+          # Intel, not the arm64 `macos-15`: GitHub's arm64 macOS pool is capacity-constrained, and the job
+          # was cancelled without ever getting a runner ("not acquired by Runner of type hosted even after
+          # multiple attempts") on most PRs. Same macOS 15, same Seatbelt (sandbox-exec) under test; the
+          # check keeps its name, so branch protection is unchanged.
+          - os: macos-15-intel
             label: "macOS (Seatbelt)"
           - os: windows-latest
             label: "Windows (AppContainer)"
