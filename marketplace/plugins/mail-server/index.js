@@ -77,7 +77,7 @@ function stripHtml(s) {
 
 exports.metadata = {
     name: 'Mail Server',
-    version: '3.3.9',
+    version: '3.3.12',
     description: 'Full webmail suite (spam folder, labels, undo send, vacation replies) on the WordJS MTA.',
     author: 'WordJS'
 };
@@ -758,6 +758,27 @@ async function resolveMX(domain) {
         const records = await dns.resolveMx(domain);
         return records.sort((a, b) => a.priority - b.priority);
     } catch (error) {
+        console.error(`MX resolution failed for ${domain}:`, error.message);
+        return [];
+    }
+}
+
+/**
+ * MX records for delivery. A domain that does not EXIST (NXDOMAIN — node's ENOTFOUND) is a definitive
+ * answer: retrying it for hours only holds a queue slot and spends the per-minute send budget (QA X4R2-08).
+ * That is a permanent failure; "no MX" (ENODATA) still falls back to the domain's own address, and any
+ * other error (timeout, SERVFAIL, no network) stays temporary.
+ */
+async function resolveMXForDelivery(domain) {
+    try {
+        const records = await dns.resolveMx(domain);
+        return (records || []).sort((a, b) => a.priority - b.priority);
+    } catch (error) {
+        if (/ENOTFOUND|NXDOMAIN/i.test(String((error && error.message) || error))) {
+            const err = new Error(`The domain ${domain} does not exist (DNS answered NXDOMAIN)`);
+            err.permanent = true;
+            throw err;
+        }
         console.error(`MX resolution failed for ${domain}:`, error.message);
         return [];
     }
@@ -3486,7 +3507,7 @@ async function deliverDirect(recipient, mail, dkimOptions, heloName) {
         throw err;
     }
 
-    const mxRecords = await resolveMX(domain);
+    const mxRecords = await resolveMXForDelivery(domain);
     if (mxRecords.length === 0) mxRecords.push({ exchange: domain, priority: 0 });
 
     // Build the actual SMTP connection to ONE host with a given TLS verification mode.
@@ -5071,6 +5092,9 @@ exports.init = async function (bridge) {
         }
         res.json({
             domain,
+            // An IP address or a local name has no DNS zone to publish in: the tab asks for a domain
+            // instead of listing impossible records (QA X4R2-09).
+            publicDomain: isPublicSendingDomain(domain),
             selector,
             heloHost: await getHeloName(),
             dkimConfigured: !!priv,

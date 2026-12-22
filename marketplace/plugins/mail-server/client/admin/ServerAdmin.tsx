@@ -997,7 +997,11 @@ function Dns({ t, locale, dnsInfo, loading, reload }: any) {
                     </div>
                 </div>
                 {check?.checkedAt && <p className="text-xs text-slate-500">{fullDate(check.checkedAt, locale)}</p>}
-                {!dnsInfo ? <div className="py-16 text-center"><Spinner className="text-2xl" /></div> : (
+                {dnsInfo && dnsInfo.publicDomain === false ? (
+                    <div role="status" data-dns-needs-domain="" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                        {t('srv.dnsx.needsDomain', { domain: dnsInfo.domain || '—' })}
+                    </div>
+                ) : !dnsInfo ? <div className="py-16 text-center"><Spinner className="text-2xl" /></div> : (
                     <>
                         {(() => {
                             // AAAA only when this server has a public IPv6; the steps number what is shown.
