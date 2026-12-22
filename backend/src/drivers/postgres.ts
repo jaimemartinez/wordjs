@@ -247,7 +247,7 @@ function attachPoolErrorHandlers(pool: any) {
     });
 }
 
-const { isExpectedDdlConflict } = require('./ddl-conflict');
+const { isExpectedDdlConflict, isUniqueViolation } = require('./ddl-conflict');
 
 class PostgresDriver extends DatabaseDriverInterface {
     pool: any;
@@ -432,6 +432,7 @@ class PostgresDriver extends DatabaseDriverInterface {
             };
         } catch (err: any) {
             if (isExpectedDdlConflict(err, sql)) log.debug({ code: err.code, sql }, 'Postgres: already in the schema (the caller decides)');
+            else if (isUniqueViolation(err)) log.debug({ code: err.code, sql }, 'Postgres: a unique index refused a duplicate (the caller decides)');
             else log.error({ err, sql }, '❌ Postgres Query Error (run)');
             throw err;
         }
@@ -447,6 +448,7 @@ class PostgresDriver extends DatabaseDriverInterface {
             await this.pool.query(translateSql(sql));
         } catch (err: any) {
             if (isExpectedDdlConflict(err, sql)) log.debug({ code: err.code, sql }, 'Postgres: already in the schema (the caller decides)');
+            else if (isUniqueViolation(err)) log.debug({ code: err.code, sql }, 'Postgres: a unique index refused a duplicate (the caller decides)');
             else log.error({ err, sql }, '❌ Postgres Exec Error');
             throw err;
         }

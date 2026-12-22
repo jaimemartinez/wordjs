@@ -626,7 +626,7 @@ function prepareExecuteParams(sql: string, params: any[]): { sql: string; params
 
 // True when an error is a benign idempotent re-run we can ignore (e.g. re-creating an index that the
 // boot path creates every start, since we stripped IF NOT EXISTS).
-const { isExpectedDdlConflict } = require('./ddl-conflict');
+const { isExpectedDdlConflict, isUniqueViolation } = require('./ddl-conflict');
 
 function isBenignDup(err: any, sql: string): boolean {
     if (!err) return false;
@@ -1011,6 +1011,7 @@ class MysqlDriver extends DatabaseDriverInterface {
         } catch (err: any) {
             if (isBenignDup(err, translated)) return { lastID: 0, changes: 0 };
             if (isExpectedDdlConflict(err, translated)) log.debug({ code: err.code, sql }, 'MySQL: already in the schema (the caller decides)');
+            else if (isUniqueViolation(err)) log.debug({ code: err.code, sql }, 'MySQL: a unique index refused a duplicate (the caller decides)');
             else log.error({ err, sql }, '❌ MySQL Query Error (run)');
             throw err;
         }
@@ -1023,6 +1024,7 @@ class MysqlDriver extends DatabaseDriverInterface {
         } catch (err: any) {
             if (isBenignDup(err, translated)) return;
             if (isExpectedDdlConflict(err, translated)) log.debug({ code: err.code, sql }, 'MySQL: already in the schema (the caller decides)');
+            else if (isUniqueViolation(err)) log.debug({ code: err.code, sql }, 'MySQL: a unique index refused a duplicate (the caller decides)');
             else log.error({ err, sql }, '❌ MySQL Exec Error');
             throw err;
         }

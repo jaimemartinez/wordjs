@@ -27,4 +27,17 @@ function isExpectedDdlConflict(err: any, sql: string): boolean {
     return false;
 }
 
-module.exports = { isExpectedDdlConflict };
+/**
+ * Is `err` the database refusing a write because a unique index already holds that value? That is the
+ * index doing its job (two sign-ups with one email, two posts racing for one slug): the caller catches it
+ * and answers 400 or picks the next slug, so it is not logged as a fault either (QA S3R-06).
+ */
+function isUniqueViolation(err: any): boolean {
+    if (!err) return false;
+    const code = String(err.code || '');
+    return Number(err.errno) === 1062 || code === 'ER_DUP_ENTRY' // MySQL / MariaDB
+        || code === '23505' // Postgres unique_violation
+        || code === 'SQLITE_CONSTRAINT_UNIQUE' || code === 'SQLITE_CONSTRAINT_PRIMARYKEY';
+}
+
+module.exports = { isExpectedDdlConflict, isUniqueViolation };
