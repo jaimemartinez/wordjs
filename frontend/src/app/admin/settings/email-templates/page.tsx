@@ -150,7 +150,8 @@ export default function EmailTemplatesPage() {
         setTesting(true);
         try {
             const r = await emailTemplatesApi.test(detail.id, lang, draft);
-            addToast(t("emails.testSent").replace("{to}", r.to), "success");
+            if (r.queued) addToast(t("emails.testQueued").replace("{to}", r.to), "info");
+            else addToast(t("emails.testSent").replace("{to}", r.to), "success");
         } catch (err: any) {
             addToast(err?.message || t("emails.testFailed"), "error");
         } finally {

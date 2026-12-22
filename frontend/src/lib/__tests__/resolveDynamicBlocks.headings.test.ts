@@ -91,4 +91,28 @@ describe("resolveDynamicBlocks — heading collection for TableOfContents", () =
         // heading exclusion must not disable the drawer's OTHER collectors
         expect(getMenuByRef).toHaveBeenCalledWith({ source: "location", location: "header" });
     });
+    it("gives anchors to headings without one when the page has a ToC, and renders them on the heading", async () => {
+        const out = await resolveDynamicBlocks({
+            content: [
+                { type: "TableOfContents", props: {} },
+                { type: "Heading", props: { level: "h2", title: "Cómo llegar" } },
+                { type: "Heading", props: { elementId: "h-como-llegar-2", level: "h2", title: "Ya tenía ancla" } },
+                { type: "Heading", props: { level: "h3", title: "Cómo <em>llegar</em>" } },
+                { type: "Heading", props: { level: "h2", title: "" } },
+            ],
+        }) as { content: Node[] };
+        const ids = headingsOf(out).map((h) => h.id);
+        // the second auto anchor skips the id an author already used further down
+        expect(ids).toEqual(["h-como-llegar", "h-como-llegar-2", "h-como-llegar-3"]);
+        expect(out.content[1].props.elementId).toBe("h-como-llegar");
+        expect(out.content[3].props.elementId).toBe("h-como-llegar-3");
+        expect(out.content[4].props.elementId).toBeUndefined();
+    });
+
+    it("leaves headings alone on a page without a ToC", async () => {
+        const out = await resolveDynamicBlocks({
+            content: [{ type: "Heading", props: { level: "h2", title: "Sin índice" } }],
+        }) as { content: Node[] };
+        expect(out.content[0].props.elementId).toBeUndefined();
+    });
 });

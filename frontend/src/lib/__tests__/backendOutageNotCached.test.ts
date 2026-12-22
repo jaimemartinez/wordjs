@@ -57,6 +57,15 @@ describe('a public render that got no answer from the backend', () => {
         }
     });
 
+    it("the gateway's 503 for a backend that is down (X-WordJS-Gateway-Error) marks it: a post must not turn into a cached 404", async () => {
+        vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: 'Service Unavailable' }), {
+            status: 503, headers: { 'content-type': 'application/json', 'retry-after': '10', 'x-wordjs-gateway-error': 'upstream-down' },
+        }));
+        expect(await serverFetch('/posts/slug/hello', { revalidate: 60 })).not.toBeUndefined();
+        expect(backendUnavailableInThisRender()).toBe(true);
+        expect(() => contentNotFound()).toThrow(BackendUnavailableError);
+    });
+
     it('a status the backend chose is an answer: 404 stays a real not-found, 503 is not an outage', async () => {
         vi.stubGlobal('fetch', answer(404, { code: 'rest_post_invalid_id' }));
         expect(await serverFetch('/posts/slug/missing', { revalidate: 60 })).toBeNull();

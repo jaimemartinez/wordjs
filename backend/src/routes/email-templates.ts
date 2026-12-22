@@ -286,7 +286,7 @@ router.post('/:id/preview', asyncHandler(async (req: Request, res: Response) => 
  *               draft: { type: object }
  *     responses:
  *       200:
- *         description: The message was accepted by the transport.
+ *         description: The message was delivered (`sent`) or is waiting in the mail server's queue (`queued`).
  *       409:
  *         description: No transport can carry this message, or the account has no email address.
  *       502:
@@ -299,8 +299,10 @@ router.post('/:id/test', asyncHandler(async (req: Request, res: Response) => {
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
             return res.status(409).json({ code: 'email_no_address', message: 'Your account has no email address to send the test to.', data: { status: 409 } });
         }
-        await emailTemplates.sendSample(String(req.params.id), String(body.lang || ''), to, draftOf(body));
-        res.json({ sent: true, to });
+        const state = await emailTemplates.sendSample(String(req.params.id), String(body.lang || ''), to, draftOf(body));
+        // `queued`: accepted by the mail server but not out yet (its queue, its sending rate); the panel
+        // says so instead of "sent".
+        res.json({ sent: state === 'delivered', queued: state === 'queued', to });
     } catch (e) {
         sendError(res, e);
     }

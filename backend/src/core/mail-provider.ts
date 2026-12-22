@@ -41,6 +41,28 @@ function sendMailFn(): ((msg: any) => any) | undefined {
     return typeof fn === 'function' ? fn : undefined;
 }
 
+/**
+ * What a provider's answer says about ONE hand-off. A provider may accept a message and still not
+ * deliver it: mail-server answers {success, delivered:[…], failed:[{recipient, error}], queued?, pending?}
+ * and resolves (never rejects) when every recipient failed or the message only went into its queue.
+ * Callers that tell a person "sent" (Settings → Emails, "Send a test to me") must read it:
+ *   - 'failed'    every recipient failed now (`reason` is the first error, bounded);
+ *   - 'queued'    nothing failed but the message is waiting (queue, sending rate, still delivering);
+ *   - 'delivered' anything else, including a provider that returns nothing at all (older providers).
+ */
+function deliveryOutcome(result: any): { state: 'delivered' | 'queued' | 'failed'; reason?: string } {
+    if (!result || typeof result !== 'object') return { state: 'delivered' };
+    const failed = Array.isArray(result.failed) ? result.failed : [];
+    const delivered = Array.isArray(result.delivered) ? result.delivered : [];
+    if (failed.length && !delivered.length && !result.queued && !result.pending) {
+        const first = failed[0] && typeof failed[0] === 'object' ? failed[0].error : failed[0];
+        return { state: 'failed', reason: String(first || 'the mail server refused the message').slice(0, 300) };
+    }
+    if (result.queued || result.pending) return { state: 'queued' };
+    if (result.success === false && !delivered.length) return { state: 'failed', reason: 'the mail server refused the message' };
+    return { state: 'delivered' };
+}
+
 /** Register `fn` as the current site's provider; `slug` is the plugin that registered it. */
 function setMailProvider(fn: (msg: any) => any, slug?: string | null): void {
     const id = siteOf();
@@ -77,4 +99,5 @@ function isEmailProviderAvailable(): boolean {
     return typeof sendMailFn() === 'function';
 }
 
-module.exports = { isEmailProviderAvailable, sendMailFn, setMailProvider, clearMailProvider, currentProviderSlug };
+module.exports = {
+    deliveryOutcome, isEmailProviderAvailable, sendMailFn, setMailProvider, clearMailProvider, currentProviderSlug };
