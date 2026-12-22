@@ -22,6 +22,7 @@ const { isAdmin } = require('../middleware/permissions');
 const { asyncHandler, UploadRejectedError } = require('../middleware/errorHandler');
 const { analyzeWxr, importWxr } = require('../core/wxr-import');
 const { privateSourceAllowed } = require('../core/wxr-media');
+const importJobs = require('../core/wxr-import-jobs');
 
 /**
  * @swagger
@@ -147,7 +148,7 @@ const IMPORT_FIELDS = ['defaultAuthorId', 'media', 'importAttachments', 'importC
  * /import/wordpress:
  *   post:
  *     summary: Import a WordPress WXR file
- *     description: Idempotent - re-importing the same file does not duplicate content. Run the analyze endpoint first to see what will be written. The default author is the importing administrator unless a usable defaultAuthorId is supplied. In the default `download` media mode the server FETCHES every attachment named in the export from its original host, so the run performs outbound requests to third-party URLs under the SSRF guard and the size caps described per field.
+ *     description: Idempotent - re-importing the same file does not duplicate content. The import runs as a background job, one per site. A quick one is answered with its summary (200), a long one with 202 and the job to follow, and the same request again while it runs joins that job. Run the analyze endpoint first to see what will be written. The default author is the importing administrator unless a usable defaultAuthorId is supplied. In the default `download` media mode the server FETCHES every attachment named in the export from its original host, so the run performs outbound requests to third-party URLs under the SSRF guard and the size caps described per field.
  *     tags: [Import]
  *     security:
  *       - bearerAuth: []
@@ -205,7 +206,7 @@ const IMPORT_FIELDS = ['defaultAuthorId', 'media', 'importAttachments', 'importC
  *                 description: Legacy coarse switch, used only when `media` is absent. 0 means `media=skip`; 1, or the field omitted, means `media=download`.
  *     responses:
  *       200:
- *         description: The import summary
+ *         description: The import finished within the request; its summary (and `job`)
  *         content:
  *           application/json:
  *             schema:
@@ -215,8 +216,15 @@ const IMPORT_FIELDS = ['defaultAuthorId', 'media', 'importAttachments', 'importC
  *                   type: boolean
  *                 summary:
  *                   type: object
+ *       202:
+ *         description: >-
+ *           The import is still running in the background (`job`, follow it with GET
+ *           /import/wordpress/jobs/{id}). `reused` is true when the same file with the same options
+ *           was already being imported (a retried request): no second import is started.
  *       400:
  *         description: No file (no_file), the upload could not be read (read_failed), an option sent more than once (rest_invalid_param), or it is not a valid WXR document (invalid_wxr)
+ *       409:
+ *         description: Another import is running on this site (import_running, with that `job`)
  *       401:
  *         description: Not logged in (rest_not_logged_in)
  *       403:
@@ -267,22 +275,67 @@ router.post('/wordpress', authenticate, isAdmin, accountAuthorityOnly, upload.si
         ? (requestedMode as 'download' | 'link' | 'skip')
         : (req.body?.importAttachments === '0' ? 'skip' : 'download');
 
+    const options = {
+        defaultAuthorId,
+        importComments: req.body?.importComments !== '0',
+        media,
+        allowHttp: req.body?.allowHttp === '1',
+        allowPrivateSource: req.body?.allowPrivateSource === '1',
+    };
+    // The import runs as a background job (core/wxr-import-jobs): one per site, a retried POST of the
+    // same file joins the running job instead of importing twice. A quick import is still answered with
+    // its summary; a long one with 202 and the job to follow (GET /import/wordpress/jobs/:id).
+    let started;
     try {
-        const summary = await importWxr(xml, {
-            defaultAuthorId,
-            importComments: req.body?.importComments !== '0',
-            media,
-            allowHttp: req.body?.allowHttp === '1',
-            allowPrivateSource: req.body?.allowPrivateSource === '1',
-        });
-        return res.json({ success: true, summary });
+        started = importJobs.startImport(xml, options, req.user.id, (onProgress: any) => importWxr(xml, { ...options, onProgress }));
     } catch (e: any) {
-        // Parse errors are the client's fault (bad file); anything else is a 500 via asyncHandler.
-        if (/valid WordPress WXR/i.test(e.message || '')) {
-            return res.status(400).json({ code: 'invalid_wxr', message: e.message });
+        if (e instanceof importJobs.ImportJobError) {
+            return res.status(e.status).json({ code: e.code, message: e.message, job: e.job });
         }
         throw e;
     }
+    await importJobs.settleWithin(started.settled, importJobs.answerWithinMs());
+    const job = importJobs.getJob(started.job.id) || started.job;
+    if (job.status === 'done') return res.json({ success: true, summary: job.summary, job });
+    if (job.status === 'failed') {
+        // A bad file fails at once (parsing is the import's first step) and is the client's fault.
+        const status = job.error && job.error.code === 'invalid_wxr' ? 400 : 500;
+        return res.status(status).json({ code: job.error ? job.error.code : 'import_failed', message: job.error ? job.error.message : 'The import failed.', job });
+    }
+    return res.status(202).json({ success: true, job, reused: started.reused });
+}));
+
+/**
+ * @swagger
+ * /import/wordpress/jobs/{id}:
+ *   get:
+ *     tags: [Import]
+ *     summary: Follow a WordPress import running in the background
+ *     description: >-
+ *       The state of an import started with POST /import/wordpress: `running` with how many items of the
+ *       export are handled so far, `done` with its summary, or `failed` with the reason. Jobs are kept
+ *       for an hour after they finish, in memory (a restart forgets them).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: The job
+ *       401:
+ *         description: Not logged in (rest_not_logged_in)
+ *       403:
+ *         description: Not an administrator
+ *       404:
+ *         description: No such job on this site (import_job_not_found)
+ */
+router.get('/wordpress/jobs/:id', authenticate, isAdmin, asyncHandler(async (req: Request, res: Response) => {
+    const job = importJobs.getJob(String(req.params.id));
+    if (!job) return res.status(404).json({ code: 'import_job_not_found', message: 'No such import on this site (it may have finished more than an hour ago, or the server restarted).' });
+    res.json({ job });
 }));
 
 module.exports = router;
