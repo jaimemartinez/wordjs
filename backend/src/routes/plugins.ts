@@ -1179,7 +1179,7 @@ async function runPluginUpdate(
         const retireSandbox = takeover;
         await core.uninstallPluginData(slug, keepData
             ? { dropTables: false, keepGrants: true, retireSandbox }
-            : { dropTables: true, keepGrants: true, accountCapabilities: declaredCapabilities, retireSandbox });
+            : { dropTables: true, keepGrants: true, accountCapabilities: declaredCapabilities, legacyOptions: oldManifest && oldManifest.legacyOptions, retireSandbox });
         if (retireSandbox) {
             try { await core.retireOnSecondarySites(slug); }
             catch (e: any) { log.warn({ slug: logSafe(slug), err: e }, `[plugin-update ${logSafe(slug)}] the sandbox profiles of the other sites could not be retired`); }
@@ -3382,10 +3382,12 @@ router.delete('/:slug', authenticate, isAdmin, asyncHandler(async (req: Request,
 
     // The account capabilities the plugin declares, read now: its manifest goes with the directory below,
     // and "delete its data" revokes them from every account (uninstallPluginData).
+    let legacyOptions: unknown = []; // names its pre-2.8 versions wrote (core/plugin-owned-options legacyOptionsFor)
     let declaredCapabilities: string[] = [];
     try {
         const m = JSON.parse(fs.readFileSync(path.join(pluginPath, 'manifest.json'), 'utf8'));
         if (Array.isArray(m && m.accountCapabilities)) declaredCapabilities = m.accountCapabilities.map((c: any) => String(c && c.slug || '')).filter(Boolean);
+        legacyOptions = m && m.legacyOptions;
     } catch { /* no readable manifest: nothing declared */ }
 
     // 3. Delete directory recursively — but PRESERVE the plugin's runtime data/ subdir by default,
@@ -3403,7 +3405,7 @@ router.delete('/:slug', authenticate, isAdmin, asyncHandler(async (req: Request,
         // Purge the plugin's persisted footprint. ALWAYS clear grants (else a re-uploaded slug inherits
         // old, possibly-revoked grants) + crash strikes; only DROP the plugin's data tables when the
         // admin explicitly asked (dropData) — WordPress-parity: keep data by default on delete.
-        const cleanup = await uninstallPluginData(slug, { dropTables: !!dropData, networkWide: true, accountCapabilities: declaredCapabilities });
+        const cleanup = await uninstallPluginData(slug, { dropTables: !!dropData, networkWide: true, accountCapabilities: declaredCapabilities, legacyOptions });
 
         // The roles this plugin declared go with it: removed when nobody holds them, otherwise kept as
         // ORPHANED (their holders keep only read/access_admin_panel). Deliberately here and not in

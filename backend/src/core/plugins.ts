@@ -3293,9 +3293,21 @@ async function dropTablesInDependencyOrder(names: string[], drop: (name: string)
  * private storage directories under data/, logs/ and os-tmp/ on every site. `accountCapabilities` are the
  * capability slugs its manifest declared, read by the caller BEFORE the plugin's files were removed.
  */
-async function purgePluginSiteData(slug: string, accountCapabilities: string[], networkWide: boolean) {
+async function purgePluginSiteData(slug: string, accountCapabilities: string[], networkWide: boolean, legacyOptions: unknown = []) {
     const out: { optionsRemoved: string[]; accountCapabilitiesRevoked: number; storageRemoved: string[] } = { optionsRemoved: [], accountCapabilitiesRevoked: 0, storageRemoved: [] };
-    try { out.optionsRemoved = await require('./plugin-owned-options').purgePluginOptions(slug); }
+    try {
+        const owned = require('./plugin-owned-options');
+        // The other installed plugins: a legacy name one of them also proposes, or inside its namespace, stays.
+        let others: { id: string; legacyOptions?: unknown }[] = [];
+        try {
+            others = scanPlugins().filter((p: any) => p.slug !== slug).map((p: any) => {
+                let m: any = {};
+                try { m = JSON.parse(fs.readFileSync(path.join(p.path, 'manifest.json'), 'utf8')); } catch { /* no manifest */ }
+                return { id: String(p.slug), legacyOptions: m && m.legacyOptions };
+            });
+        } catch { /* none */ }
+        out.optionsRemoved = await owned.purgePluginOptions(slug, owned.legacyOptionsFor(slug, legacyOptions, others));
+    }
     catch (e: any) { log.warn({ slug: logSafe(slug), err: e }, `[uninstall ${logSafe(slug)}] could not remove the plugin's options`); }
 
     const CAP_RE = /^[a-z0-9][a-z0-9_]{0,63}$/;
@@ -3382,7 +3394,7 @@ async function listPluginTables(slug: string): Promise<string[]> {
  * revoke. Skipping it is what keeps an update from walking node_modules twice on Windows (FALLOS 149); the
  * update re-grants the plugin's own folder instead (sandbox-windows refreshPluginDirGrants).
  */
-async function uninstallPluginData(slug: string, { dropTables = false, keepGrants = false, networkWide = false, accountCapabilities = [], retireSandbox = true }: { dropTables?: boolean; keepGrants?: boolean; networkWide?: boolean; accountCapabilities?: string[]; retireSandbox?: boolean } = {}) {
+async function uninstallPluginData(slug: string, { dropTables = false, keepGrants = false, networkWide = false, accountCapabilities = [], legacyOptions = [], retireSandbox = true }: { dropTables?: boolean; keepGrants?: boolean; networkWide?: boolean; accountCapabilities?: string[]; legacyOptions?: unknown; retireSandbox?: boolean } = {}) {
     const result: { grantsRemoved: boolean; strikesCleared: boolean; tablesDropped: string[]; tablesKept?: string[]; appContainerRetired: boolean; appContainerRetiredSites: number[]; optionsRemoved?: string[]; accountCapabilitiesRevoked?: number; storageRemoved?: string[] } = { grantsRemoved: false, strikesCleared: false, tablesDropped: [], appContainerRetired: false, appContainerRetiredSites: [] };
     if (!keepGrants) {
         try { const { removeGrants } = require('./plugin-permissions'); await removeGrants(slug); result.grantsRemoved = true; }
@@ -3405,7 +3417,7 @@ async function uninstallPluginData(slug: string, { dropTables = false, keepGrant
             }
         } catch (e: any) { log.warn({ slug: logSafe(slug), err: e }, `[uninstall ${logSafe(slug)}] table drop failed`); }
     }
-    if (dropTables) Object.assign(result, await purgePluginSiteData(slug, accountCapabilities, networkWide));
+    if (dropTables) Object.assign(result, await purgePluginSiteData(slug, accountCapabilities, networkWide, legacyOptions));
     // Drop the plugin's DB role (Postgres) — AFTER its tables so DROP ROLE has no dependency errors. No-op else.
     try { await require('./plugin-db-isolation').deprovision(slug); }
     catch (e: any) { log.warn({ slug: logSafe(slug), err: e }, `[uninstall ${logSafe(slug)}] db role drop failed`); }

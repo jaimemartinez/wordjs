@@ -522,6 +522,8 @@ Deleting a plugin (admin **Plugins** → delete, password-confirmed) removes its
 By default your plugin's **data tables are kept** (WordPress parity). Tick **"Also delete this plugin's data / tables"** in the delete dialog to additionally `DROP` the plugin's own `wjp_<slug>_*` tables, delete the options it created, revoke the account capabilities it declared and remove its private storage. Only what belongs to the plugin goes — core settings and other plugins are never touched ([plugin-database.md](plugin-database.md#lifecycle-uninstalling-and-dropdata)).
 
 > `wordjs.options.set` writes only options **named after your slug** (`<slug>_…`, with every run of characters other than letters and digits turned into `_`: `photo-carousel` → `photo_carousel_…`); any other name is refused. Those are the options "Also delete this plugin's data" removes. Site settings are changed on their own admin screens, never by a plugin.
+>
+> **Options an earlier version wrote under another name.** A plugin that, before 2.8, kept settings under bare names (mail-server's `mail_from_email`, `mail_server`…) lists them in its manifest as `"legacyOptions": ["mail_from_email", …]` (at most 64). "Also delete this plugin's data" then removes those too, when they exist. The core accepts only names in the plugin's family — starting with the first word of its slug and `_` (`mail-server` → `mail_…`) — that are none of the core's (core settings, the values the core reads from a mail provider, protected options) and that no other installed plugin proposes or owns; any other name in the list is ignored.
 
 ---
 
