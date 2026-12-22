@@ -53,6 +53,9 @@ const FIX = {
     webhooks: { href: '/admin/webhooks', label: 'Webhooks', labelKey: 'siteHealth.fixLabel.webhooks' },
     duplicates: { href: '/admin/database-integrity', label: 'Duplicate records', labelKey: 'siteHealth.fixLabel.duplicates' },
     audit: { href: '/admin/audit', label: 'Audit', labelKey: 'siteHealth.fixLabel.audit' },
+    dbMigration: { href: '/admin/db-migration', label: 'Database migration', labelKey: 'siteHealth.fixLabel.dbMigration' },
+    security: { href: '/admin/security', label: 'Security', labelKey: 'siteHealth.fixLabel.security' },
+    servers: { href: '/admin/cluster', label: 'Servers', labelKey: 'siteHealth.fixLabel.servers' },
 } as const;
 
 /**
@@ -157,12 +160,12 @@ async function checkDatabase(): Promise<HealthCheck[]> {
         const enc = await db.get('SHOW server_encoding').catch(() => null);
         const encoding = String((enc && enc.server_encoding) || '').toUpperCase();
         if (encoding && encoding !== 'UTF8') {
-            out.push({ id: 'database.encoding', group: 'database', status: 'warn', title: 'Database encoding', message: `The PostgreSQL database uses ${encoding}, not UTF8: accented and non-Latin words cannot be found by search and case rules work byte by byte. Create a database with ENCODING 'UTF8' TEMPLATE template0 and move the site to it with Database migration.`, fix: { href: '/admin/db-migration', label: 'Database migration' } });
+            out.push(check('database.encoding', 'database', 'warn', 'notUtf8', 'Database encoding', `The PostgreSQL database uses ${encoding}, not UTF8: accented and non-Latin words cannot be found by search and case rules work byte by byte. Create a database with ENCODING 'UTF8' TEMPLATE template0 and move the site to it with Database migration.`, { encoding }, FIX.dbMigration));
         }
     }
     if (driver === 'sqlite-native') {
         const fts = await db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'posts_fts'").catch(() => null);
-        if (!fts) out.push({ id: 'database.search', group: 'database', status: 'warn', title: 'Search index', message: 'The full-text search index is missing, so search is slower and does not ignore accents. Restart WordJS to build it.' });
+        if (!fts) out.push(check('database.search', 'database', 'warn', 'missing', 'Search index', 'The full-text search index is missing, so search is slower and does not ignore accents. Restart WordJS to build it.'));
     }
     if (driver === 'postgres' || driver === 'mysql') {
         // Each plugin's queries — its DDL included — run under its own database user, so the database itself
@@ -178,9 +181,8 @@ async function checkDatabase(): Promise<HealthCheck[]> {
         const tool = driver === 'postgres' ? 'pg_dump' : 'mysqldump';
         const available = await require('./db-dump').isToolAvailable(tool);
         out.push(available
-            ? { id: 'database.backup', group: 'database', status: 'ok', title: 'Database backups', message: `Backups include a ${tool} dump of the database.` }
-            : { id: 'database.backup', group: 'database', status: 'info', title: 'Database backups', message: `Backups include WordJS's own dump of every table, because ${tool} is not installed on this host. It restores the whole database; ${tool} would also keep views and custom indexes.`
-            });
+            ? check('database.backup', 'database', 'ok', 'tool', 'Database backups', `Backups include a ${tool} dump of the database.`, { tool })
+            : check('database.backup', 'database', 'info', 'own', 'Database backups', `Backups include WordJS's own dump of every table, because ${tool} is not installed on this host. It restores the whole database; ${tool} would also keep views and custom indexes.`, { tool }));
     }
     return out;
 }
@@ -326,8 +328,8 @@ async function checkEdge(): Promise<HealthCheck[]> {
     if (info && !info.error && (info.serving === 'http' || info.serving === 'https')) {
         const servesHttps = info.serving === 'https';
         out.push(info.sslEnabled === servesHttps
-            ? { id: 'security.edge', group: 'security', status: 'ok', title: 'Gateway protocol', message: `The gateway serves ${servesHttps ? 'HTTPS' : 'plain HTTP'}, as configured.` }
-            : { id: 'security.edge', group: 'security', status: 'warn', title: 'Gateway protocol', message: info.sslEnabled ? 'HTTPS is switched on, but the gateway serves plain HTTP: it has no certificate to serve.' : 'HTTPS is switched off, but the gateway still serves HTTPS.', fix: { href: '/admin/security', label: 'Security' } });
+            ? check('security.edge', 'security', 'ok', servesHttps ? 'https' : 'http', 'Gateway protocol', `The gateway serves ${servesHttps ? 'HTTPS' : 'plain HTTP'}, as configured.`)
+            : check('security.edge', 'security', 'warn', info.sslEnabled ? 'onButHttp' : 'offButHttps', 'Gateway protocol', info.sslEnabled ? 'HTTPS is switched on, but the gateway serves plain HTTP: it has no certificate to serve.' : 'HTTPS is switched off, but the gateway still serves HTTPS.', undefined, FIX.security));
     }
     let nodes: any[] | null = null;
     try {
@@ -338,8 +340,8 @@ async function checkEdge(): Promise<HealthCheck[]> {
         const down = nodes.filter((n) => n && n.status === 'down');
         const label = (n: any) => `${n.role === 'frontend' ? 'frontend' : n.role === 'backend' ? 'backend' : 'server'} ${String(n.url || '').replace(/^https?:\/\//, '')}`;
         out.push(down.length
-            ? { id: 'background.cluster', group: 'background', status: 'fail', title: 'Servers', message: `${down.length} of ${nodes.length} server(s) do not answer the gateway: ${down.map(label).join(', ')}. Visitors whose requests need ${down.length === 1 ? 'it' : 'them'} get a "back in a moment" page until ${down.length === 1 ? 'it is' : 'they are'} running again.`, fix: { href: '/admin/cluster', label: 'Servers' } }
-            : { id: 'background.cluster', group: 'background', status: 'ok', title: 'Servers', message: `All ${nodes.length} server(s) behind the gateway answer.` });
+            ? check('background.cluster', 'background', 'fail', 'down', 'Servers', `${down.length} of ${nodes.length} server(s) do not answer the gateway: ${down.map(label).join(', ')}. Visitors whose requests need ${down.length === 1 ? 'it' : 'them'} get a "back in a moment" page until ${down.length === 1 ? 'it is' : 'they are'} running again.`, { down: down.length, total: nodes.length, servers: down.map(label).join(', ') }, FIX.servers)
+            : check('background.cluster', 'background', 'ok', 'ok', 'Servers', `All ${nodes.length} server(s) behind the gateway answer.`, { total: nodes.length }));
     }
     return out;
 }
