@@ -101,6 +101,7 @@ import { startPresenceHeartbeat, type PresenceEditor } from "./presence";
 import CollabPresence from "./CollabPresence";
 import { remoteSelections } from "./collabModel";
 import EditorHotkeys from "./EditorHotkeys";
+import { pickInsertZone } from "./insertZone";
 import ShortcutsDialog from "./ShortcutsDialog";
 import SaveStateChip from "./SaveStateChip";
 import { settledPrimaryLabel } from "./saveChipModel";
@@ -465,7 +466,8 @@ export default function VersoEditor({
             // A selected CONTAINER with an empty zone receives the block INSIDE it: an empty Section or
             // column could only be filled by dragging, which on a phone or tablet is the one gesture
             // nothing offers (QA M1-08). With every zone filled, the block goes after it, as before.
-            const emptyZone = node ? Object.keys(node.slots || {}).find((k) => (node.slots[k] || []).length === 0) : undefined;
+            // Only a zone the canvas paints (insertZone.ts): Columns keeps col-2 while it shows two.
+            const emptyZone = node ? pickInsertZone(node.id, node.slots || {}, frameDoc) : undefined;
             const parentId = node ? (emptyZone ? node.id : node.parentId) : ROOT_ID;
             const slotKey = node ? (emptyZone ?? node.slotKey) : ROOT_SLOT;
             const index = node ? (emptyZone ? 0 : node.index + 1) : doc.rootChildren.length;
@@ -473,7 +475,7 @@ export default function VersoEditor({
                 handle.select(id);
             }
         },
-        [registry, handle, language],
+        [registry, handle, language, frameDoc],
     );
 
     /* ---------------- chrome UI state + prefs persistidas ---------------- */
