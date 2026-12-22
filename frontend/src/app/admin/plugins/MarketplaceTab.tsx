@@ -270,6 +270,8 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
     const [search, setSearch] = useState(initialSearch);
     const [category, setCategory] = useState<string>("all");
     const [installing, setInstalling] = useState<Record<string, boolean>>({});
+    // Where a background install is (download, install), for the button (QA 150).
+    const [installStep, setInstallStep] = useState<Record<string, string>>({});
     const [confirmEntry, setConfirmEntry] = useState<MarketplaceEntry | null>(null);
     // Adopt / reinstall dialog: the permissions are approved again (one box per token, ticked by default)
     // and, on a source change, keeping the plugin's data is the administrator's explicit choice.
@@ -385,9 +387,10 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
         setConfirmEntry(null);
         setInstalling((m) => ({ ...m, [entry.id]: true }));
         const isUpdate = !!(entry.installed && entry.updateAvailable);
+        const onStep = (step: string) => setInstallStep((m) => (m[entry.id] === step ? m : { ...m, [entry.id]: step }));
         try {
             if (isUpdate) {
-                const res = await marketplaceApi.update(entry.id);
+                const res = await marketplaceApi.update(entry.id, onStep);
                 const newPerms = res.newPermissions || [];
                 addToast(
                     fill(t(newPerms.length ? "plugins.marketplace.updatedNewPerms" : "plugins.marketplace.updated"), { name: entry.name, version: entry.version, count: newPerms.length }),
@@ -395,7 +398,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                 );
                 setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, installedVersion: entry.version, updateAvailable: false, updatable: false } : e)));
             } else {
-                await marketplaceApi.install(entry.id, existingData);
+                await marketplaceApi.install(entry.id, existingData, onStep);
                 addToast(fill(t("plugins.marketplace.installed"), { name: entry.name }), "success");
                 setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, installed: true, installedVersion: e.version, updateAvailable: false } : e)));
             }
@@ -406,6 +409,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
             else addToast(e?.message || t(isUpdate ? "plugins.marketplace.updateFailed" : "plugins.marketplace.installFailed"), "error");
         } finally {
             setInstalling((m) => ({ ...m, [entry.id]: false }));
+            setInstallStep((m) => { const { [entry.id]: _done, ...rest } = m; void _done; return rest; });
         }
     };
 
@@ -656,7 +660,10 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                 ) : (
                                     <Button onClick={() => setConfirmEntry(e)} disabled={busy} className="w-full justify-center shadow-lg shadow-gray-200/50">
                                         {busy ? (
-                                            <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            <span className="inline-flex items-center gap-2" role="status">
+                                                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                                                {installStep[e.id] ? t(`plugins.marketplace.step.${installStep[e.id]}`) : t("plugins.marketplace.step.queued")}
+                                            </span>
                                         ) : (
                                             <>
                                                 <FaDownload className="mr-2 text-xs" />

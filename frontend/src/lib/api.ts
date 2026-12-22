@@ -1081,14 +1081,65 @@ export const marketplaceSourceKey = (keys: Record<string, string> | undefined, u
 export const marketplaceSourceKeysPayload = (list: string[], draft: Record<string, string>): Record<string, string> =>
     Object.fromEntries(list.map((u) => [u, String(draft[u] || '').trim()]));
 
+/** A background install or update (POST /marketplace/install|update with background: true). */
+export interface MarketplaceJob {
+    id: string; slug: string; kind: "install" | "update"; state: "running" | "done";
+    step: "queued" | "download" | "install"; startedAt: string; finishedAt: string | null;
+    result: { status: number; body: any } | null;
+}
+
+/** The error api() would have thrown for this status and body (code, data, details and status carried). */
+export function apiErrorFrom(status: number, body: any): Error & { status: number; code?: string; data?: Record<string, unknown>; details?: unknown; errors?: string[] } {
+    const b = body && typeof body === "object" ? body : {};
+    const thrown: any = new Error(b.message || b.error || `Request failed (${status})`);
+    if (typeof b.code === "string") thrown.code = b.code;
+    if (b.details !== undefined) thrown.details = b.details;
+    if (b.data && typeof b.data === "object" && !Array.isArray(b.data)) thrown.data = b.data;
+    if (Array.isArray(b.errors)) thrown.errors = b.errors;
+    thrown.status = status;
+    return thrown;
+}
+
+/**
+ * Run an install or update as a background job and wait for its answer (QA 150): the request that starts
+ * it returns at once and the wait is a series of short reads, so no proxy cuts a long request and the
+ * browser never reports "Load failed" for an install that went on. Resolves with the body the synchronous
+ * route would have answered; rejects with the error it would have thrown.
+ */
+export async function runMarketplaceJob<T>(endpoint: "/marketplace/install" | "/marketplace/update", payload: Record<string, unknown>,
+    onStep?: (step: MarketplaceJob["step"]) => void, opts: { pollMs?: number; timeoutMs?: number; sleep?: (ms: number) => Promise<void> } = {}): Promise<T> {
+    const sleep = opts.sleep || ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const pollMs = opts.pollMs ?? 1500;
+    const deadline = Date.now() + (opts.timeoutMs ?? 20 * 60 * 1000);
+    let { job } = await apiPost<{ job: MarketplaceJob }>(endpoint, { ...payload, background: true });
+    let misses = 0;
+    while (job.state !== "done") {
+        onStep?.(job.step);
+        if (Date.now() > deadline) throw apiErrorFrom(504, { error: "The install is taking too long; check Plugins in a moment." });
+        await sleep(pollMs);
+        try {
+            job = (await apiGet<{ job: MarketplaceJob }>(`/marketplace/jobs/${encodeURIComponent(job.id)}`)).job;
+            misses = 0;
+        } catch (e: any) {
+            // A dropped connection (a phone changing networks) is not the install failing: keep asking.
+            if (e && e.status === 404) throw apiErrorFrom(404, { error: "The install job is gone (the server restarted?); check Plugins." });
+            if (++misses > 10) throw e;
+        }
+    }
+    const result = job.result || { status: 500, body: { error: "The install finished without an answer." } };
+    if (result.status >= 400) throw apiErrorFrom(result.status, result.body);
+    return result.body as T;
+}
+
 export const marketplaceApi = {
     catalog: (refresh = false) =>
         apiGet<{ source: string; isLocal: boolean; sources: MarketplaceSourceStatus[]; count: number; plugins: MarketplaceEntry[] }>(`/marketplace/catalog${refresh ? '?refresh=1' : ''}`),
     // `existingData` answers a 409 existing_plugin_data: keep (adopt) or discard what a previous uninstall left.
-    install: (id: string, existingData?: "adopt" | "discard") => apiPost<{ success: boolean; message?: string; slug: string; updated?: boolean; newPermissions?: string[]; ungrantedPermissions?: string[] }>(`/marketplace/install`, existingData ? { id, existingData } : { id }),
+    // Runs as a background job (runMarketplaceJob); `onStep` hears download / install as they start.
+    install: (id: string, existingData?: "adopt" | "discard", onStep?: (step: MarketplaceJob["step"]) => void) => runMarketplaceJob<{ success: boolean; message?: string; slug: string; updated?: boolean; newPermissions?: string[]; ungrantedPermissions?: string[] }>(`/marketplace/install`, existingData ? { id, existingData } : { id }, onStep),
     // In-place update of an already-installed plugin (preserves data + tables + grants; gated to the
     // install origin server-side). /install also updates when installed, so this is the explicit alias.
-    update: (id: string) => apiPost<{ success: boolean; slug: string; updated: boolean; fromVersion: string | null; toVersion: string | null; newPermissions: string[]; ungrantedPermissions: string[] }>(`/marketplace/update`, { id }),
+    update: (id: string, onStep?: (step: MarketplaceJob["step"]) => void) => runMarketplaceJob<{ success: boolean; slug: string; updated: boolean; fromVersion: string | null; toVersion: string | null; newPermissions: string[]; ungrantedPermissions: string[] }>(`/marketplace/update`, { id }, onStep),
     // An installed plugin whose recorded source is not this entry's: 'adopt' (official catalog, no recorded
     // source) or 'reinstall' (another source, `keepData` chosen by the admin). `grants` is what the admin
     // approved in the consent dialog — the previous grants are never carried over.
