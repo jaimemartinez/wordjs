@@ -48,6 +48,14 @@ test('a refused upstream: the same JSON body as before for an API client', () =>
     sendUpstreamFailure({ method: 'GET', url: '/api/v1/posts', headers: { accept: 'application/json' } }, res, 'down');
     assert.strictEqual(res.statusCode, 503);
     assert.deepStrictEqual(JSON.parse(res.body), { error: 'Service Unavailable', message: 'The upstream service is starting or down.' });
+    // Marked as the GATEWAY's answer, so the frontend's server render does not take it for the backend's.
+    assert.strictEqual(res.headers['x-wordjs-gateway-error'], 'upstream-down');
+});
+
+test('a failure mid-way is marked as the gateway\'s answer too', () => {
+    const res = fakeRes();
+    sendUpstreamFailure({ method: 'GET', url: '/api/v1/x', headers: {} }, res, 'error');
+    assert.strictEqual(res.headers['x-wordjs-gateway-error'], 'upstream-error');
 });
 
 test('a failure mid-way stays 502 without Retry-After', () => {
