@@ -99,6 +99,8 @@ curl -X POST https://localhost:3000/api/v1/import/wordpress \
 
 The remaining media knobs (`maxFileBytes`, `maxTotalBytes`, `timeoutMs`, `rewriteUrls`) are options of `importWxr()` itself and are documented under [Media](#media-attachments); a caller that needs them calls `core/wxr-import`'s `importWxr()` directly (a CLI or a migration script).
 
+**Long imports run in the background.** The import is a job (one at a time per site). When it finishes within about 25 seconds the response is the summary below (`200`, plus `job`); otherwise the endpoint answers **`202`** with `{ "success": true, "job": { "id", "status": "running", "progress": { "done", "total" } }, "reused" }` and the import carries on. Follow it with `GET /api/v1/import/wordpress/jobs/:id` (administrators): `status` becomes `done` with `summary`, or `failed` with `error: { code, message }`. Sending the same file with the same options again while it runs returns that job (`reused: true`) instead of importing a second time — what used to happen when a proxy cut the request at 60 s and the browser retried it. A different import while one runs is refused with **`409 import_running`** (and that `job`). Jobs are kept in memory for an hour after they finish; a restart forgets them, and importing the file again only fills in what is missing. Attachment downloads overlap (up to four at a time) while the run-wide byte cap has room for every download in flight.
+
 Response (`summary`):
 
 ```json

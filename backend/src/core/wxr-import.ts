@@ -407,6 +407,11 @@ interface ImportOptions {
      * and maps to `media: 'skip'`; `media` wins whenever it is given.
      */
     importAttachments?: boolean;
+    /**
+     * Called after each item of the export is handled (attachments first, then content), so a caller
+     * running the import in the background can report how far it got. Never throws into the import.
+     */
+    onProgress?: (progress: { done: number; total: number }) => void;
     /** Allow `http://` attachment sources. OFF by default — a migration source that is not https is a downgrade. */
     allowHttp?: boolean;
     /** Allow downloads from the export's OWN site host when it is on a private network (core/wxr-media). */
@@ -798,7 +803,15 @@ async function importWxr(xml: string, options: ImportOptions): Promise<ImportSum
     // first body. Order is otherwise kept (a stable partition).
     const isAttachmentItem = (i: any) => (text(i['wp:post_type']) || 'post') === 'attachment';
     const itemsInOrder = [...parsed.items.filter(isAttachmentItem), ...parsed.items.filter((i: any) => !isAttachmentItem(i))];
+    const reportProgress = (done: number) => {
+        if (typeof options.onProgress !== 'function') return;
+        try { options.onProgress({ done, total: itemsInOrder.length }); } catch { /* a reporter never stops the import */ }
+    };
+    reportProgress(0);
+    let itemsDone = 0;
     for (const item of itemsInOrder) {
+        if (itemsDone > 0) reportProgress(itemsDone);
+        itemsDone++;
         const type = text(item['wp:post_type']) || 'post';
         // FOLDED ONTO THE WRITABLE SET before anything reads it — the trash skips below included, so
         // `Trash` is skipped like `trash` — because the row is later compared by the database under the
@@ -846,6 +859,9 @@ async function importWxr(xml: string, options: ImportOptions): Promise<ImportSum
         // --- attachments: a network fetch and an uploads write, both owned by core/wxr-media ---------
         if (type === 'attachment') {
             const creator = text(item['dc:creator']).trim();
+            // The next files download while this one is stored (attachments come first in itemsInOrder).
+            media.prefetchAhead(itemsInOrder.slice(itemsDone, itemsDone + 3)
+                .filter(isAttachmentItem).map((next: any) => text(next['wp:attachment_url']).trim()));
             const outcome = await media.importAttachment({
                 sourceId: oldId,
                 slug,
