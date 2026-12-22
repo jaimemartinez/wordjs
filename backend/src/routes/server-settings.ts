@@ -4,6 +4,7 @@
  *
  *   GET /system/server   the reverse-proxy trust and the log level, what is in force and where it comes from
  *   PUT /system/server   change them (re-authenticates: currentPassword), audited; the backend restarts itself
+ *   GET /system/server/logs   the backend's most recent log lines (core/recent-logs), interactive sessions only
  *
  * trustProxy decides which address a request is counted against — the login lockout, the rate limits and
  * the audit log all key on it — so a wrong value either lumps every visitor into the proxy's address or
@@ -117,6 +118,53 @@ function current() {
  *       403:
  *         description: Not an administrator, a wrong currentPassword, an API token or a session from another address
  */
+/**
+ * @swagger
+ * /system/server/logs:
+ *   get:
+ *     summary: The backend's most recent log lines
+ *     description: >-
+ *       The last lines this backend process emitted (a fixed in-memory ring, emptied at restart), after the
+ *       logger's own redaction and secret scrub, oldest first. Interactive sessions only (never an API
+ *       token); main site only, network administrators on a network. level is the lowest level to return
+ *       (debug, info, warn, error); q filters on the text; after returns only lines newer than that seq.
+ *     tags: [System]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: level
+ *         schema:
+ *           type: string
+ *           enum: [debug, info, warn, error]
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 1000
+ *       - in: query
+ *         name: after
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: "{ entries: [{ seq, time, level, msg, module, requestId, extra }], capacity, kept, since, lastSeq, logLevel }"
+ *       403:
+ *         description: Not an administrator, or an API token
+ */
+router.get('/logs', sessionOnly, (req: Request, res: Response) => {
+    res.set('Cache-Control', 'no-store');
+    const level = typeof req.query.level === 'string' && LOG_LEVELS.includes(req.query.level) ? req.query.level : 'debug';
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const result = require('../core/recent-logs').query({ minLevel: level, q, limit: Number(req.query.limit) || 200, after: Number(req.query.after) || 0 });
+    res.json({ ...result, logLevel: current().logLevel.inForce });
+});
+
 router.get('/', (req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store');
     res.json(current());
