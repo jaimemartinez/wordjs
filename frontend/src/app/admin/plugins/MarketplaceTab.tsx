@@ -285,6 +285,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
     const [srcList, setSrcList] = useState<string[]>([]);
     // Optional Ed25519 public key pinned per source (by the URL as listed); '' = none.
     const [srcKeys, setSrcKeys] = useState<Record<string, string>>({});
+    const [effectiveSrc, setEffectiveSrc] = useState<string[] | null>(null);
     const [defaultSrc, setDefaultSrc] = useState("");
     const [newSrc, setNewSrc] = useState("");
     const [savingSrc, setSavingSrc] = useState(false);
@@ -313,6 +314,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
         try {
             const s = await marketplaceApi.getSources();
             setDefaultSrc(s.default);
+            // With nothing saved, the catalog may really come from elsewhere (the legacy single source, a git
+            // checkout's own build): say so instead of letting the DEFAULT row read as the one in use.
+            const eff = s.usingDefault && Array.isArray(s.effective) && !(s.effective.length === 1 && s.effective[0] === s.default)
+                ? s.effective : null;
+            setEffectiveSrc(eff);
             const list = s.usingDefault ? [s.default] : s.configured;
             setSrcList(list);
             setSrcKeys(Object.fromEntries(list.map((u) => [u, marketplaceSourceKey(s.keys, u)])));
@@ -509,6 +515,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                     <p className="text-[11px] text-slate-500 mb-4 leading-relaxed">
                         {t("plugins.marketplace.sourcesHelp")} {t("plugins.marketplace.publicKeyHelp")}
                     </p>
+                    {effectiveSrc && (
+                        <p role="status" className="mb-4 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                            {fill(t("plugins.marketplace.sourcesEffective"), { source: effectiveSrc.map((u) => (u === "local" ? t("plugins.marketplace.sourcesEffectiveLocal") : u)).join(", ") })}
+                        </p>
+                    )}
                     <div className="space-y-2 mb-4">
                         {srcList.map((u, i) => {
                             const st = sourcesStatus.find((s) => normMarketplaceSource(s.url) === normMarketplaceSource(u));
