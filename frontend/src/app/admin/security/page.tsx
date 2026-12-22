@@ -44,15 +44,17 @@ export default function SecurityPage() {
                     {certsOffered && (<>
                     {/* SSL / HTTPS Settings Section */}
                     <div className="glass-panel rounded-3xl md:rounded-[40px] shadow-2xl overflow-hidden border-t-4 border-blue-500 transition-all hover:shadow-blue-900/10">
-                        <div className="px-8 py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
+                        <div className="px-4 sm:px-8 py-5 sm:py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
                             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-3">
                                 <i className="fa-solid fa-lock text-emerald-500 text-xl"></i>
                                 {t('security.ssl.title')}
                             </h2>
                         </div>
-                        <div className="p-8 md:p-10 space-y-8 bg-white/40">
+                        <div className="p-4 sm:p-8 md:p-10 space-y-8 bg-white/40">
 
-                            <div className="bg-blue-50/50 rounded-2xl border border-blue-100 p-8 shadow-inner">
+                            {/* On a phone the nested cards keep a slim padding: at 375 px two levels of p-8 left the certificate form
+                                a column half the screen wide (QA X1R-05). */}
+                            <div className="bg-blue-50/50 rounded-2xl border border-blue-100 p-4 sm:p-8 shadow-inner" data-cert-manager-card="">
                                 <div className="flex items-start gap-4 mb-6">
                                     <div className="bg-blue-100 text-blue-600 w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
                                         <i className="fa-solid fa-certificate"></i>
@@ -73,39 +75,39 @@ export default function SecurityPage() {
 
                     {/* Auto-Renewal (ACME) Section */}
                     <div id="ssl-auto-renewal" className="scroll-mt-24 glass-panel rounded-3xl md:rounded-[40px] shadow-2xl overflow-hidden border-t-4 border-amber-500 transition-all hover:shadow-amber-900/10">
-                        <div className="px-8 py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
+                        <div className="px-4 sm:px-8 py-5 sm:py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
                             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-3">
                                 <i className="fa-solid fa-arrows-rotate text-amber-500 text-xl"></i>
                                 {t('security.autoRenewal.title')}
                             </h2>
                         </div>
-                        <div className="p-8 md:p-10 bg-white/40">
+                        <div className="p-4 sm:p-8 md:p-10 bg-white/40">
                             <AutoRenewalPanel adminEmail={adminEmail} />
                         </div>
                     </div>
 
                     {/* Gateway Configuration */}
                     <div className="glass-panel rounded-3xl md:rounded-[40px] shadow-2xl overflow-hidden border-t-4 border-indigo-500 transition-all hover:shadow-indigo-900/10">
-                        <div className="px-8 py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
+                        <div className="px-4 sm:px-8 py-5 sm:py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
                             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-3">
                                 <i className="fa-solid fa-server text-indigo-500 text-xl"></i>
                                 {t('security.gateway.title')}
                             </h2>
                         </div>
-                        <div className="p-8 md:p-10 bg-white/40">
+                        <div className="p-4 sm:p-8 md:p-10 bg-white/40">
                             <GatewayConfigForm />
                         </div>
                     </div>
 
                     {/* Server: reverse-proxy trust and log level, from the panel instead of the config file */}
                     <div className="glass-panel rounded-[40px] shadow-2xl overflow-hidden border-t-4 border-sky-500 transition-all hover:shadow-sky-900/10">
-                        <div className="px-8 py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
+                        <div className="px-4 sm:px-8 py-5 sm:py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
                             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-3">
                                 <i className="fa-solid fa-network-wired text-sky-500 text-xl"></i>
                                 {t('server.title')}
                             </h2>
                         </div>
-                        <div className="p-8 md:p-10 bg-white/40">
+                        <div className="p-4 sm:p-8 md:p-10 bg-white/40">
                             <ServerSettingsPanel />
                         </div>
                     </div>
@@ -114,13 +116,13 @@ export default function SecurityPage() {
 
                     {/* Two-Factor Enforcement Policy */}
                     <div className="glass-panel rounded-3xl md:rounded-[40px] shadow-2xl overflow-hidden border-t-4 border-emerald-500 transition-all hover:shadow-emerald-900/10">
-                        <div className="px-8 py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
+                        <div className="px-4 sm:px-8 py-5 sm:py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
                             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-3">
                                 <i className="fa-solid fa-shield-halved text-emerald-500 text-xl"></i>
                                 {t('security.mfa.title')}
                             </h2>
                         </div>
-                        <div className="p-8 md:p-10 bg-white/40">
+                        <div className="p-4 sm:p-8 md:p-10 bg-white/40">
                             <MfaPolicyForm />
                         </div>
                     </div>
