@@ -602,4 +602,5 @@ export const VERSO_CHROME_STRINGS: Tri[] = [
     { es: "{n} coincidencias en {blocks} textos", en: "{n} matches in {blocks} texts", pt: "{n} ocorrências em {blocks} textos" },
     { es: "{n} reemplazos. Ctrl+Z los deshace todos.", en: "{n} replaced. Ctrl+Z undoes them all.", pt: "{n} substituições. Ctrl+Z desfaz todas." },
     { es: "Nada que reemplazar.", en: "Nothing to replace.", pt: "Nada para substituir." },
+    { es: "Bloqueado: pulsa para desbloquearlo", en: "Locked: click to unlock", pt: "Bloqueado: clique para desbloquear" },
 ];

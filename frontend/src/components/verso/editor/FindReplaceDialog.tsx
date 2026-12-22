@@ -9,6 +9,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import MSym from "@/components/editor/MSym";
+import { Checkbox, Input, UnstyledButton } from "@/components/ui";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
 import type { EditorHandle } from "@/lib/verso/store";
 import type { BlockRegistry } from "@/lib/verso/registry";
@@ -23,8 +24,6 @@ export interface FindReplaceDialogProps {
     frameDocument: Document | null;
 }
 
-const inputCls =
-    "w-full h-9 px-3 rounded-lg border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-lowest)] text-[13px] text-[var(--ed-on-surface)] outline-none focus:border-[var(--ed-primary)]";
 
 export default function FindReplaceDialog({ open, onClose, handle, registry, frameDocument }: FindReplaceDialogProps) {
     const { tr, trf } = useEditorTr();
@@ -87,27 +86,27 @@ export default function FindReplaceDialog({ open, onClose, handle, registry, fra
                     <MSym name="search" size={18} className="text-[var(--ed-primary)]" />
                     {tr("Buscar y reemplazar")}
                 </h2>
-                <button
+                <UnstyledButton
                     type="button"
                     onClick={onClose}
                     aria-label={tr("Cerrar")}
                     className="verso-icon-button w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container-high)]"
                 >
                     <MSym name="close" size={18} />
-                </button>
+                </UnstyledButton>
             </div>
             <div className="shrink-0 p-4 space-y-2 border-b border-[var(--ed-outline-variant)]">
-                <input
+                <Input
                     ref={findRef}
-                    className={inputCls}
+                    size="sm"
                     value={query}
                     onChange={(e) => { setQuery(e.target.value); setStatus(""); }}
                     placeholder={tr("Buscar en el texto de la página")}
                     aria-label={tr("Buscar")}
                     data-verso-find=""
                 />
-                <input
-                    className={inputCls}
+                <Input
+                    size="sm"
                     value={replacement}
                     onChange={(e) => setReplacement(e.target.value)}
                     placeholder={tr("Reemplazar por")}
@@ -116,34 +115,36 @@ export default function FindReplaceDialog({ open, onClose, handle, registry, fra
                     onKeyDown={(e) => { if (e.key === "Enter" && total > 0) replaceAll(); }}
                 />
                 <div className="flex items-center gap-4 text-[12px] text-[var(--ed-on-surface-variant)]">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" checked={!!opts.matchCase} onChange={() => toggle("matchCase")} />
-                        {tr("Mayúsculas y minúsculas")}
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" checked={!!opts.wholeWord} onChange={() => toggle("wholeWord")} />
-                        {tr("Palabra completa")}
-                    </label>
+                    <Checkbox
+                        checked={!!opts.matchCase}
+                        onChange={() => toggle("matchCase")}
+                        label={tr("Mayúsculas y minúsculas")}
+                    />
+                    <Checkbox
+                        checked={!!opts.wholeWord}
+                        onChange={() => toggle("wholeWord")}
+                        label={tr("Palabra completa")}
+                    />
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                     <span className="text-[12px] text-[var(--ed-on-surface-variant)]" aria-live="polite" data-verso-find-count="">
                         {query ? trf("{n} coincidencias en {blocks} textos", { n: total, blocks: hits.length }) : ""}
                     </span>
-                    <button
+                    <UnstyledButton
                         type="button"
                         disabled={total === 0}
                         onClick={replaceAll}
                         className="h-8 px-3 rounded-lg text-[12px] font-semibold bg-[var(--ed-primary)] text-[var(--ed-on-primary,#fff)] disabled:opacity-40"
                     >
                         {tr("Reemplazar todo")}
-                    </button>
+                    </UnstyledButton>
                 </div>
                 {status && <p className="text-[12px] text-[var(--ed-on-surface)]" role="status">{status}</p>}
             </div>
             <ul className="flex-1 min-h-0 overflow-y-auto custom-scrollbar divide-y divide-[var(--ed-outline-variant)]">
                 {hits.map((hit) => (
                     <li key={`${hit.nodeId}:${hit.path.join(".")}`} className="flex items-start gap-2 px-4 py-2.5">
-                        <button
+                        <UnstyledButton
                             type="button"
                             className="flex-1 min-w-0 text-left"
                             onClick={() => handle.select(hit.nodeId)}
@@ -154,14 +155,14 @@ export default function FindReplaceDialog({ open, onClose, handle, registry, fra
                                 {hit.count > 1 ? ` · ${hit.count}` : ""}
                             </span>
                             <span className="block text-[12px] text-[var(--ed-on-surface)] break-words">{hit.excerpt}</span>
-                        </button>
-                        <button
+                        </UnstyledButton>
+                        <UnstyledButton
                             type="button"
                             onClick={() => replaceOne(hit)}
                             className="shrink-0 h-7 px-2 rounded-md text-[11px] font-medium border border-[var(--ed-outline-variant)] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container-high)]"
                         >
                             {tr("Reemplazar")}
-                        </button>
+                        </UnstyledButton>
                     </li>
                 ))}
             </ul>
