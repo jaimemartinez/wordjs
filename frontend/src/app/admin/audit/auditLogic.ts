@@ -14,6 +14,7 @@
  *     `targetType` inesperado jamás elige clases de CSS ni estructura.
  */
 
+import { AUDIT_ACTION_LABELS } from "./auditActionLabels";
 import type { AuditEntry } from "@/lib/api";
 
 /* ------------------------------------------------------------------ */
@@ -37,21 +38,12 @@ export function formatAuditDate(value: string | null | undefined): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * Las acciones que HOY escribe el backend (grep de `recordAudit(` en backend/src): esta es la lista
+ * Las acciones que HOY escribe el backend (backend core/audit.ts AUDIT_ACTIONS): esta es la lista
  * blanca. La clave i18n solo se usa cuando la acción está aquí.
  */
-export const KNOWN_AUDIT_ACTIONS = [
-    "user.create",
-    "user.role_change",
-    "user.delete",
-    "settings.update",
-    "plugin.activate",
-    "plugin.deactivate",
-    "theme.activate",
-    "theme.mods.import",
-] as const;
+export const KNOWN_AUDIT_ACTIONS = Object.freeze(Object.keys(AUDIT_ACTION_LABELS.en)) as readonly string[];
 
-export type KnownAuditAction = (typeof KNOWN_AUDIT_ACTIONS)[number];
+export type KnownAuditAction = string;
 
 const KNOWN_ACTION_SET: ReadonlySet<string> = new Set(KNOWN_AUDIT_ACTIONS);
 
@@ -90,8 +82,19 @@ const ACTION_TONE: ReadonlyMap<string, AuditTone> = new Map<string, AuditTone>([
     ["theme.mods.import", "info"],
 ]);
 
+/** The rest by their last word, from a closed list (an unknown action stays neutral). */
+const VERB_TONE: ReadonlyMap<string, AuditTone> = new Map<string, AuditTone>([
+    ["delete", "danger"], ["uninstall", "danger"], ["failure", "danger"], ["denied", "danger"], ["create_refused", "danger"],
+    ["revoke", "warn"], ["disable", "warn"], ["remove", "warn"], ["trash", "warn"], ["spam", "warn"], ["restore", "warn"],
+    ["reset", "warn"], ["mfa_reset", "warn"], ["sessions_revoked", "warn"], ["discard_previous_data", "warn"], ["prune", "warn"],
+]);
+
 export function auditTone(action: unknown): AuditTone {
-    return (typeof action === "string" && ACTION_TONE.get(action)) || "neutral";
+    if (typeof action !== "string") return "neutral";
+    const exact = ACTION_TONE.get(action);
+    if (exact) return exact;
+    if (!isKnownAuditAction(action)) return "neutral";
+    return VERB_TONE.get(action.slice(action.lastIndexOf(".") + 1)) || "info";
 }
 
 /** Icono FontAwesome por tipo de objetivo. Mapa CERRADO con respaldo (mismo motivo que arriba). */
