@@ -1,6 +1,8 @@
 const httpProxy = require('http-proxy');
 const https = require('https');
 const http = require('http');
+const fs = require('fs');
+const tls = require('tls');
 
 // changeOrigin:true => upstream receives the TARGET's Host; xfwd:true preserves the original
 // client Host as X-Forwarded-Host (the backend's address gate reads x-forwarded-host first).
@@ -62,4 +64,63 @@ function upstreamAgents(creds) {
     };
 }
 
-module.exports = { createProxyServer, createUpstreamAgent, upstreamAgents, UPSTREAM_ROLES, httpKeepAliveAgent };
+/**
+ * Agents built from the cluster identity files ON DISK, rebuilt when those files appear or change.
+ *
+ * Building them once at start-up broke every fresh split install: the gateway starts before the node has
+ * its cluster certificate, so it had no client identity, and when the backend first restarted into
+ * mutual TLS (restoring a backup, turning the network on, switching engine) every proxied call was
+ * refused with CERTIFICATE_REQUIRED until somebody restarted the gateway by hand. A renewed certificate
+ * had the same problem. The files are checked at most every `checkEveryMs` (stat only); a set that does
+ * not load (a key and certificate that do not match yet, half-way through a write) keeps the previous
+ * agents and is tried again as soon as the files change once more.
+ *
+ * `build(creds)` makes the agents from {ca, key, cert}: upstreamAgents by default.
+ */
+function reloadingAgents({ caPath, keyPath, certPath }, opts = {}) {
+    const fsImpl = opts.fs || fs;
+    const build = typeof opts.build === 'function' ? opts.build : upstreamAgents;
+    const checkEveryMs = Number.isFinite(opts.checkEveryMs) ? opts.checkEveryMs : 2000;
+    const now = typeof opts.now === 'function' ? opts.now : Date.now;
+    let current = null;
+    let signature = null;
+    let checkedAt = -Infinity;
+    const stamp = () => {
+        try {
+            return [caPath, keyPath, certPath].map((p) => {
+                const st = fsImpl.statSync(p);
+                return `${st.mtimeMs}:${st.size}`;
+            }).join('|');
+        } catch {
+            return null; // a file is missing: keep what we have (nothing, before the node joins)
+        }
+    };
+    const refresh = () => {
+        checkedAt = now();
+        const sig = stamp();
+        if (sig === null || sig === signature) return;
+        signature = sig;
+        try {
+            const creds = {
+                ca: fsImpl.readFileSync(caPath),
+                key: fsImpl.readFileSync(keyPath),
+                cert: fsImpl.readFileSync(certPath),
+            };
+            // Throws when the key does not belong to the certificate (or a file is not PEM yet).
+            tls.createSecureContext(creds);
+            const previous = current;
+            current = build(creds);
+            if (typeof opts.onLoad === 'function') opts.onLoad(previous ? 'reloaded' : 'loaded');
+        } catch (e) {
+            if (typeof opts.onError === 'function') opts.onError(e);
+        }
+    };
+    return {
+        current() {
+            if (now() - checkedAt >= checkEveryMs) refresh();
+            return current;
+        },
+    };
+}
+
+module.exports = { createProxyServer, createUpstreamAgent, upstreamAgents, reloadingAgents, UPSTREAM_ROLES, httpKeepAliveAgent };
