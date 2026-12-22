@@ -423,6 +423,9 @@ test('resetting another account\'s second factor asks for confirmation', async (
 test('an administrator can sign another account out of every device, and revoke its API tokens', async () => {
     await policyOff();
     const victim = U.sub2;
+    // Earlier tests change sub2's password and role, which moves its security epoch (one-second
+    // resolution): a session minted in that same second is already refused. Start on a fresh second.
+    await new Promise((r) => setTimeout(r, 1100));
     // A session the victim (or whoever holds it) already has, and an API token.
     const stolen = cookieFor(sessionOf('sub2'));
     const { token } = await ApiToken.generate({ userId: victim.id, name: 'leaked', scopes: ['read'] });
