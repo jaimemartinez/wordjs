@@ -422,7 +422,7 @@ This is also the way to ship a **private** plugin that never goes through the Ma
       `<slug>/` root folder, leaving out the top-level `data/` folder, your working `node_modules/`,
       `.git`, OS junk files and symlinks; timestamps are fixed, so the same sources give the same ZIP;
     - runs the permission check and AST scan on exactly what goes into the ZIP, and refuses a ZIP the
-      upload would reject (over 10 MB, more than 5000 entries, or more than 200 MB unpacked); it
+      upload would reject (over 50 MB, more than 5000 entries, or more than 200 MB unpacked); it
       prints the sha256.
     **From the admin screen:** while the backend runs with `NODE_ENV=development` (`npm run dev`),
     every plugin card in `/admin/plugins` has a **Build & download ZIP** button that runs the same
