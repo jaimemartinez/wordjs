@@ -119,18 +119,40 @@ async function listGeneratedColumns(readAll, sourceDriverName) {
     return out;
 }
 
-// Order the copy so a table comes after every table it references (SQLite source: PRAGMA
-// foreign_key_list). The core schema declares no foreign keys, but a plugin's tables may, and a Postgres
-// target only lets a superuser switch FK checks off: for everyone else the order is what keeps every
-// INSERT valid. Cycles and references to tables outside the copy keep their listed order.
-async function orderByForeignKeys(tables, readAll, sourceIsSqlite) {
-    if (!sourceIsSqlite || typeof readAll !== 'function') return tables;
+// Order the copy so a table comes after every table it references. The references come from the
+// SQLite source (PRAGMA foreign_key_list) or, when the source has none to offer (a portable dump), from
+// a Postgres/MySQL database that holds the schema (`fk.readAll` + `fk.driver`, information_schema). The
+// core schema declares no foreign keys, but a plugin's tables may, and a Postgres target only lets a
+// superuser switch FK checks off: for everyone else the order is what keeps every INSERT valid, and its
+// reverse is what keeps a DELETE from cascading into a table already copied. Cycles and references to
+// tables outside the copy keep their listed order.
+async function foreignKeyEdges(tables, readAll, sourceIsSqlite, fk) {
     const deps = {};
-    for (const t of tables) {
-        let fks = [];
-        try { fks = await readAll(`PRAGMA foreign_key_list(${quoteIdent(t)})`); } catch (_) { fks = []; }
-        deps[t] = new Set((fks || []).map((f) => f && f.table).filter((r) => r && r !== t && tables.includes(r)));
+    for (const t of tables) deps[t] = new Set();
+    const add = (child, parent) => {
+        if (child && parent && child !== parent && deps[child] && tables.includes(parent)) deps[child].add(parent);
+    };
+    if (sourceIsSqlite && typeof readAll === 'function') {
+        for (const t of tables) {
+            let fks = [];
+            try { fks = await readAll(`PRAGMA foreign_key_list(${quoteIdent(t)})`); } catch (_) { fks = []; }
+            for (const f of fks || []) add(t, f && f.table);
+        }
+        return deps;
     }
+    if (fk && typeof fk.readAll === 'function' && (fk.driver === 'postgres' || fk.driver === 'mysql')) {
+        const sql = fk.driver === 'postgres'
+            ? "SELECT tc.table_name AS child, ccu.table_name AS parent FROM information_schema.table_constraints tc JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name AND ccu.constraint_schema = tc.constraint_schema WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = current_schema()"
+            : 'SELECT table_name AS child, referenced_table_name AS parent FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL';
+        let rows = [];
+        try { rows = await fk.readAll(sql); } catch (_) { rows = []; }
+        for (const r of rows || []) add(r && (r.child ?? r.CHILD), r && (r.parent ?? r.PARENT));
+    }
+    return deps;
+}
+
+async function orderByForeignKeys(tables, readAll, sourceIsSqlite, fk) {
+    const deps = await foreignKeyEdges(tables, readAll, sourceIsSqlite, fk);
     const out = [], seen = new Set(), visiting = new Set();
     const visit = (t) => {
         if (seen.has(t) || visiting.has(t)) return;
@@ -253,12 +275,18 @@ async function recreateTableOnTarget(table, ctx) {
 // table so the whole unit of work rolls back.
 async function copyTablesInto(tables, { sourceRead, targetTx, onProgress, generatedColumns }) {
     let totalRows = 0;
+    // Clear every table first, children before parents (the reverse of the copy order), and only then
+    // fill them, parents first. Clearing and filling table by table let a parent's DELETE cascade
+    // (ON DELETE CASCADE) into a child copied a moment earlier, which then failed the row count or, with
+    // the check passing on a stale count, lost the child's rows.
+    for (let i = tables.length - 1; i >= 0; i--) {
+        await targetTx.exec(`DELETE FROM ${quoteIdent(tables[i])}`);
+    }
     for (let i = 0; i < tables.length; i++) {
         const table = tables[i];
         const qt = quoteIdent(table);
         if (onProgress) onProgress(table, i, tables.length);
         const rows = await Promise.resolve(sourceRead.all(`SELECT * FROM ${qt}`));
-        await targetTx.exec(`DELETE FROM ${qt}`);
         const skip = (generatedColumns && generatedColumns[table]) || null;
         for (const row of rows) {
             if (skip) for (const c of skip) delete row[c];
@@ -284,7 +312,7 @@ async function copyTablesInto(tables, { sourceRead, targetTx, onProgress, genera
 // and fail-closed. Returns the total rows copied, or THROWS (the caller must then NOT switch config).
 async function copyAllTables(ctx) {
     const { nonCore, isAsyncTarget, isMysqlTarget, targetModule, targetWrapper, sourceRead, onProgress, generatedColumns } = ctx;
-    const tables = await orderByForeignKeys(ctx.tables, ctx.readAll, ctx.sourceIsSqlite);
+    const tables = await orderByForeignKeys(ctx.tables, ctx.readAll, ctx.sourceIsSqlite, ctx.foreignKeys);
 
     // 1. Recreate non-core (plugin / analytics / schema_migrations / notifications) tables on the target.
     for (const t of nonCore) {
