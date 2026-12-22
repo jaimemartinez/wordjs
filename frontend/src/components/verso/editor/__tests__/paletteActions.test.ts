@@ -359,6 +359,22 @@ describe("W35 — Guardar bloque como símbolo", () => {
         expect(handle.canUndo()).toBe(false);
     });
 
+    it("QA S1-R2-06: pregunta el nombre con el sugerido precargado; cancelar no guarda", async () => {
+        const registry = makeRegistry();
+        const handle = makeHandle(registry, [{ type: "Text", props: { id: "t-9", content: "x" } }]);
+        handle.select("t-9");
+        const create = vi.fn().mockResolvedValue({ id: 1 });
+        const askName = vi.fn().mockResolvedValueOnce("  Aviso de portada  ").mockResolvedValueOnce(null).mockResolvedValueOnce("   ");
+        const io = { create, labelOf: (t: string) => t, stamp: () => "09:15", askName };
+        expect(await saveSelectedAsSymbol(handle, io)).toBe("saved");
+        expect(askName).toHaveBeenCalledWith("Text · 09:15");
+        expect(create.mock.calls[0][0]).toBe("Aviso de portada");
+        expect(await saveSelectedAsSymbol(handle, io)).toBe("skipped");
+        expect(create).toHaveBeenCalledTimes(1);
+        expect(await saveSelectedAsSymbol(handle, io)).toBe("saved");
+        expect(create.mock.calls[1][0]).toBe("Text · 09:15");
+    });
+
     it("sin selección → skipped; seleccionar un Symbol → skipped (mismo guard del legacy); nunca llama a create", async () => {
         const registry = makeRegistry();
         const handle = makeHandle(registry, [{ type: "Symbol", props: { id: "sym-1", symbolId: 3 } }]);
