@@ -270,6 +270,8 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
     const [search, setSearch] = useState(initialSearch);
     const [category, setCategory] = useState<string>("all");
     const [installing, setInstalling] = useState<Record<string, boolean>>({});
+    // Where a background install is (download, install), for the button (QA 150).
+    const [installStep, setInstallStep] = useState<Record<string, string>>({});
     const [confirmEntry, setConfirmEntry] = useState<MarketplaceEntry | null>(null);
     // Adopt / reinstall dialog: the permissions are approved again (one box per token, ticked by default)
     // and, on a source change, keeping the plugin's data is the administrator's explicit choice.
@@ -285,6 +287,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
     const [srcList, setSrcList] = useState<string[]>([]);
     // Optional Ed25519 public key pinned per source (by the URL as listed); '' = none.
     const [srcKeys, setSrcKeys] = useState<Record<string, string>>({});
+    const [effectiveSrc, setEffectiveSrc] = useState<string[] | null>(null);
     const [defaultSrc, setDefaultSrc] = useState("");
     const [newSrc, setNewSrc] = useState("");
     const [savingSrc, setSavingSrc] = useState(false);
@@ -313,6 +316,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
         try {
             const s = await marketplaceApi.getSources();
             setDefaultSrc(s.default);
+            // With nothing saved, the catalog may really come from elsewhere (the legacy single source, a git
+            // checkout's own build): say so instead of letting the DEFAULT row read as the one in use.
+            const eff = s.usingDefault && Array.isArray(s.effective) && !(s.effective.length === 1 && s.effective[0] === s.default)
+                ? s.effective : null;
+            setEffectiveSrc(eff);
             const list = s.usingDefault ? [s.default] : s.configured;
             setSrcList(list);
             setSrcKeys(Object.fromEntries(list.map((u) => [u, marketplaceSourceKey(s.keys, u)])));
@@ -385,9 +393,10 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
         setConfirmEntry(null);
         setInstalling((m) => ({ ...m, [entry.id]: true }));
         const isUpdate = !!(entry.installed && entry.updateAvailable);
+        const onStep = (step: string) => setInstallStep((m) => (m[entry.id] === step ? m : { ...m, [entry.id]: step }));
         try {
             if (isUpdate) {
-                const res = await marketplaceApi.update(entry.id);
+                const res = await marketplaceApi.update(entry.id, onStep);
                 const newPerms = res.newPermissions || [];
                 addToast(
                     fill(t(newPerms.length ? "plugins.marketplace.updatedNewPerms" : "plugins.marketplace.updated"), { name: entry.name, version: entry.version, count: newPerms.length }),
@@ -395,7 +404,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                 );
                 setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, installedVersion: entry.version, updateAvailable: false, updatable: false } : e)));
             } else {
-                await marketplaceApi.install(entry.id, existingData);
+                await marketplaceApi.install(entry.id, existingData, onStep);
                 addToast(fill(t("plugins.marketplace.installed"), { name: entry.name }), "success");
                 setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, installed: true, installedVersion: e.version, updateAvailable: false } : e)));
             }
@@ -406,6 +415,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
             else addToast(e?.message || t(isUpdate ? "plugins.marketplace.updateFailed" : "plugins.marketplace.installFailed"), "error");
         } finally {
             setInstalling((m) => ({ ...m, [entry.id]: false }));
+            setInstallStep((m) => { const { [entry.id]: _done, ...rest } = m; void _done; return rest; });
         }
     };
 
@@ -509,6 +519,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                     <p className="text-[11px] text-slate-500 mb-4 leading-relaxed">
                         {t("plugins.marketplace.sourcesHelp")} {t("plugins.marketplace.publicKeyHelp")}
                     </p>
+                    {effectiveSrc && (
+                        <p role="status" className="mb-4 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                            {fill(t("plugins.marketplace.sourcesEffective"), { source: effectiveSrc.map((u) => (u === "local" ? t("plugins.marketplace.sourcesEffectiveLocal") : u)).join(", ") })}
+                        </p>
+                    )}
                     <div className="space-y-2 mb-4">
                         {srcList.map((u, i) => {
                             const st = sourcesStatus.find((s) => normMarketplaceSource(s.url) === normMarketplaceSource(u));
@@ -656,7 +671,10 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                 ) : (
                                     <Button onClick={() => setConfirmEntry(e)} disabled={busy} className="w-full justify-center shadow-lg shadow-gray-200/50">
                                         {busy ? (
-                                            <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            <span className="inline-flex items-center gap-2" role="status">
+                                                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                                                {installStep[e.id] ? t(`plugins.marketplace.step.${installStep[e.id]}`) : t("plugins.marketplace.step.queued")}
+                                            </span>
                                         ) : (
                                             <>
                                                 <FaDownload className="mr-2 text-xs" />

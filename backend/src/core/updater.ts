@@ -21,8 +21,9 @@
  * WHERE THE PANEL REFUSES, and says what to do instead:
  *   - a Docker image (the code is the image): pull the new tag;
  *   - a git checkout (a developer's tree): git pull;
- *   - split or separate mode: the gateway and frontend processes would keep the old code; each machine is
- *     updated with the CLI;
+ *   - separate mode, or a split install not run by the root `npm start` (scripts/start-split.js): the
+ *     gateway and frontend processes would keep the old code; each machine is updated with the CLI. Under
+ *     that supervisor all three run from this folder and restart onto the new code (scripts/update-follow.js);
  *   - an install whose files this process cannot write (the code belongs to root, say): run
  *     `sudo npx create-wordjs@latest upgrade` on the server — it gives the files back to the site's owner;
  *   - no supervisor that would bring the new version up and roll a broken one back (core/restart mode is
@@ -89,6 +90,8 @@ let probe = {
     writable: (p: string) => { try { fs.accessSync(p, fs.constants.W_OK); return true; } catch { return false; } },
     restartMode: () => require('./restart').restartMode(),
     embedded: () => process.env.WORDJS_EMBEDDED === '1',
+    /** Run by the root `npm start` on one machine (scripts/start-split.js). */
+    splitSupervised: () => process.env.WORDJS_SPLIT_SUPERVISOR === '1',
 };
 
 /**
@@ -118,8 +121,11 @@ function environment(): Environment {
         return { canUpdate: false, reason: 'source_checkout', how: 'This is a source checkout: update it with git pull and rebuild.', root };
     }
     // Split and separate mode: the gateway and the frontend are other processes (or machines) that would
-    // keep serving the old code. Each machine is updated with the CLI, which knows the layout.
-    if (!probe.embedded()) {
+    // keep serving the old code. Each machine is updated with the CLI, which knows the layout — except the
+    // one-machine split of the root `npm start` (scripts/start-split.js): all three run from this folder,
+    // the upgrade overlays all three, and the gateway and the frontend restart onto it by themselves
+    // (scripts/update-follow.js) while their supervisor starts them again.
+    if (!probe.embedded() && !probe.splitSupervised()) {
         return { canUpdate: false, reason: 'split_mode', how: `This install runs the gateway, backend and frontend as separate processes. Update each machine from a terminal: ${sudoCmd}, then restart its services.`, root };
     }
     if (!probe.exists(path.join(root, 'package.json')) || !probe.exists(path.join(root, 'backend', 'package.json')) || !probe.exists(cliPath(root))) {
