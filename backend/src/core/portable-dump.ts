@@ -154,6 +154,8 @@ async function restorePortableDump(srcPath: string, opts: { driver: string; db: 
         targetExec: (s: string) => db.exec(s),
         schemaByTable,
         readAll: async () => [],
+        // The dump carries no foreign keys; the live database holds them, so the copy order comes from it.
+        foreignKeys: { driver, readAll: (sql: string) => Promise.resolve(db.all(sql)) },
         sourceIsSqlite: false,
         sourceRead,
         generatedColumns: {},

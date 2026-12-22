@@ -146,6 +146,54 @@ test('engine switch: tables are copied after the tables they reference', async (
     db.close();
 });
 
+test('restore: a parent table\'s ON DELETE CASCADE no longer empties a child copied before it', async (t: any) => {
+    const db = nativeDb();
+    if (!db) return t.skip('better-sqlite3 unavailable');
+    db.exec(`PRAGMA foreign_keys = ON;
+             CREATE TABLE wjp_c_rooms (id INTEGER PRIMARY KEY, name TEXT);
+             CREATE TABLE wjp_c_beds (id INTEGER PRIMARY KEY, room_id INTEGER NOT NULL REFERENCES wjp_c_rooms(id) ON DELETE CASCADE);
+             INSERT INTO wjp_c_rooms VALUES (1, 'old');
+             INSERT INTO wjp_c_beds VALUES (9, 1);`);
+    // An async target shaped like the Postgres driver, on a database that really cascades. The FK
+    // switch is refused, as it is for an ordinary (non-superuser) Postgres role.
+    const tx: any = {
+        exec: async (s: string) => { if (/session_replication_role/.test(s)) throw new Error('permission denied'); db.exec(s); },
+        run: async (s: string, p: any[]) => db.prepare(s).run(...(p || [])),
+        get: async (s: string) => db.prepare(s).get(),
+    };
+    const targetModule = {
+        transaction: async (fn: any) => {
+            db.exec('BEGIN');
+            try { const r = await fn(tx); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+        },
+    };
+    const dump: Record<string, any[]> = {
+        wjp_c_rooms: [{ id: 1, name: 'Room 1' }, { id: 2, name: 'Room 2' }],
+        wjp_c_beds: [{ id: 1, room_id: 1 }, { id: 2, room_id: 1 }, { id: 3, room_id: 2 }],
+    };
+    await migration.copyAllTables({
+        // The dump lists tables alphabetically: the child comes first.
+        tables: ['wjp_c_beds', 'wjp_c_rooms'], nonCore: [], isAsyncTarget: true, isMysqlTarget: false, targetKind: 'postgres',
+        targetModule, targetExec: async () => {}, schemaByTable: {}, readAll: async () => [], sourceIsSqlite: false,
+        foreignKeys: { driver: 'postgres', readAll: async () => [{ child: 'wjp_c_beds', parent: 'wjp_c_rooms' }] },
+        sourceRead: { all: (sql: string) => (dump[/FROM\s+"([^"]+)"/.exec(sql)![1]] || []).map((r) => ({ ...r })) },
+        generatedColumns: {},
+    });
+    assert.deepStrictEqual(db.prepare('SELECT id, name FROM wjp_c_rooms ORDER BY id').all(), [{ id: 1, name: 'Room 1' }, { id: 2, name: 'Room 2' }]);
+    assert.deepStrictEqual(db.prepare('SELECT id, room_id FROM wjp_c_beds ORDER BY id').all(), [{ id: 1, room_id: 1 }, { id: 2, room_id: 1 }, { id: 3, room_id: 2 }]);
+    db.close();
+});
+
+test('restore: the copy order comes from the live database\'s foreign keys when the source has none', async () => {
+    const seen: string[] = [];
+    const ordered = await migration.orderByForeignKeys(['wjp_d_lines', 'wjp_d_orders', 'wjp_d_customers'], async () => [], false, {
+        driver: 'mysql',
+        readAll: async (sql: string) => { seen.push(sql); return [{ CHILD: 'wjp_d_lines', PARENT: 'wjp_d_orders' }, { child: 'wjp_d_orders', parent: 'wjp_d_customers' }, { child: 'other', parent: 'wjp_d_orders' }]; },
+    });
+    assert.deepStrictEqual(ordered, ['wjp_d_customers', 'wjp_d_orders', 'wjp_d_lines']);
+    assert.match(seen[0], /referenced_table_name/);
+});
+
 test('engine switch: generated columns of the source are left out of the copied rows', async () => {
     const tx: any = { rows: [] as any[], exec: async () => {}, run: async (_s: string, p: any[]) => { tx.rows.push(p); }, get: async () => ({ c: 1 }) };
     await migration.copyAllTables({
