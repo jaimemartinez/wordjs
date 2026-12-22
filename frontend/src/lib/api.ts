@@ -1028,6 +1028,8 @@ export interface MarketplaceEntry {
     compatible?: boolean;
     requiresWordjs?: string | null;
     minWordjs?: string | null;
+    /** This WordJS is ABOVE the version's range (an upper bound): a newer plugin build is needed, not a newer WordJS. */
+    coreTooNew?: boolean;
     currentWordjs?: string;
     /** Whether the catalog index this entry came from carried a verified Ed25519 signature. */
     catalogSignature?: MarketplaceSignature;

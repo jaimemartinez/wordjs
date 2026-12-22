@@ -113,7 +113,9 @@ added in Step 2 must point at exactly that path (§10.1). `id`, when present, mu
 > From the release that ships this check on, WordJS refuses to install or update a plugin whose range it
 > does not satisfy, with 409 `core_version_too_old` (Marketplace install, update and adopt, and ZIP upload),
 > and the Marketplace lists it as *Requires WordJS ≥ X — update WordJS first* with no install button. A
-> malformed range is refused at upload. **Older WordJS releases ignore the field**, so it protects sites
+> range with an upper bound (`^2.10.0`, `>=2.0.0 <2.5.0`) that this WordJS is already past is refused with
+> 409 `core_version_too_new` instead, and listed as *only for WordJS <range>*: updating WordJS cannot help,
+> a build of the plugin for this WordJS can. A malformed range is refused at upload. **Older WordJS releases ignore the field**, so it protects sites
 > from this release on. `npm run build:marketplace` (`build-plugin.js`) refuses a plugin that imports a host
 > module newer than the version it declares — the table is `HOST_MODULE_SINCE` in
 > `backend/scripts/build-plugin.js` (`components/ui/DatePicker` → 2.10.0); add every host module you expose

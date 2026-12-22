@@ -559,7 +559,7 @@ async function getCatalog(refresh = false): Promise<{ merged: any[]; sources: an
  *                         description: For an installed plugin with a newer version, how it can take it - update (same source, POST /marketplace/update), adopt (no recorded origin and the official catalog, POST /marketplace/adopt with mode adopt) or reinstall (a different source, POST /marketplace/adopt with mode reinstall). Null otherwise.
  *                       compatible:
  *                         type: boolean
- *                         description: Whether this install's WordJS satisfies the entry's requires.wordjs range (true when the entry declares none). An incompatible entry is refused by install, update and adopt with 409 core_version_too_old.
+ *                         description: Whether this install's WordJS satisfies the entry's requires.wordjs range (true when the entry declares none). An incompatible entry is refused by install, update and adopt with 409 core_version_too_old (core_version_too_new when this install is above a range with an upper bound).
  *                       requiresWordjs:
  *                         type: string
  *                         nullable: true
@@ -568,6 +568,9 @@ async function getCatalog(refresh = false): Promise<{ merged: any[]; sources: an
  *                         type: string
  *                         nullable: true
  *                         description: The lowest WordJS version that range admits, or null.
+ *                       coreTooNew:
+ *                         type: boolean
+ *                         description: This install is above the entry's range (an upper bound); install and update are refused with 409 core_version_too_new, and updating WordJS does not help.
  *                       currentWordjs:
  *                         type: string
  *                         description: This install's WordJS version.
@@ -626,6 +629,7 @@ router.get('/catalog', authenticate, isAdmin, asyncHandler(async (req: Request, 
                 compatible: core.compatible,
                 requiresWordjs: core.requires,
                 minWordjs: core.minimum,
+                coreTooNew: core.tooNew,
                 currentWordjs: core.current,
             };
         });
