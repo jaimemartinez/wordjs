@@ -294,6 +294,50 @@ describe('routes and the real senders', () => {
         assert.ok(sent[0].html.includes('<!DOCTYPE html>') && sent[0].text);
     });
 
+    it('"send a test" says what the mail server did: delivered, waiting in its queue, or refused', async () => {
+        const provider = require('../core/mail-provider');
+        const original = (global as any).wordjs_send_mail;
+        const post = () => request(app).post('/api/v1/email-templates/comments.moderation/test').set('Authorization', asUser(adminId)).send({ lang: 'en' });
+        try {
+            // The fixture provider answers { queued: true }: accepted, not delivered yet.
+            const queued = await post();
+            assert.strictEqual(queued.status, 200, JSON.stringify(queued.body));
+            assert.strictEqual(queued.body.sent, false);
+            assert.strictEqual(queued.body.queued, true);
+
+            const deliver = (m: any) => ({ success: true, delivered: [m.to], failed: [] });
+            (global as any).wordjs_send_mail = deliver;
+            provider.setMailProvider(deliver, 'test-mailer');
+            const ok = await post();
+            assert.strictEqual(ok.status, 200);
+            assert.strictEqual(ok.body.sent, true);
+            assert.strictEqual(ok.body.queued, false);
+
+            // mail-server resolves (never rejects) when every recipient failed: that is not "sent".
+            const refuse = (m: any) => ({ success: false, delivered: [], failed: [{ recipient: m.to, error: '550 5.1.1 no such user', permanent: true }] });
+            (global as any).wordjs_send_mail = refuse;
+            provider.setMailProvider(refuse, 'test-mailer');
+            const bad = await post();
+            assert.strictEqual(bad.status, 502, JSON.stringify(bad.body));
+            assert.match(JSON.stringify(bad.body), /550 5\.1\.1 no such user/);
+        } finally {
+            (global as any).wordjs_send_mail = original;
+            provider.setMailProvider(original, 'test-mailer');
+        }
+    });
+
+    it('deliveryOutcome reads a provider\'s answer', () => {
+        const { deliveryOutcome } = require('../core/mail-provider');
+        assert.deepStrictEqual(deliveryOutcome(undefined), { state: 'delivered' });
+        assert.deepStrictEqual(deliveryOutcome({ success: true, delivered: ['a@x.org'], failed: [] }), { state: 'delivered' });
+        assert.deepStrictEqual(deliveryOutcome({ success: true, pending: true, delivered: [], failed: [] }), { state: 'queued' });
+        assert.deepStrictEqual(deliveryOutcome({ success: true, queued: true, delivered: [], failed: [], waiting: 1 }), { state: 'queued' });
+        assert.deepStrictEqual(deliveryOutcome({ success: false, delivered: ['a@x.org'], failed: [{ error: 'x' }] }), { state: 'delivered' }, 'someone got it');
+        assert.strictEqual(deliveryOutcome({ success: false, delivered: [], failed: [{ error: 'timeout' }] }).state, 'failed');
+        assert.strictEqual(deliveryOutcome({ success: false }).state, 'failed');
+        assert.strictEqual(deliveryOutcome({ failed: [{ error: 'e'.repeat(1000) }] }).reason!.length, 300);
+    });
+
     it('the real reset mail uses the edited words, the reader\'s language and the system\'s link', async () => {
         sent.length = 0;
         const res = await request(app).post('/api/v1/auth/forgot-password').set('Cookie', 'wordjs-lang=es').send({ login: 'mailadmin' });
