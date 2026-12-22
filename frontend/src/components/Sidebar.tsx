@@ -107,6 +107,12 @@ export default function Sidebar({ isOpen, onClose, isCollapsed = false }: Sideba
     // sidebar offers (a plugin team member's plugin screen) — never a page the route guard would refuse.
     const homeHref = firstAllowedAdminPath(user, pluginMenus as unknown as AdminMenuItem[]);
 
+    const showTip = (el: HTMLElement, item: SidebarMenuItem) => {
+        if (!isCollapsed) return;
+        const rect = el.getBoundingClientRect();
+        setHoveredItem({ label: String(menuLabel(item)), top: rect.top + (rect.height / 2) });
+    };
+
     const renderMenuItem = (item: SidebarMenuItem) => {
         const itemUrl = new URL(item.href, 'http://localhost'); // Dummy base for URL parsing
         const itemType = itemUrl.searchParams.get('type');
@@ -118,19 +124,20 @@ export default function Sidebar({ isOpen, onClose, isCollapsed = false }: Sideba
             <div
                 key={item.href}
                 className="w-full relative px-2"
-                onMouseEnter={(e) => {
-                    if (isCollapsed) {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const labelText = String(menuLabel(item));
-                        setHoveredItem({ label: labelText, top: rect.top + (rect.height / 2) });
-                    }
-                }}
+                onMouseEnter={(e) => showTip(e.currentTarget, item)}
                 onMouseLeave={() => setHoveredItem(null)}
+                // The same tooltip for a keyboard user: focus reaches the link, not the mouse.
+                onFocus={(e) => showTip(e.currentTarget, item)}
+                onBlur={() => setHoveredItem(null)}
             >
                 <SmartLink
                     href={item.href}
                     onClick={() => onClose()} // Close on navigation (mobile)
                     title={undefined} // Remove title to prevent native tooltip
+                    // Collapsed, the visible label is display:none, which also removes it from the
+                    // accessibility tree: the icon-only link needs its name spelled out.
+                    aria-label={isCollapsed ? String(menuLabel(item)) : undefined}
+                    aria-current={isActive ? "page" : undefined}
                     className={`flex items-center gap-4 rounded-[20px] transition-all duration-300 group relative pointer-events-auto overflow-hidden
                     ${isActive
                             ? (isCollapsed ? "lg:bg-gradient-to-br lg:from-blue-600 lg:to-blue-500 lg:text-white lg:shadow-lg lg:shadow-blue-500/30 bg-blue-600/10 text-blue-400 font-bold" : "bg-gradient-to-br from-blue-600 to-blue-500 text-white font-bold shadow-lg shadow-blue-500/20")
@@ -143,7 +150,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed = false }: Sideba
                         <div className={`absolute -left-[4px] bottom-3 top-3 w-1.5 bg-blue-300 rounded-r-full shadow-[0_0_15px_rgba(255,255,255,0.5)] ${isCollapsed ? "lg:hidden block" : "hidden"}`}></div>
                     )}
 
-                    <i className={`fa-solid ${item.icon} transition-all duration-300 group-hover:scale-110 ${isCollapsed ? 'lg:text-lg w-5 text-center text-sm' : 'w-5 text-center text-sm'} ${isActive ? 'text-white' : 'text-gray-500 group-hover:text-white'}`}></i>
+                    <i aria-hidden="true" className={`fa-solid ${item.icon} transition-all duration-300 group-hover:scale-110 ${isCollapsed ? 'lg:text-lg w-5 text-center text-sm' : 'w-5 text-center text-sm'} ${isActive ? 'text-white' : 'text-gray-500 group-hover:text-white'}`}></i>
 
                     <span className={`text-sm font-medium tracking-wide truncate transition-all duration-300 opacity-100 translate-x-0 ${isCollapsed ? "lg:hidden block" : "block"}`}>
                         {typeof item.label === 'string' || typeof item.label === 'number'
