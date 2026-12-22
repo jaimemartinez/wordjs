@@ -1923,6 +1923,39 @@ function pluginHeaderAllowed(name: string): boolean {
     return PLUGIN_RESPONSE_HEADERS.has(lower) || (lower.startsWith('x-') && !HOST_X_HEADER_RE.test(lower));
 }
 
+// A route reply whose body is bytes (res.send(buffer) in the isolate: a webmail attachment, an export)
+// is sent as those bytes, never through res.json (which turned a Buffer into {"type":"Buffer","data":[…]}).
+// It is always a DOWNLOAD: Content-Disposition is forced to `attachment` (the plugin's own value is kept
+// only when it already says attachment), nosniff and a sandbox CSP stop a browser from rendering it, and
+// the Content-Type is the plugin's only when it is a plain `type/subtype` token that a browser does not
+// execute, otherwise application/octet-stream. A plugin therefore cannot use this to serve HTML or script on the API origin.
+const SAFE_MIME_RE = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$/;
+// Types a browser would run as a document or script even from a download: always octet-stream.
+const ACTIVE_MIME_RE = /^(?:text\/(?:html|xml|javascript|ecmascript|xsl)|application\/(?:xhtml\+xml|xml|javascript|ecmascript|x-javascript)|image\/svg\+xml|multipart\/x-mixed-replace)$|\+xml$/i;
+function pluginBytesReply(res: any, status: number, bytes: Uint8Array, headers: any): void {
+    let type = 'application/octet-stream';
+    let disposition = 'attachment';
+    if (headers && typeof headers === 'object') {
+        for (const [k, v] of Object.entries(headers)) {
+            if (typeof v !== 'string') continue;
+            const lower = k.toLowerCase();
+            if (lower === 'content-type') {
+                const bare = v.split(';')[0].trim();
+                if (SAFE_MIME_RE.test(bare) && !ACTIVE_MIME_RE.test(bare)) type = bare;
+            } else if (lower === 'content-disposition') {
+                if (/^attachment(?:\s*;|$)/i.test(v) && !/[\r\n]/.test(v) && v.length <= 1024) disposition = v;
+            }
+        }
+    }
+    res.setHeader('Content-Type', type);
+    res.setHeader('Content-Disposition', disposition);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+    if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'private, no-store');
+    res.status(status || 200);
+    res.end(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+}
+
 function callApi(api: any, method: string, args: any[]) {
     if (!ALLOWED_BRIDGE_METHODS.has(String(method))) throw new Error(`Bridge method not permitted via call: ${method}`);
     const parts = String(method).split('.');
@@ -3398,6 +3431,10 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
                         }
                         // Replay cookies the isolate set/cleared on the real response.
                         applyRouteCookies(r.cookies);
+                        if (r.body instanceof Uint8Array) {
+                            pluginBytesReply(res, r.status, r.body, r.headers);
+                            return;
+                        }
                         res.status(r.status || 200);
                         if (r.body === undefined) res.end(); else res.json(r.body);
                     } catch (e: any) {
@@ -3885,7 +3922,7 @@ async function reloadIsolatedPlugin(slug: string): Promise<any> {
     return result;
 }
 
-module.exports = { _pluginHeaderAllowed: pluginHeaderAllowed,
+module.exports = { _pluginHeaderAllowed: pluginHeaderAllowed, _pluginBytesReply: pluginBytesReply,
     loadIsolatedPlugin, unloadIsolatedPlugin, reloadIsolatedPlugin,
     isIsolated: (slug: string) => isolates.has(isolateKey(slug)),
     // The policy fingerprint the RUNNING child of `slug` was spawned with (undefined when none is running).
