@@ -102,16 +102,16 @@ describe("useModal().confirm() — in the admin's language", () => {
 describe("useModal().alert() — in the admin's language", () => {
     it("«Aceptar» and a localized default title in Spanish, «OK» / «Alert» in English", () => {
         const es = renderAsked((modal) => { void modal.alert("Guardado"); });
-        expect(buttonsOf(es)).toEqual(["Cancelar", "Aceptar"]);
+        expect(buttonsOf(es)).toEqual(["Aceptar"]);
         expect(titleOf(es)).toBe("Aviso");
         storedLanguage("en");
         const en = renderAsked((modal) => { void modal.alert("Saved"); });
-        expect(buttonsOf(en)).toEqual(["Cancel", "OK"]);
+        expect(buttonsOf(en)).toEqual(["OK"]);
         expect(titleOf(en)).toBe("Alert");
     });
 
     it("accepts a custom label as a 3rd argument", () => {
-        expect(buttonsOf(renderAsked((modal) => { void modal.alert("m", "t", { confirmText: "Entendido" }); }))).toEqual(["Cancelar", "Entendido"]);
+        expect(buttonsOf(renderAsked((modal) => { void modal.alert("m", "t", { confirmText: "Entendido" }); }))).toEqual(["Entendido"]);
     });
 });
 
@@ -208,7 +208,7 @@ describe("the stored language never breaks the dialog", () => {
         expect(getStoredLanguage()).toBe("es");
         storedLanguage(new Error("SecurityError: storage is disabled"));
         expect(getStoredLanguage()).toBe("es");
-        expect(buttonsOf(renderAsked((modal) => { void modal.alert("m"); }))).toEqual(["Cancelar", "Aceptar"]);
+        expect(buttonsOf(renderAsked((modal) => { void modal.alert("m"); }))).toEqual(["Aceptar"]);
     });
 
     it("every dialog key exists, non-empty, in es, en and pt", () => {
@@ -218,5 +218,21 @@ describe("the stored language never breaks the dialog", () => {
             expect(Object.keys(translations[lang]).filter((k) => k.startsWith("dialog.")).sort(), lang).toEqual([...keys].sort());
             for (const key of keys) expect(translations[lang][key], `${lang} ${key}`).toBeTruthy();
         }
+    });
+});
+
+// QA X2R-02: an informative notice (alert) offered "Cancel" and "OK" for nothing to cancel.
+import { describe as describeAlert, it as itAlert, expect as expectAlert } from "vitest";
+import { renderToStaticMarkup as renderAlert } from "react-dom/server";
+import ConfirmationModalForAlert from "@/components/ConfirmationModal";
+describeAlert("an alert has one button", () => {
+    itAlert("hideCancel drops the cancel button, and the host dialog sets it for alerts", () => {
+        const one = renderAlert(<ConfirmationModalForAlert isOpen onClose={() => {}} onConfirm={() => {}} title="Notice" message="m" confirmText="OK" cancelText="Cancel" hideCancel />);
+        expectAlert(one).toContain("OK");
+        expectAlert(one).not.toContain("Cancel");
+        const two = renderAlert(<ConfirmationModalForAlert isOpen onClose={() => {}} onConfirm={() => {}} title="Q" message="m" confirmText="OK" cancelText="Cancel" />);
+        expectAlert(two).toContain("Cancel");
+        const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "ModalContext.tsx"), "utf8");
+        expectAlert(src).toMatch(/hideCancel=\{request\?\.type === "alert"\}/);
     });
 });
