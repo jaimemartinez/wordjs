@@ -824,6 +824,13 @@ export const usersApi = {
      */
     revokeSessions: (currentPassword: string) =>
         apiPost<{ signedOut: boolean }>("/users/me/sessions/revoke", { currentPassword }),
+    /**
+     * An administrator signs ANOTHER account out of every device (POST /users/:id/sessions/revoke):
+     * edit_users, never yourself, an administrator for a privileged account, with the caller's step-up.
+     * `tokens` also revokes the account's API tokens.
+     */
+    revokeSessionsFor: (userId: number, opts: { tokens?: boolean; currentPassword?: string; mfaCode?: string } = {}) =>
+        apiPost<{ signedOut: boolean; id: number; tokensRevoked: number }>(`/users/${userId}/sessions/revoke`, opts),
     /** Profile picture: re-encoded server-side to a 256×256 WebP. Answers the updated user. */
     uploadAvatar: (file: File) => {
         const form = new FormData();
@@ -1848,7 +1855,7 @@ export const emailTemplatesApi = {
     preview: (id: string, lang: EmailLang, draft?: Partial<EmailTemplateText>, layout?: Partial<EmailLayoutSettings>) =>
         apiPost<EmailRendered>(`/email-templates/${encodeURIComponent(id)}/preview`, { lang, draft, layout }),
     test: (id: string, lang: EmailLang, draft?: Partial<EmailTemplateText>) =>
-        apiPost<{ sent: boolean; to: string }>(`/email-templates/${encodeURIComponent(id)}/test`, { lang, draft }),
+        apiPost<{ sent: boolean; queued?: boolean; to: string }>(`/email-templates/${encodeURIComponent(id)}/test`, { lang, draft }),
     saveLayout: (layout: EmailLayoutSettings) => apiPut<EmailLayoutSettings>("/email-templates/layout", layout),
 };
 
