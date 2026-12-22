@@ -87,7 +87,9 @@
   "overrides": {
     "nodemailer": "$nodemailer",
     "deepmerge-ts": "^8.0.0",
-    "fast-uri": "^3.1.8"
+    "fast-uri": "^3.1.8",
+    "htmlparser2": "$htmlparser2",
+    "domutils": "^4.1.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

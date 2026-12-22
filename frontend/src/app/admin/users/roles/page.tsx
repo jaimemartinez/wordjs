@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
-import { PageHeader, Button } from "@/components/ui";
+import { PageHeader, Button, UnstyledButton } from "@/components/ui";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
 import { plural } from "@/lib/i18n";
 // A role a plugin declared is shown as that plugin's, read-only (backend core/plugin-roles.ts).
@@ -154,30 +154,42 @@ export default function RolesPage() {
                 {/* Roles List */}
                 <div className="lg:col-span-1 space-y-4">
                     {Object.entries(roles).map(([slug, role]) => (
+                        // The card is a plain box; the role's NAME is the button (stretched over the card with
+                        // ::after, so a click anywhere still opens it). A div with onClick was reachable by mouse
+                        // only: Tab went straight past every role.
                         <div
                             key={slug}
-                            onClick={() => handleEdit(slug, role)}
-                            className={`p-4 rounded-2xl border transition-all cursor-pointer group ${editingSlug === slug
+                            className={`relative p-4 rounded-2xl border transition-all cursor-pointer group focus-within:ring-2 focus-within:ring-blue-500 ${editingSlug === slug
                                 ? "bg-white border-blue-500 shadow-xl shadow-blue-500/10 ring-1 ring-blue-500"
                                 : "bg-white border-gray-100 hover:border-blue-200 hover:shadow-lg"
                                 }`}
                         >
                             <div className="flex justify-between items-start">
                                 <div>
-                                    <h3 className="font-bold text-gray-900 capitalize">{role.name}</h3>
+                                    <h3 className="font-bold text-gray-900 capitalize">
+                                        <UnstyledButton
+                                            type="button"
+                                            onClick={() => handleEdit(slug, role)}
+                                            aria-expanded={editingSlug === slug}
+                                            className="text-left capitalize font-bold focus:outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+                                        >
+                                            {role.name}
+                                        </UnstyledButton>
+                                    </h3>
                                     <p className="text-xs text-gray-400 mt-1 uppercase tracking-widest font-black leading-none">{slug}</p>
                                     <PluginRoleBadges role={role} t={t} />
                                 </div>
                                 {/* A plugin's role goes away with its plugin: no delete while it is installed. The button
                                     is visible on screens without hover (phones) and revealed on hover elsewhere. */}
                                 {canDeleteRole(role, slug) && (
-                                <div className="flex gap-2 opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" data-role-actions={slug}>
+                                <div className="relative z-10 flex gap-2 opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" data-role-actions={slug}>
                                     <button
                                         onClick={(e) => { e.stopPropagation(); handleDelete(slug); }}
                                         className="text-gray-400 hover:text-red-500 p-1"
                                         title={t('roles.deleteRole')}
+                                        aria-label={`${t('roles.deleteRole')}: ${role.name}`}
                                     >
-                                        <i className="fa-solid fa-trash-can text-sm"></i>
+                                        <i aria-hidden="true" className="fa-solid fa-trash-can text-sm"></i>
                                     </button>
                                 </div>
                                 )}

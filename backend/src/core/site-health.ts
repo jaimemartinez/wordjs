@@ -328,6 +328,11 @@ async function checkEdge(): Promise<HealthCheck[]> {
         out.push(info.sslEnabled === servesHttps
             ? { id: 'security.edge', group: 'security', status: 'ok', title: 'Gateway protocol', message: `The gateway serves ${servesHttps ? 'HTTPS' : 'plain HTTP'}, as configured.` }
             : { id: 'security.edge', group: 'security', status: 'warn', title: 'Gateway protocol', message: info.sslEnabled ? 'HTTPS is switched on, but the gateway serves plain HTTP: it has no certificate to serve.' : 'HTTPS is switched off, but the gateway still serves HTTPS.', fix: { href: '/admin/security', label: 'Security' } });
+        // The main address against what that listener really serves (QA X1R-01).
+        try {
+            const problem = require('./site-address').mainAddressServingProblem(require('./site-address').canonicalOrigin(), info);
+            if (problem) out.push({ id: 'security.mainAddress', group: 'security', status: 'fail', title: 'Main address', message: problem.message, fix: { href: '/admin/settings/site-address', label: 'Site address' } });
+        } catch { /* no main address yet */ }
     }
     let nodes: any[] | null = null;
     try {
