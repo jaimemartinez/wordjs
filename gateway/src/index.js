@@ -324,6 +324,12 @@ function applyAcmeHttpListener() {
 }
 
 if (cluster.isPrimary) {
+    // A one-machine split install updated from Admin → Updates: restart onto the new code once it is in
+    // place (scripts/update-follow.js; only under scripts/start-split.js, which restarts this process).
+    try {
+        const follow = path.join(__dirname, '..', '..', 'scripts', 'update-follow.js');
+        if (fs.existsSync(follow)) require(follow).followUpdates({ root: path.join(__dirname, '..', '..'), name: 'gateway' });
+    } catch (e) { logger.warn(`[Gateway] could not follow panel updates: ${e && e.message}`); }
     const numCPUs = os.cpus().length;
     logger.info(`[Gateway] Starting on port ${FINAL_PORT}...`);
     logger.info(`[Gateway] ${runtimeSettings.trustProxyBootLine(TRUST_PROXY)}`);
