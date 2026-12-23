@@ -7,6 +7,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **The install wizard uses the admin's form kit.** Its fields, checkboxes and buttons come from `@/components/ui`:
+  the address, the email and the password confirmation announce their errors on the field itself
+  (`aria-invalid`, tied message), help is tied to each field, and the busy steps show the kit's pending state.
 - **The block settings' buttons and the chrome editor's widget-area picker use the admin's form kit.** The
   appearance, animation, CSS, link and visibility fields and the motion preview take their buttons from
   `@/components/ui` (always `type="button"`, the kit's focus ring), and the widget-area choice is the kit's select.
@@ -14,6 +17,17 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   selects, colour fields, checkboxes, file choosers and buttons come from `@/components/ui`, with labels and
   help tied to each field. Icon-only actions have names, busy actions show the kit's pending state, and the
   Installed/Marketplace tabs say which one is on.
+- **The media library, its folders and the image editor use the admin's form kit.** The file details fields, the
+  search and filters, the folder dialogs, the crop ratio and final width, the private-file boxes and the file
+  chooser come from `@/components/ui`, with labels and help tied to each field; close buttons have names.
+- **Users, roles and menus use the admin's form kit.** The user forms, the bulk bar, the delete dialog, the role
+  editor and the menu editor take their fields, selects, checkboxes, switches and buttons from `@/components/ui`,
+  with labels and help tied to each field. A role's capability boxes are real checkboxes a keyboard can reach
+  (they were hidden), and a menu item's label field is now named. The `user_form_email_input_props` filter still
+  works: a `className` a plugin returns is added to the kit field's own.
+- **Settings and My account use the admin's form kit.** Their fields, switches, checkboxes and buttons, the Redis
+  server panel and the motion settings come from `@/components/ui`, with labels and help tied to each field and
+  the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend

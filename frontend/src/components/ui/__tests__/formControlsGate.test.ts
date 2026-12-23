@@ -85,7 +85,7 @@ describe("the scope", () => {
         expect(files).toContain("src/app/admin/**/*.{tsx,jsx}");
         expect(ignores).toContain("src/components/ui/**/*.{tsx,jsx}");
         for (const f of Object.keys(allow)) expect(ignores).toContain(`src/${f.replace(/[[\]]/g, "[$&]")}`);
-        // users/[id]: brackets matched literally, not as a character class
-        expect(ignores).toContain("src/app/admin/users/[[]id[]]/page.tsx");
+        // A dynamic route (users/[id]): brackets matched literally, not as a character class.
+        expect(eslintGlobs({ "app/admin/users/[id]/page.tsx": 1 }).ignores).toContain("src/app/admin/users/[[]id[]]/page.tsx");
     });
 });

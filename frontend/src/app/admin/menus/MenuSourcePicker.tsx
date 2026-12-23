@@ -7,6 +7,7 @@
  */
 import { useId, useMemo, useState } from "react";
 import { useI18n } from "@/contexts/I18nContext";
+import { Button, Checkbox, Input } from "@/components/ui";
 
 export interface MenuSourceEntry {
     key: string;
@@ -58,22 +59,18 @@ export default function MenuSourcePicker({ title, icon, entries, disabled, onAdd
             ) : (
                 <div className="space-y-3">
                     {entries.length > 8 && (
-                        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("menus.filter")}
-                            aria-label={`${title}: ${t("menus.filter")}`}
-                            className="w-full min-h-11 px-3 rounded-xl border-2 border-gray-100 bg-gray-50/30 text-sm" />
+                        <Input type="search" size="sm" icon="fa-magnifying-glass" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("menus.filter")}
+                            aria-label={`${title}: ${t("menus.filter")}`} />
                     )}
                     <div role="group" aria-labelledby={`${id}-title`} className="max-h-48 overflow-y-auto custom-scrollbar border-2 border-gray-100 rounded-xl bg-gray-50/30 p-2">
                         {shown.map((entry) => (
-                            <label key={entry.key} className="flex items-center gap-3 p-2.5 min-h-11 hover:bg-white hover:shadow-sm rounded-lg cursor-pointer transition-all">
-                                <input type="checkbox" checked={checked.has(entry.key)} onChange={() => toggle(entry.key)} className="h-4 w-4 shrink-0" />
-                                <span className="text-sm font-medium text-gray-700 truncate">{entry.title}</span>
-                            </label>
+                            <Checkbox key={entry.key} label={entry.title} checked={checked.has(entry.key)} onChange={() => toggle(entry.key)}
+                                containerClassName="p-2.5 hover:bg-white hover:shadow-sm rounded-lg transition-all" />
                         ))}
                     </div>
-                    <button type="button" onClick={add} disabled={disabled || busy || checked.size === 0}
-                        className="w-full py-3 bg-white border-2 border-gray-100 hover:border-indigo-500 hover:text-indigo-600 text-gray-600 rounded-xl transition-all text-sm font-black uppercase tracking-widest disabled:opacity-50">
+                    <Button variant="secondary" className="w-full" onClick={add} disabled={disabled || busy || checked.size === 0} pending={busy}>
                         {checked.size > 1 ? t("menus.addSelected").replace("{n}", String(checked.size)) : t("menus.addToMenu")}
-                    </button>
+                    </Button>
                 </div>
             )}
         </div>

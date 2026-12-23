@@ -11,6 +11,7 @@ import DialogLayer from "./DialogLayer";
 // surface colour and every icon showed as its ligature word ("close", "refresh"). Every rule in it is
 // scoped to verso-* / .msym or declares a custom property, so loading it here changes nothing else.
 import "./editor-theme.css";
+import { UnstyledButton } from "@/components/ui";
 
 // The plugin host exposes this modal from pluginBundleLoader. Keep the media grid in its own client
 // chunk so importing the host surface does not eagerly evaluate next/image on SSR, workers or the
@@ -118,9 +119,9 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mimeType }
                     </h3>
                     <p className="text-xs text-[var(--ed-on-surface-variant)]">{t('media.select')}</p>
                     </div>
-                    <button type="button" onClick={onClose} aria-label={t('common.close')} className="verso-icon-button w-11 h-11 shrink-0 rounded-xl text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] flex items-center justify-center transition-colors">
+                    <UnstyledButton onClick={onClose} aria-label={t('common.close')} className="verso-icon-button w-11 h-11 shrink-0 rounded-xl text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] flex items-center justify-center transition-colors">
                         <MSym name="close" size={20} />
-                    </button>
+                    </UnstyledButton>
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-hidden p-0 sm:p-4">
@@ -134,13 +135,12 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect, mimeType }
                 </div>
 
                 <div className="px-4 sm:px-6 py-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-low)] flex justify-end">
-                    <button
-                        type="button"
+                    <UnstyledButton
                         className="min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--ed-outline-variant)] px-5 bg-[var(--ed-surface-container-lowest)] text-sm font-semibold text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)] transition-colors"
                         onClick={onClose}
                     >
                         {t('common.cancel')}
-                    </button>
+                    </UnstyledButton>
                 </div>
             </div>
         </DialogLayer>

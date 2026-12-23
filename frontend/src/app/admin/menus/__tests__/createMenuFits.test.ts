@@ -7,7 +7,9 @@ describe("menus: the create and select rows fit the narrow desktop column", () =
     const src = fs.readFileSync(path.resolve(__dirname, "../page.tsx"), "utf8");
     it("the text box and the menu picker may shrink (min-w-0)", () => {
         const form = src.slice(src.indexOf('data-create-menu-form=""'), src.indexOf('data-create-menu-form=""') + 900);
-        expect(form).toMatch(/className="flex-1 min-w-0 bg-gray-50/);
+        // The kit Input's box shrinks with containerClassName; the IconButton «+» never shrinks (shrink-0 in the kit).
+        expect(form).toContain('containerClassName="flex-1 min-w-0"');
+        expect(form).toMatch(/<IconButton type="submit"/);
         expect(src).toContain('containerClassName="flex-1 min-w-0"');
     });
 });

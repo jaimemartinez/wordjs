@@ -11,13 +11,12 @@ import { useMemo, useState } from "react";
 import type { MediaFolder } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
 import DialogLayer from "@/components/DialogLayer";
-import { Button } from "@/components/ui";
+import { Button, Input, Select, UnstyledButton } from "@/components/ui";
 import {
     MEDIA_DRAG_TYPE, decodeDraggedIds, flattenFolders, folderSubtree, folderTree, indentedLabel,
     type FolderNode, type FolderSelection,
 } from "@/lib/mediaFolders";
 
-const fieldClass = "w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl text-sm font-medium text-gray-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10";
 const labelClass = "text-[11px] font-black uppercase tracking-widest text-gray-500 block mb-1.5";
 
 interface Props {
@@ -78,34 +77,34 @@ export default function MediaFolderPanel(props: Props) {
             <li key={node.id} role="treeitem" aria-selected={active} aria-expanded={node.children.length ? open : undefined}>
                 <div className={rowClass(active, dropTarget === node.id)} style={{ paddingInlineStart: `${0.5 + node.depth * 1}rem` }} {...dropProps(node.id)} data-folder-id={node.id}>
                     {node.children.length > 0 ? (
-                        <button type="button" onClick={() => toggle(node.id)} className="w-6 h-6 shrink-0 flex items-center justify-center text-gray-400 hover:text-gray-700"
+                        <UnstyledButton onClick={() => toggle(node.id)} className="w-6 h-6 shrink-0 flex items-center justify-center text-gray-400 hover:text-gray-700"
                             aria-label={`${open ? t("media.folders.collapse") : t("media.folders.expand")}: ${node.name}`}>
                             <i className={`fa-solid fa-chevron-${open ? "down" : "right"} text-[10px]`} aria-hidden="true"></i>
-                        </button>
+                        </UnstyledButton>
                     ) : <span className="w-6 shrink-0" aria-hidden="true"></span>}
-                    <button type="button" onClick={() => onSelect(node.id)} className="flex-1 min-w-0 flex items-center gap-2 text-left text-sm font-bold py-2">
+                    <UnstyledButton onClick={() => onSelect(node.id)} className="flex-1 min-w-0 flex items-center gap-2 text-left text-sm font-bold py-2">
                         <i className={`fa-solid ${active ? "fa-folder-open" : "fa-folder"} text-amber-500`} aria-hidden="true"></i>
                         <span className="truncate" title={node.name}>{node.name}</span>
                         <span className="ml-auto text-[11px] font-black text-gray-400 tabular-nums">{node.count}</span>
-                    </button>
+                    </UnstyledButton>
                 </div>
                 {/* The selected folder's actions: under its row, so the name keeps the full width (and touch can reach them). */}
                 {active && (
                     <div className="flex flex-wrap gap-1 pb-1" style={{ paddingInlineStart: `${2.25 + node.depth * 1}rem` }} data-testid="media-folder-actions">
-                            <button type="button" onClick={() => setEditing({ kind: "create", parent: node.id })} className="min-h-9 px-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-gray-600 hover:text-blue-600 hover:bg-white"
+                            <UnstyledButton onClick={() => setEditing({ kind: "create", parent: node.id })} className="min-h-9 px-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-gray-600 hover:text-blue-600 hover:bg-white"
                                 aria-label={t("media.folders.newInside").replace("{name}", node.name)} title={t("media.folders.newInside").replace("{name}", node.name)}>
                                 <i className="fa-solid fa-folder-plus text-xs" aria-hidden="true"></i>{t("media.folders.subfolder")}
-                            </button>
+                            </UnstyledButton>
                             {canManage && (
                                 <>
-                                    <button type="button" onClick={() => setEditing({ kind: "edit", folder: node })} className="min-h-9 px-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-gray-600 hover:text-blue-600 hover:bg-white"
+                                    <UnstyledButton onClick={() => setEditing({ kind: "edit", folder: node })} className="min-h-9 px-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-gray-600 hover:text-blue-600 hover:bg-white"
                                         aria-label={`${t("media.folders.rename")}: ${node.name}`} title={t("media.folders.rename")}>
                                         <i className="fa-solid fa-pen text-xs" aria-hidden="true"></i>{t("media.folders.edit")}
-                                    </button>
-                                    <button type="button" onClick={() => setEditing({ kind: "delete", folder: node })} className="min-h-9 px-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-gray-600 hover:text-red-600 hover:bg-white"
+                                    </UnstyledButton>
+                                    <UnstyledButton onClick={() => setEditing({ kind: "delete", folder: node })} className="min-h-9 px-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-gray-600 hover:text-red-600 hover:bg-white"
                                         aria-label={`${t("media.folders.delete")}: ${node.name}`} title={t("media.folders.delete")}>
                                         <i className="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>{t("media.folders.remove")}
-                                    </button>
+                                    </UnstyledButton>
                                 </>
                             )}
                     </div>
@@ -119,25 +118,25 @@ export default function MediaFolderPanel(props: Props) {
         <nav aria-label={t("media.folders.title")} className="bg-white rounded-3xl border-2 border-gray-50 shadow-sm p-3" data-testid="media-folders">
             <div className="flex items-center justify-between px-2 pb-2">
                 <h2 className="text-[11px] font-black uppercase tracking-widest text-gray-500">{t("media.folders.title")}</h2>
-                <button type="button" onClick={() => setEditing({ kind: "create", parent: 0 })} className="min-h-9 px-3 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-50 flex items-center gap-1.5">
+                <UnstyledButton onClick={() => setEditing({ kind: "create", parent: 0 })} className="min-h-9 px-3 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-50 flex items-center gap-1.5">
                     <i className="fa-solid fa-folder-plus" aria-hidden="true"></i>{t("media.folders.new")}
-                </button>
+                </UnstyledButton>
             </div>
             <ul role="tree" aria-label={t("media.folders.title")} className="space-y-0.5">
                 <li role="treeitem" aria-selected={selected === "all"}>
-                    <button type="button" onClick={() => onSelect("all")} className={`${rowClass(selected === "all", false)} w-full text-left text-sm font-bold py-2`}>
+                    <UnstyledButton onClick={() => onSelect("all")} className={`${rowClass(selected === "all", false)} w-full text-left text-sm font-bold py-2`}>
                         <i className="fa-solid fa-photo-film text-gray-400 w-6 text-center" aria-hidden="true"></i>
                         <span className="flex-1">{t("media.folders.all")}</span>
                         <span className="text-[11px] font-black text-gray-400 tabular-nums">{props.total}</span>
-                    </button>
+                    </UnstyledButton>
                 </li>
                 <li role="treeitem" aria-selected={selected === 0}>
                     <div {...dropProps(0)} className={rowClass(selected === 0, dropTarget === 0)} data-folder-id="0">
-                        <button type="button" onClick={() => onSelect(0)} className="flex-1 flex items-center gap-2 text-left text-sm font-bold py-2">
+                        <UnstyledButton onClick={() => onSelect(0)} className="flex-1 flex items-center gap-2 text-left text-sm font-bold py-2">
                             <i className="fa-regular fa-folder text-gray-400 w-6 text-center" aria-hidden="true"></i>
                             <span className="flex-1">{t("media.folders.unfiled")}</span>
                             <span className="text-[11px] font-black text-gray-400 tabular-nums">{props.unfiled}</span>
-                        </button>
+                        </UnstyledButton>
                     </div>
                 </li>
                 {tree.map(renderNode)}
@@ -176,10 +175,12 @@ export function FolderSelect({ id, folders, value, onChange, exclude, noneLabel 
 }) {
     const options = flattenFolders(folders).filter((f) => !exclude || !exclude.has(f.id));
     return (
-        <select id={id} className={fieldClass} value={value} onChange={(e) => onChange(Number(e.target.value))}>
-            <option value={0}>{noneLabel}</option>
-            {options.map((f) => <option key={f.id} value={f.id}>{indentedLabel(f)}</option>)}
-        </select>
+        <Select
+            id={id}
+            value={value}
+            onChange={(v) => onChange(Number(v))}
+            options={[{ value: 0, label: noneLabel }, ...options.map((f) => ({ value: f.id, label: indentedLabel(f) }))]}
+        />
     );
 }
 
@@ -208,10 +209,7 @@ function FolderNameDialog({ folders, editing, canManage, onClose, onSubmit }: {
                 <h3 id="media-folder-dialog-title" className="text-xl font-black text-gray-900">
                     {editing.kind === "create" ? t("media.folders.new") : t("media.folders.rename")}
                 </h3>
-                <div>
-                    <label htmlFor="media-folder-name" className={labelClass}>{t("media.folders.name")}</label>
-                    <input id="media-folder-name" className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
-                </div>
+                <Input id="media-folder-name" size="md" label={t("media.folders.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
                 {(editing.kind === "create" || canManage) && (
                     <div>
                         <label htmlFor="media-folder-parent" className={labelClass}>{t("media.folders.inside")}</label>

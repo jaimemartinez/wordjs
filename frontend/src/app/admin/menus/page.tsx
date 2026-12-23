@@ -10,6 +10,7 @@ import { useToast } from "@/contexts/ToastContext";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import ModernSelect from "@/components/ModernSelect";
 import { useI18n } from "@/contexts/I18nContext";
+import { Button, Checkbox, IconButton, Input, Radio, RadioGroup, Select, UnstyledButton } from "@/components/ui";
 
 export default function MenusPage() {
     const { addToast } = useToast();
@@ -331,15 +332,14 @@ export default function MenusPage() {
                                 onChange={(e) => setActiveMenuId(Number(e.target.value))}
                                 options={menus.map(m => ({ value: m.id, label: m.name }))}
                             />
-                            <button
+                            <IconButton
+                                icon="fa-trash-can"
+                                variant="danger"
                                 onClick={confirmDeleteMenu}
                                 disabled={!activeMenuId}
-                                className="w-12 h-12 shrink-0 bg-red-50 hover:bg-red-500 text-red-500 hover:text-white rounded-2xl transition-all disabled:opacity-50 flex items-center justify-center shadow-lg hover:shadow-red-500/30 hover:-translate-y-1 transform"
-                                title={t('menus.deleteMenu')}
-                                aria-label={t('menus.deleteMenu')}
-                            >
-                                <i className="fa-solid fa-trash-can"></i>
-                            </button>
+                                label={t('menus.deleteMenu')}
+                                className="!h-12 !w-12 !rounded-2xl bg-red-50"
+                            />
                         </div>
 
                         <div className="border-t border-gray-100 pt-6">
@@ -347,18 +347,17 @@ export default function MenusPage() {
                             {/* min-w-0: a text box's intrinsic width pushed the «+» past the card's edge in the narrow
                                 desktop column (QA S1-R2-07). */}
                             <form onSubmit={handleCreateMenu} className="flex gap-2" data-create-menu-form="">
-                                <input
-                                    type="text"
+                                <Input
+                                    size="md"
                                     value={newMenuName}
                                     onChange={e => setNewMenuName(e.target.value)}
                                     placeholder={t('menus.menuNamePlaceholder')}
                                     aria-label={t('menus.createNewMenu')}
-                                    className="flex-1 min-w-0 bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3 text-sm font-bold text-gray-700 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all placeholder:font-normal"
+                                    containerClassName="flex-1 min-w-0"
                                     required
                                 />
-                                <button type="submit" aria-label={t('menus.createMenuButton')} className="w-12 h-12 shrink-0 bg-gray-900 hover:bg-blue-600 text-white rounded-2xl transition-all shadow-xl hover:shadow-blue-500/30 hover:-translate-y-1 flex items-center justify-center">
-                                    <i className="fa-solid fa-plus"></i>
-                                </button>
+                                <IconButton type="submit" icon="fa-plus" variant="secondary" label={t('menus.createMenuButton')}
+                                    className="!h-12 !w-12 !rounded-2xl !bg-gray-900 !text-white hover:!bg-blue-600" />
                             </form>
                         </div>
                     </div>
@@ -379,29 +378,23 @@ export default function MenusPage() {
                                     <h4 className="font-bold text-sm text-gray-700">{t('menus.customLink')}</h4>
                                 </div>
                                 <div className="space-y-3">
-                                    <input
-                                        type="text"
+                                    <Input
+                                        size="md"
                                         value={customLink.url}
                                         onChange={e => setCustomLink({ ...customLink, url: e.target.value })}
                                         placeholder="https://"
                                         aria-label={t('menus.url')}
-                                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
                                     />
-                                    <input
-                                        type="text"
+                                    <Input
+                                        size="md"
                                         value={customLink.title}
                                         onChange={e => setCustomLink({ ...customLink, title: e.target.value })}
                                         placeholder={t('menus.linkTextPlaceholder')}
                                         aria-label={t('menus.linkTextPlaceholder')}
-                                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
                                     />
-                                    <button
-                                        onClick={addCustomLink}
-                                        disabled={!activeMenuId || !customLink.title}
-                                        className="w-full py-3 bg-white border-2 border-gray-100 hover:border-blue-500 hover:text-blue-600 text-gray-600 rounded-xl transition-all text-sm font-black uppercase tracking-widest disabled:opacity-50 hover:shadow-lg hover:-translate-y-0.5"
-                                    >
+                                    <Button variant="secondary" className="w-full" onClick={addCustomLink} disabled={!activeMenuId || !customLink.title}>
                                         {t('menus.addToMenu')}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
 
@@ -424,30 +417,20 @@ export default function MenusPage() {
                                     <h4 className="font-bold text-sm text-gray-700">{t('menus.systemPages')}</h4>
                                 </div>
                                 <div className="space-y-4">
-                                    <div className="max-h-48 overflow-y-auto custom-scrollbar border-2 border-gray-100 rounded-xl bg-gray-50/30 p-2">
-                                        {systemPages.map((page, idx) => (
-                                            <label key={idx} className="flex items-center p-3 hover:bg-white hover:shadow-sm rounded-lg cursor-pointer transition-all mb-1 last:mb-0">
-                                                <div className="relative flex items-center">
-                                                    <input
-                                                        type="radio"
-                                                        name="systemPageSelect"
-                                                        value={page.url}
-                                                        checked={selectedSystemUrl === page.url}
-                                                        onChange={e => setSelectedSystemUrl(e.target.value)}
-                                                        className="peer h-4 w-4 cursor-pointer appearance-none rounded-full border-2 border-gray-300 checked:border-purple-500 checked:bg-purple-500 transition-all"
-                                                    />
-                                                </div>
-                                                <span className="ml-3 text-sm font-medium text-gray-700 truncate">{page.title}</span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                    <button
-                                        onClick={addSystemLink}
-                                        disabled={!activeMenuId || !selectedSystemUrl}
-                                        className="w-full py-3 bg-white border-2 border-gray-100 hover:border-purple-500 hover:text-purple-600 text-gray-600 rounded-xl transition-all text-sm font-black uppercase tracking-widest disabled:opacity-50 hover:shadow-lg hover:-translate-y-0.5"
+                                    <RadioGroup
+                                        aria-label={t('menus.systemPages')}
+                                        name="systemPageSelect"
+                                        value={selectedSystemUrl}
+                                        onChange={setSelectedSystemUrl}
+                                        className="max-h-48 overflow-y-auto custom-scrollbar border-2 border-gray-100 rounded-xl bg-gray-50/30 p-3"
                                     >
+                                        {systemPages.map((page, idx) => (
+                                            <Radio key={idx} value={page.url} label={page.title} />
+                                        ))}
+                                    </RadioGroup>
+                                    <Button variant="secondary" className="w-full" onClick={addSystemLink} disabled={!activeMenuId || !selectedSystemUrl}>
                                         {t('menus.addSystemPage')}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                         </div>
@@ -477,20 +460,13 @@ export default function MenusPage() {
                                         { key: 'header', label: t('menus.mainMenu') },
                                         { key: 'footer', label: t('menus.footerMenu') }
                                     ].map((loc) => (
-                                        <label key={loc.key} className="flex items-center gap-3 cursor-pointer group bg-gray-50 px-4 py-2 rounded-xl border border-gray-200 hover:border-blue-500 hover:bg-blue-50 transition-all">
-                                            <div className="relative flex items-center">
-                                                <input
-                                                    type="checkbox"
-                                                    className="peer h-5 w-5 cursor-pointer appearance-none rounded-lg border-2 border-gray-300 checked:border-blue-600 checked:bg-blue-600 transition-all"
-                                                    checked={locations[loc.key] === activeMenu.id}
-                                                    onChange={(e) => toggleLocation(loc.key, e.target.checked)}
-                                                />
-                                                <i className="fa-solid fa-check absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-[11px] opacity-0 peer-checked:opacity-100 pointer-events-none"></i>
-                                            </div>
-                                            <span className="text-xs font-black uppercase tracking-wider text-gray-500 group-hover:text-blue-700 transition-colors">
-                                                {loc.label}
-                                            </span>
-                                        </label>
+                                        <Checkbox
+                                            key={loc.key}
+                                            label={<span className="text-xs font-black uppercase tracking-wider text-gray-600">{loc.label}</span>}
+                                            checked={locations[loc.key] === activeMenu.id}
+                                            onChange={(e) => toggleLocation(loc.key, e.target.checked)}
+                                            containerClassName="bg-gray-50 px-4 py-2.5 rounded-xl border border-gray-200 hover:border-blue-500 hover:bg-blue-50 transition-all"
+                                        />
                                     ))}
                                 </div>
                             )}
@@ -529,22 +505,22 @@ export default function MenusPage() {
                                                 <div className="flex items-center gap-2 sm:gap-5 min-w-0">
                                                     {/* Stacked arrows for a mouse; side by side where each needs a finger's room. */}
                                                     <div className="flex flex-col pointer-coarse:flex-row shrink-0">
-                                                        <button
+                                                        <UnstyledButton
                                                             onClick={() => moveItem(item, 'up')}
                                                             disabled={moveWithinSiblings(activeMenu.items, item, 'up').length === 0}
                                                             aria-label={t('menus.moveUp')}
                                                             className="w-7 h-6 flex items-center justify-center text-gray-300 hover:text-blue-500 disabled:opacity-30 disabled:hover:text-gray-300 disabled:cursor-not-allowed transition-colors"
                                                         >
-                                                            <i className="fa-solid fa-chevron-up text-sm"></i>
-                                                        </button>
-                                                        <button
+                                                            <i className="fa-solid fa-chevron-up text-sm" aria-hidden="true"></i>
+                                                        </UnstyledButton>
+                                                        <UnstyledButton
                                                             onClick={() => moveItem(item, 'down')}
                                                             disabled={moveWithinSiblings(activeMenu.items, item, 'down').length === 0}
                                                             aria-label={t('menus.moveDown')}
                                                             className="w-7 h-6 flex items-center justify-center text-gray-300 hover:text-blue-500 disabled:opacity-30 disabled:hover:text-gray-300 disabled:cursor-not-allowed transition-colors"
                                                         >
-                                                            <i className="fa-solid fa-chevron-down text-sm"></i>
-                                                        </button>
+                                                            <i className="fa-solid fa-chevron-down text-sm" aria-hidden="true"></i>
+                                                        </UnstyledButton>
                                                     </div>
                                                     <div>
                                                         <span className="font-bold text-gray-800 block text-base mb-1">{item.title}</span>
@@ -555,35 +531,33 @@ export default function MenusPage() {
                                                 </div>
 
                                                 <div className="flex items-center gap-2">
-                                                    <button type="button" onClick={() => applyMove(outdent(activeMenu.items, item))} disabled={outdent(activeMenu.items, item).length === 0}
+                                                    <UnstyledButton onClick={() => applyMove(outdent(activeMenu.items, item))} disabled={outdent(activeMenu.items, item).length === 0}
                                                         aria-label={t('menus.outdent')} title={t('menus.outdent')}
                                                         className="w-11 h-11 shrink-0 rounded-xl bg-gray-50 text-gray-400 hover:bg-blue-600 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:pointer-events-none">
                                                         <i className="fa-solid fa-outdent" aria-hidden="true"></i>
-                                                    </button>
-                                                    <button type="button" onClick={() => applyMove(indent(activeMenu.items, item))} disabled={indent(activeMenu.items, item).length === 0}
+                                                    </UnstyledButton>
+                                                    <UnstyledButton onClick={() => applyMove(indent(activeMenu.items, item))} disabled={indent(activeMenu.items, item).length === 0}
                                                         aria-label={t('menus.indent')} title={t('menus.indent')}
                                                         className="w-11 h-11 shrink-0 rounded-xl bg-gray-50 text-gray-400 hover:bg-blue-600 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:pointer-events-none">
                                                         <i className="fa-solid fa-indent" aria-hidden="true"></i>
-                                                    </button>
-                                                    <button
-                                                        type="button"
+                                                    </UnstyledButton>
+                                                    <UnstyledButton
                                                         onClick={() => startEditing(item)}
                                                         aria-label={editingItemId === item.id ? t('common.close') : t('common.edit')}
                                                         aria-expanded={editingItemId === item.id}
                                                         title={editingItemId === item.id ? t('common.close') : t('common.edit')}
                                                         className={`w-11 h-11 shrink-0 rounded-xl flex items-center justify-center transition-all ${editingItemId === item.id ? 'bg-blue-600 text-white shadow-lg' : 'bg-gray-50 text-gray-400 hover:bg-blue-600 hover:text-white hover:shadow-md'}`}
                                                     >
-                                                        <i className={`fa-solid ${editingItemId === item.id ? 'fa-xmark' : 'fa-pen'}`}></i>
-                                                    </button>
-                                                    <button
-                                                        type="button"
+                                                        <i className={`fa-solid ${editingItemId === item.id ? 'fa-xmark' : 'fa-pen'}`} aria-hidden="true"></i>
+                                                    </UnstyledButton>
+                                                    <UnstyledButton
                                                         onClick={() => confirmDeleteItem(item.id)}
                                                         aria-label={t('common.delete')}
                                                         title={t('common.delete')}
                                                         className="w-11 h-11 shrink-0 rounded-xl bg-gray-50 text-gray-400 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:shadow-md"
                                                     >
-                                                        <i className="fa-solid fa-trash-can"></i>
-                                                    </button>
+                                                        <i className="fa-solid fa-trash-can" aria-hidden="true"></i>
+                                                    </UnstyledButton>
                                                 </div>
                                             </div>
 
@@ -591,55 +565,43 @@ export default function MenusPage() {
                                             {editingItemId === item.id && (
                                                 <div className="px-6 pb-6 pt-2 animate-in slide-in-from-top-4 duration-300">
                                                     <div className="bg-gray-50 rounded-xl p-6 border-2 border-gray-100 space-y-5">
-                                                        <div>
-                                                            <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">{t('menus.navigationLabel')}</label>
-                                                            <input
-                                                                type="text"
-                                                                className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-sm font-bold text-gray-700 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all"
-                                                                value={editFormData.title || ''}
-                                                                onChange={e => setEditFormData({ ...editFormData, title: e.target.value })}
-                                                            />
-                                                        </div>
+                                                        <Input
+                                                            id={`menu-item-title-${item.id}`}
+                                                            size="md"
+                                                            label={t('menus.navigationLabel')}
+                                                            className="bg-white"
+                                                            value={editFormData.title || ''}
+                                                            onChange={e => setEditFormData({ ...editFormData, title: e.target.value })}
+                                                        />
                                                         {item.type === 'custom' && (
-                                                            <div>
-                                                                <label htmlFor={`menu-item-url-${item.id}`} className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">{t('menus.url')}</label>
-                                                                <input id={`menu-item-url-${item.id}`}
-                                                                    type="text"
-                                                                    className="w-full bg-white border-2 border-gray-200 rounded-xl px-4 py-3 text-sm font-medium text-gray-600 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all"
-                                                                    value={editFormData.url || ''}
-                                                                    onChange={e => setEditFormData({ ...editFormData, url: e.target.value })}
-                                                                />
-                                                            </div>
+                                                            <Input
+                                                                id={`menu-item-url-${item.id}`}
+                                                                size="md"
+                                                                label={t('menus.url')}
+                                                                className="bg-white"
+                                                                value={editFormData.url || ''}
+                                                                onChange={e => setEditFormData({ ...editFormData, url: e.target.value })}
+                                                            />
                                                         )}
-                                                        <label className="flex items-center gap-3 text-sm font-medium text-gray-700 min-h-11">
-                                                            <input type="checkbox" checked={editFormData.target === "_blank"}
-                                                                onChange={(e) => setEditFormData({ ...editFormData, target: e.target.checked ? "_blank" : "_self" })} className="h-4 w-4" />
-                                                            {t('menus.openNewTab')}
-                                                        </label>
-                                                        <div>
-                                                            <label htmlFor={`menu-item-parent-${item.id}`} className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2">{t('menus.parentItem')}</label>
-                                                            <select id={`menu-item-parent-${item.id}`} value={String(editFormData.parent ?? 0)}
-                                                                onChange={(e) => setEditFormData({ ...editFormData, parent: Number(e.target.value) })}
-                                                                className="w-full min-h-11 bg-white border-2 border-gray-200 rounded-xl px-3 text-sm font-medium text-gray-700">
-                                                                <option value="0">{t('menus.parentNone')}</option>
-                                                                {parentCandidates(activeMenu.items, item).map((p) => (
-                                                                    <option key={p.id} value={String(p.id)}>{p.title}</option>
-                                                                ))}
-                                                            </select>
-                                                        </div>
+                                                        <Checkbox
+                                                            label={t('menus.openNewTab')}
+                                                            checked={editFormData.target === "_blank"}
+                                                            onChange={(e) => setEditFormData({ ...editFormData, target: e.target.checked ? "_blank" : "_self" })}
+                                                        />
+                                                        <Select
+                                                            id={`menu-item-parent-${item.id}`}
+                                                            label={t('menus.parentItem')}
+                                                            value={String(editFormData.parent ?? 0)}
+                                                            onChange={(v) => setEditFormData({ ...editFormData, parent: Number(v) })}
+                                                            options={[{ value: "0", label: t('menus.parentNone') }, ...parentCandidates(activeMenu.items, item).map((p) => ({ value: String(p.id), label: p.title }))]}
+                                                        />
                                                         <div className="flex justify-end gap-3 pt-2">
-                                                            <button
-                                                                onClick={cancelEditing}
-                                                                className="px-6 py-3 text-xs font-bold text-gray-500 hover:text-gray-900 uppercase tracking-widest transition-colors"
-                                                            >
+                                                            <Button variant="ghost" onClick={cancelEditing}>
                                                                 {t('menus.cancel')}
-                                                            </button>
-                                                            <button
-                                                                onClick={() => handleUpdateItem(item.id)}
-                                                                className="px-6 py-3 bg-blue-600 text-white text-xs font-black uppercase tracking-widest rounded-xl hover:bg-blue-700 shadow-xl shadow-blue-500/20 hover:shadow-blue-600/30 hover:-translate-y-1 transition-all"
-                                                            >
+                                                            </Button>
+                                                            <Button onClick={() => handleUpdateItem(item.id)}>
                                                                 {t('menus.saveChanges')}
-                                                            </button>
+                                                            </Button>
                                                         </div>
                                                     </div>
                                                 </div>
