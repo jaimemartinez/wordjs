@@ -68,8 +68,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - Saving a block as a symbol asks for a name.
 - Verso: a pass over the 39 blocks fixed canvas bugs, among them a block inserted into a column the canvas does not
   show.
-- Mail Server 3.3.12: a domain that does not exist fails at once instead of retrying for hours, and the DNS tab asks
-  for a real domain.
+- Mail Server 3.3.12–3.3.13: a domain that does not exist fails at once instead of retrying for hours, and the DNS
+  tab asks for a real domain.
 - The setup's database test that times out on a listening port names the port.
 - The server no longer logs express-rate-limit's deprecation warning as an error line on every start: every
   limiter is built from the library's named export.

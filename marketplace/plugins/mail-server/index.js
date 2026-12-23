@@ -77,7 +77,7 @@ function stripHtml(s) {
 
 exports.metadata = {
     name: 'Mail Server',
-    version: '3.3.12',
+    version: '3.3.13',
     description: 'Full webmail suite (spam folder, labels, undo send, vacation replies) on the WordJS MTA.',
     author: 'WordJS'
 };
@@ -748,19 +748,6 @@ async function readyRelay() {
         try { await initTransporter(); } catch (e) { /* relayStatus already describes it */ }
     }
     return transporter;
-}
-
-/**
- * Resolve MX records for a domain
- */
-async function resolveMX(domain) {
-    try {
-        const records = await dns.resolveMx(domain);
-        return records.sort((a, b) => a.priority - b.priority);
-    } catch (error) {
-        console.error(`MX resolution failed for ${domain}:`, error.message);
-        return [];
-    }
 }
 
 /**
