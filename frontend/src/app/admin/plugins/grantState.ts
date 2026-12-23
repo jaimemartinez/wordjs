@@ -36,6 +36,15 @@ export function activationGrant(plugin: GrantStateOf, token: string): Activation
     return granted.includes(token) ? "kept" : "stays-off";
 }
 
+/**
+ * Is there nothing for the activation dialog to decide? Every requested permission is already granted (the
+ * administrator just approved them in the reinstall / adopt dialog, or earlier), so listing them again
+ * only asks for the same approval twice. A plugin that requests nothing still gets the full dialog.
+ */
+export function activationAsksNothing(plugin: GrantStateOf, tokens: string[]): boolean {
+    return tokens.length > 0 && tokens.every((token) => activationGrant(plugin, token) === "kept");
+}
+
 /** Does confirming the activation dialog leave at least one requested permission off? */
 export function activationLeavesSomeOff(plugin: GrantStateOf, tokens: string[]): boolean {
     return tokens.some((token) => activationGrant(plugin, token) === "stays-off");

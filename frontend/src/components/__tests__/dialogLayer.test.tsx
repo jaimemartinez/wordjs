@@ -195,3 +195,29 @@ describe("no core admin overlay is left under the shell", () => {
         }
     });
 });
+
+describe("the media picker brings its own skin", () => {
+    // Opened from Settings (outside the editor routes) it rendered with no surface colour and its icons
+    // as ligature words. The sheet that defines --ed-* and the icon font must travel with the dialog,
+    // and must stay scoped so loading it on an admin screen changes nothing else.
+    const fs = require("fs");
+    const path = require("path");
+    const dir = path.join(__dirname, "..");
+    it("MediaPickerModal imports the editor theme", () => {
+        expect(fs.readFileSync(path.join(dir, "MediaPickerModal.tsx"), "utf8")).toMatch(/import "\.\/editor-theme\.css";/);
+    });
+    it("every top-level rule of the editor theme is scoped or only declares custom properties", () => {
+        const css: string = fs.readFileSync(path.join(dir, "editor-theme.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+        let depth = 0, sel = "";
+        const tops: string[] = [];
+        for (const ch of css) {
+            if (ch === "{") { if (depth === 0) tops.push(sel.trim()); depth++; sel = ""; }
+            else if (ch === "}") { depth--; sel = ""; }
+            else if (depth === 0) sel += ch;
+        }
+        // Commas inside :where(...) / :not(...) are not selector separators: drop the parentheses first.
+        const flat = (s: string) => { let out = ""; let d = 0; for (const c of s) { if (c === "(") d++; else if (c === ")") d--; else if (d === 0) out += c; } return out; };
+        const unscoped = tops.filter((s) => !/^(@|:root\b|body$)/.test(s) && !flat(s).split(",").every((p) => /\.(verso-|msym)|\[data-/.test(p)));
+        expect(unscoped).toEqual([]);
+    });
+});
