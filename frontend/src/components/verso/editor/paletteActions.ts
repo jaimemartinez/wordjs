@@ -87,6 +87,11 @@ export interface SaveSymbolIO {
     labelOf: (type: string) => string;
     /** Sello horario del nombre — inyectable en tests (default: hora local HH:MM). */
     stamp?: () => string;
+    /**
+     * Pide el nombre (el diálogo del panel, nunca prompt() nativo) con `suggested` precargado; null =
+     * cancelado. Sin él se guarda con el nombre sugerido (QA S1-R2-06: guardaba sin preguntar).
+     */
+    askName?: (suggested: string) => Promise<string | null>;
 }
 
 /**
@@ -112,8 +117,15 @@ export async function saveSelectedAsSymbol(
     const stamp = io.stamp
         ? io.stamp()
         : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const suggested = `${io.labelOf(item.type)} · ${stamp}`;
+    let name = suggested;
+    if (io.askName) {
+        const asked = await io.askName(suggested);
+        if (asked === null) return "skipped";
+        name = asked.trim().slice(0, 200) || suggested;
+    }
     try {
-        await io.create(`${io.labelOf(item.type)} · ${stamp}`, [{ type: item.type, props }]);
+        await io.create(name, [{ type: item.type, props }]);
         return "saved";
     } catch {
         return "error";

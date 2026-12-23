@@ -19,7 +19,7 @@ import { PageHeader, Card, EmptyState, DataTable, Pagination, UnstyledButton } f
 registerTranslations({
     es: {
         "forms.title": "Formularios",
-        "forms.subtitle": "Envíos recibidos desde los formularios del sitio",
+        "forms.subtitle": "Envíos del bloque «Formulario» del editor",
         "forms.filterAll": "Todos",
         "forms.column.date": "Fecha",
         "forms.column.form": "Formulario",
@@ -27,7 +27,7 @@ registerTranslations({
         "forms.column.page": "Página",
         "forms.pageRef": "Página",
         "forms.emptyTitle": "Sin envíos",
-        "forms.emptyDescription": "Cuando un visitante envíe un formulario del sitio, aparecerá aquí.",
+        "forms.emptyDescription": "Cuando un visitante envíe un bloque «Formulario» del editor, aparecerá aquí. Los formularios de un plugin guardan sus envíos en la pantalla de ese plugin.",
         "forms.loadFailed": "No se pudieron cargar los envíos",
         "forms.forbiddenTitle": "Acceso restringido",
         "forms.forbiddenDescription": "Necesitas el permiso de administración (manage_options) para ver los envíos de formularios.",
@@ -42,7 +42,7 @@ registerTranslations({
     },
     en: {
         "forms.title": "Forms",
-        "forms.subtitle": "Submissions received from the site's forms",
+        "forms.subtitle": "Submissions from the editor's Form block",
         "forms.filterAll": "All",
         "forms.column.date": "Date",
         "forms.column.form": "Form",
@@ -50,7 +50,7 @@ registerTranslations({
         "forms.column.page": "Page",
         "forms.pageRef": "Page",
         "forms.emptyTitle": "No submissions",
-        "forms.emptyDescription": "When a visitor submits a form on the site, it will show up here.",
+        "forms.emptyDescription": "When a visitor submits an editor Form block, it will show up here. Forms that come from a plugin keep their submissions on that plugin's screen.",
         "forms.loadFailed": "Could not load submissions",
         "forms.forbiddenTitle": "Access restricted",
         "forms.forbiddenDescription": "You need the administration permission (manage_options) to view form submissions.",
@@ -65,7 +65,7 @@ registerTranslations({
     },
     pt: {
         "forms.title": "Formulários",
-        "forms.subtitle": "Envios recebidos dos formulários do site",
+        "forms.subtitle": "Envios do bloco «Formulário» do editor",
         "forms.filterAll": "Todos",
         "forms.column.date": "Data",
         "forms.column.form": "Formulário",
@@ -73,7 +73,7 @@ registerTranslations({
         "forms.column.page": "Página",
         "forms.pageRef": "Página",
         "forms.emptyTitle": "Sem envios",
-        "forms.emptyDescription": "Quando um visitante enviar um formulário do site, ele aparecerá aqui.",
+        "forms.emptyDescription": "Quando um visitante enviar um bloco «Formulário» do editor, ele aparecerá aqui. Formulários de um plugin guardam os envios na tela desse plugin.",
         "forms.loadFailed": "Não foi possível carregar os envios",
         "forms.forbiddenTitle": "Acesso restrito",
         "forms.forbiddenDescription": "Você precisa da permissão de administração (manage_options) para ver os envios de formulários.",

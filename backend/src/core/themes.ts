@@ -445,6 +445,8 @@ async function doSwitchTheme(slug: string) {
   // stale-while-revalidate: the first visit to every cached page would still get the PREVIOUS theme.
   // Expire them now instead, so the next navigation renders with this one.
   try { require('./frontend-purge').purgeFrontend(['settings'], ['/'], { immediate: true }); } catch { /* best-effort */ }
+  // ...and send it before answering, so the page the administrator opens next is already the new theme.
+  try { await require('./frontend-purge').flushFrontendPurgeNow(); } catch { /* best-effort */ }
 
   return { success: true, message: `Switched to theme ${theme.name}` };
 }
@@ -1613,6 +1615,7 @@ async function updateThemeFromZip(zipPath: string, slug: string): Promise<{ ok: 
       try { await require('./theme-engine').init(); } catch (e: any) { log.warn({ slug, err: e }, `[themes] engine re-init after updating "${slug}" failed`); }
       invalidateThemeScanCache();
       try { require('./frontend-purge').purgeFrontend(['settings'], ['/'], { immediate: true }); } catch { /* purge is best-effort */ }
+      try { await require('./frontend-purge').flushFrontendPurgeNow(); } catch { /* purge is best-effort */ }
     }
     cleanup();
     return { ok: true, status: 200, body: { success: true, updated: true, slug, fromVersion, toVersion, active, message: `Theme "${slug}" updated${toVersion ? ` to v${toVersion}` : ''}` } };

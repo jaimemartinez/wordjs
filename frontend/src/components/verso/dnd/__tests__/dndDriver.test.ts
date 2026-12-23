@@ -292,6 +292,21 @@ describe("DragSession — invariante solo-comandos", () => {
     expect(handle.getDoc().rootChildren).toEqual(["h1", "sec", "h2", "nuevo-1"]);
   });
 
+  it("drop of a new container from the palette: its declared slots start as empty lists (drop zone)", () => {
+    const { registry, handle, spy, layout } = makeBench();
+    // Like the real Section: the slot is declared in `fields`, not in `defaultProps`.
+    registry.register([{ type: "Box", label: "Caja", fields: { children: { type: "slot" } }, defaultProps: {}, render: () => null }]);
+    const session = createDragSession(
+      { handle: spy.wrapped, registry, getLayout: () => layout, generateId: () => "box-1" },
+      { kind: "new", type: "Box" },
+      { x: 0, y: 0 },
+    );
+    session.move({ x: 400, y: 470 });
+    expect(session.drop()).toBe(true);
+    expect(spy.commands[0].item as VersoItem).toEqual({ type: "Box", props: { id: "box-1", children: [] } });
+    expect(handle.getDoc().nodes["box-1"].slots).toEqual({ children: [] });
+  });
+
   it("Escape/cancel: solo limpia el preview — ni transact ni cambio de referencia del doc", () => {
     const { registry, handle, spy, layout } = makeBench();
     const docBefore = handle.getDoc();

@@ -19,6 +19,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { authApi } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
 import { Button } from "@/components/ui";
+import { registerTranslations } from "@/lib/i18n";
 import {
     verifyCopy,
     classifyVerifyFailure,
@@ -28,6 +29,28 @@ import {
     type VerifyStatus,
     type VerifyTone,
 } from "./verifyLink";
+
+// Confirming a change of one's own address (`?change=email`, core/email-change in the backend).
+registerTranslations({
+    es: {
+        "verify.changed.title": "Correo cambiado",
+        "verify.changed.body": "Tu cuenta usa ahora esta dirección de correo. La anterior ya no sirve para recuperar la contraseña.",
+        "verify.changeUnavailable.title": "No se pudo cambiar el correo",
+        "verify.changeUnavailable.body": "Esa dirección ya no se puede usar en esta cuenta. Vuelve a pedir el cambio desde «Mi cuenta» con otra dirección.",
+    },
+    en: {
+        "verify.changed.title": "Email changed",
+        "verify.changed.body": "Your account now uses this email address. The previous one no longer recovers the password.",
+        "verify.changeUnavailable.title": "The email could not be changed",
+        "verify.changeUnavailable.body": "That address can no longer be used for this account. Ask for the change again from My account with another address.",
+    },
+    pt: {
+        "verify.changed.title": "E-mail alterado",
+        "verify.changed.body": "Sua conta agora usa este endereço de e-mail. O anterior não recupera mais a senha.",
+        "verify.changeUnavailable.title": "Não foi possível alterar o e-mail",
+        "verify.changeUnavailable.body": "Esse endereço não pode mais ser usado nesta conta. Peça a alteração de novo em Minha conta com outro endereço.",
+    },
+});
 
 /** Color del icono por tono. Mismo lenguaje visual que /reset-password. */
 const TONE_CLASS: Record<VerifyTone, string> = {
@@ -44,6 +67,8 @@ function VerifyEmailInner() {
     // La lista blanca se aplica en el render, no en el efecto: un enlace mal formado es un estado
     // INICIAL («enlace incompleto»), no algo que descubramos después de pintar otra cosa.
     const link = useMemo(() => parseVerifyLink(params.get("uid"), params.get("token")), [params]);
+    // A link that confirms a change of one's own address always carries the account id.
+    const isEmailChange = params.get("change") === "email";
     const [status, setStatus] = useState<VerifyStatus>(() => (link ? "verifying" : "missing"));
     // Guarda contra la doble invocación del efecto en modo estricto: el token es de un solo uso.
     const startedRef = useRef(false);
@@ -56,7 +81,14 @@ function VerifyEmailInner() {
         let active = true;
         // Si este navegador ya confirmó esta cuenta no se vuelve a llamar: el token es de un solo uso
         // y el segundo intento devolvería un 400 que se leería como «tu enlace no vale».
-        const settle: Promise<VerifyStatus> = wasVerifiedHere(link, store)
+        const settle: Promise<VerifyStatus> = isEmailChange
+            ? (link.uid === null
+                ? Promise.resolve<VerifyStatus>("missing")
+                : authApi.confirmEmailChange({ uid: link.uid, token: link.token }).then(
+                      (): VerifyStatus => "changed",
+                      (err): VerifyStatus => classifyVerifyFailure(err)
+                  ))
+            : wasVerifiedHere(link, store)
             ? Promise.resolve<VerifyStatus>("already")
             // A current link sends the token alone; a legacy one, the uid it carried as well.
             : authApi.verifyEmail(link.uid !== null ? { uid: link.uid, token: link.token } : { token: link.token }).then(
@@ -73,7 +105,7 @@ function VerifyEmailInner() {
         return () => {
             active = false;
         };
-    }, [link]);
+    }, [link, isEmailChange]);
 
     const copy = verifyCopy(status, t);
 

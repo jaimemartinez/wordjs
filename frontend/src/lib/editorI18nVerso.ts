@@ -7,6 +7,12 @@
 import type { Tri } from './editorI18n';
 
 export const VERSO_CHROME_STRINGS: Tri[] = [
+    // Editor-only notices of the navigation blocks (components/content/blocks.tsx, via coreBlocks' editorTr).
+    { es: "Esta página", en: "This page", pt: "Esta página" },
+    { es: "Este bloque mostrará las traducciones de la página. Aún no hay ninguna (sitio monolingüe).", en: "This block will show the page's translations. There are none yet (single-language site).", pt: "Este bloco mostrará as traduções da página. Ainda não há nenhuma (site monolíngue)." },
+    { es: "La tabla de contenidos listará los títulos de esta página en el rango elegido (los que no tienen ID / ancla reciben uno al publicar).", en: "The table of contents will list this page's headings in the chosen range (those without an ID / anchor get one when published).", pt: "O sumário listará os títulos desta página no intervalo escolhido (os que não têm ID / âncora recebem um ao publicar)." },
+    { es: "Paneles: se asignan a los 6 primeros elementos de nivel superior, en orden (panel 1 → primer elemento…). Un panel vacío deja su elemento como enlace simple.", en: "Panels: they go to the first 6 top-level items, in order (panel 1 → first item…). An empty panel leaves its item as a plain link.", pt: "Painéis: vão para os 6 primeiros itens de nível superior, em ordem (painel 1 → primeiro item…). Um painel vazio deixa seu item como link simples." },
+    { es: "Panel de «{name}»", en: "Panel for “{name}”", pt: "Painel de «{name}»" },
     { es: "Elige un símbolo en el panel de propiedades.", en: "Choose a symbol in the properties panel.", pt: "Escolha um símbolo no painel de propriedades." },
     { es: "Cargando símbolo…", en: "Loading symbol…", pt: "Carregando símbolo…" },
     { es: "Este símbolo fue eliminado — elige otro.", en: "This symbol was deleted — choose another.", pt: "Este símbolo foi excluído — escolha outro." },

@@ -3845,8 +3845,11 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
         h.state = 'running'; h.pid = containedPid || (child && child.pid) || null; h.startedAt = Date.now();
         h.sandbox = null; // a refusal recorded by an earlier launch no longer describes this child
         // A clean MANUAL (re)start (activate / grants-reload / dev-reload / admin restart) resets the
-        // crash accounting; a supervised auto-restart keeps counting toward the crash-loop cap.
-        if (!opts.supervised) { h.crashWindow = []; h.restarts = 0; stopping.delete(key); }
+        // crash accounting; a supervised auto-restart keeps counting toward the crash-loop cap. It also
+        // drops the last error: that error described an earlier attempt (a launch refused before the
+        // permissions were granted, say), and kept beside `running` it read as a fault of THIS run, even after
+        // an uninstall and reinstall (QA S3R-10). A supervised restart keeps it: it is why the child restarted.
+        if (!opts.supervised) { h.crashWindow = []; h.restarts = 0; h.lastError = null; h.lastExitCode = null; stopping.delete(key); }
     });
 }
 

@@ -336,6 +336,9 @@ export interface Category {
     parent?: number;
 }
 
+/** A change of one's own primary address waiting for the link sent to it (`expires`: epoch ms). */
+export interface PendingEmailChange { email: string; expires: number }
+
 export interface User {
     id: number;
     username: string;
@@ -810,8 +813,14 @@ export const usersApi = {
     accountCapabilities: () => apiGet<AccountCapabilityDeclaration[]>("/users/account-capabilities"),
     // Self-service update for the logged-in user (any role). Changing the password OR either recovery
     // address requires currentPassword — ask selfEditNeedsCurrentPassword, do not re-derive the rule.
+    // When the site can send account mail, a new primary address is not applied at once: the answer
+    // carries `pendingEmail` and the change waits for the link sent to that address.
     updateMe: (data: { displayName?: string; email?: string; personalEmail?: string; password?: string; currentPassword?: string }) =>
-        apiPut<User>("/users/me", data),
+        apiPut<User & { pendingEmail?: PendingEmailChange }>("/users/me", data),
+    /** The change of my own address waiting for its link, or null. */
+    pendingEmailChange: () => apiGet<{ pending: PendingEmailChange | null }>("/users/me/email-change"),
+    /** Forget that change: its link stops working. */
+    cancelEmailChange: () => apiDelete<{ pending: null }>("/users/me/email-change"),
     /**
      * "Sign me out everywhere" — ends every session of MY account and leaves the API tokens alone.
      *
@@ -871,6 +880,9 @@ export const authApi = {
      */
     verifyEmail: (data: { uid?: number; token: string }) =>
         apiPost<{ ok: boolean; message: string }>("/auth/verify-email", data),
+    /** Follows the link sent to a new address of one's own: `/verify-email?change=email&uid=…&token=…`. */
+    confirmEmailChange: (data: { uid: number; token: string }) =>
+        apiPost<{ ok: boolean; email: string }>("/auth/confirm-email-change", data),
     /**
      * Multisite: redeem a network administrator's one-time handoff into this site (the token from the
      * fragment of /login/handoff). Sets a 30-minute session marked as a handoff.

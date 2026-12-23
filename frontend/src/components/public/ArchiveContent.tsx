@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Post } from "@/lib/api";
 import { pageHref, postDateLabel, type Paginated } from "@/lib/public/archives";
 import { postCardExcerpt } from "@/lib/postExcerpt";
+import { featuredImageSrc } from "@/lib/mediaUsage";
+import { buildSrcSet, type MediaSizes } from "@/lib/imageSrcset";
 
 /**
  * The listing every archive route renders — category, tag, author, date, custom taxonomy.
@@ -31,6 +33,8 @@ export interface ArchiveContentProps {
     basePath: string;
     /** Shown when the term exists but has no posts. */
     emptyMessage?: string;
+    /** Where media is served from (the site's media bucket), for the cards' featured images. */
+    mediaBase?: string;
 }
 
 /**
@@ -120,6 +124,7 @@ export default function ArchiveContent({
     page,
     basePath,
     emptyMessage = "No posts here yet.",
+    mediaBase = "",
 }: ArchiveContentProps) {
     const { items, page: current, total, totalPages } = page;
     return (
@@ -153,6 +158,18 @@ export default function ArchiveContent({
                             key={post.id}
                             className="wjs-post-card group bg-[var(--wjs-bg-surface,#ffffff)] rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 border border-[var(--wjs-border-subtle,#f3f4f6)] overflow-hidden"
                         >
+                            {/* The entry's featured image, as on the entry itself (QA S1-R2-09: the card had none). */}
+                            {(() => {
+                                const src = featuredImageSrc(post as Parameters<typeof featuredImageSrc>[0], mediaBase);
+                                if (!src) return null;
+                                const set = buildSrcSet(src, (post as { featuredMedia?: { mediaDetails?: MediaSizes } }).featuredMedia?.mediaDetails);
+                                return (
+                                    <Link href={`/${post.slug || post.id}`} className="wjs-post-card-image block" tabIndex={-1} aria-hidden="true">
+                                        {/* eslint-disable-next-line @next/next/no-img-element -- media library file, served as is (or from the media bucket) */}
+                                        <img src={src} srcSet={set.srcSet} sizes={set.srcSet ? set.sizes : undefined} alt="" loading="lazy" decoding="async" className="w-full h-auto" />
+                                    </Link>
+                                );
+                            })()}
                             <div className="wjs-post-card-body p-8">
                                 <div className="wjs-post-card-meta flex flex-wrap items-center gap-3 text-sm text-[var(--wjs-color-text-muted,#6b7280)] mb-4">
                                     <span className="wjs-post-card-badge bg-[var(--wjs-bg-muted,#eff6ff)] text-[var(--wjs-color-primary,#1d4ed8)] px-3 py-1 rounded-full font-medium">
