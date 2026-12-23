@@ -306,6 +306,33 @@ jobs:
       - name: Verify the catalog matches the artifacts it publishes
         run: npm run verify:marketplace
 
+      # The live catalog may serve a plugin NEWER than this build's: one published from main after the
+      # tag's commit. Every site reads releases/latest/download, so attaching this catalog as it is would
+      # put the older version back in front of all of them. marketplace-keep-published.js keeps each such
+      # package (its zip checked against the live entry's size and sha256) and changes nothing else.
+      # After the verify step (which checks the catalog against the sources, where a kept package does not
+      # come from) and before signing, so the signature covers the catalog as published.
+      - name: Keep plugins the live catalog serves at a newer version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          live="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)"
+          if [[ -z "$live" ]]; then echo "No release yet: nothing is published."; exit 0; fi
+          pub="$RUNNER_TEMP/published-marketplace"
+          mkdir -p "$pub"
+          for f in marketplace-index.json marketplace-themes-index.json; do
+            gh release download "$live" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir "$pub"
+          done
+          node backend/scripts/marketplace-keep-published.js plan marketplace/dist "$pub" > "$pub/needed.txt"
+          while IFS= read -r z; do
+            if [[ -n "$z" ]]; then
+              gh release download "$live" --repo "$GITHUB_REPOSITORY" --pattern "$z" --dir "$pub"
+            fi
+          done < "$pub/needed.txt"
+          node backend/scripts/marketplace-keep-published.js apply marketplace/dist "$pub" | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Detached Ed25519 signatures (<index>.sig) next to both indexes, uploaded with marketplace/dist/*
       # below. Same step as marketplace-publish.yml; a no-op without the MARKETPLACE_SIGNING_KEY secret.
       # After the verify step on purpose: that gate treats unreferenced files in dist/ as orphans.
