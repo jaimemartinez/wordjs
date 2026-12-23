@@ -717,6 +717,9 @@ exports.getStatus = (req, res) => {
     res.json({
         currentDriver,
         availableDrivers: ['sqlite-legacy', 'sqlite-native', 'postgres', 'mysql'],
+        // A single site on a server engine may move to another database of the same engine (a UTF8 one,
+        // another server); a network moves whole and only onto another engine (runMigration).
+        sameEngineMove: (currentDriver === 'postgres' || currentDriver === 'mysql') && !require('../site-context').multisiteEnabled(),
         status: globalStatus,
         legacyFiles,
         // Changes on every boot: the panel waits for a new one after a migration (core/restart).
@@ -760,6 +763,18 @@ exports.cleanup = (req, res) => {
     }
 };
 
+/** Do two server connections name the same database? Host compared case-insensitively, localhost = 127.0.0.1. */
+function isSameServerDatabase(current, target, driver) {
+    const host = (h) => { const v = String(h || 'localhost').trim().toLowerCase(); return v === '127.0.0.1' || v === '::1' ? 'localhost' : v; };
+    const defPort = driver === 'mysql' ? 3306 : 5432;
+    const port = (p) => Number(p) || defPort;
+    // config.db fills a missing port with Postgres' 5432 whatever the engine: on MySQL that is its 3306.
+    const currentPort = driver === 'mysql' && Number(current.port) === 5432 ? 3306 : port(current.port);
+    return host(current.host) === host(target.host) && currentPort === port(target.port)
+        && String(current.name || '') === String(target.name || '');
+}
+exports._isSameServerDatabase = isSameServerDatabase;
+
 exports.runMigration = async (req, res) => {
     const { targetDriver, dbHost, dbUser, dbPassword, dbName, dbPort } = req.body;
     // TLS to a server target: verified unless explicitly opted out; a CA is accepted inline (PEM) only,
@@ -791,6 +806,14 @@ exports.runMigration = async (req, res) => {
     if (targetDriver === currentDriver && targetDriver !== 'postgres' && targetDriver !== 'mysql') {
         // Allow re-migration to postgres/mysql for credential updates, but block file-to-file defaults
         return res.status(400).json({ error: 'Already using this driver' });
+    }
+    // The same engine is a move to ANOTHER database (a UTF8 one, another server): never onto the database
+    // the site runs on, whose tables the copy would write over while reading them.
+    if (targetDriver === currentDriver && isSameServerDatabase(config.db || {}, { host: dbHost, port: dbPort, name: dbName }, targetDriver)) {
+        return res.status(409).json({
+            code: 'db_migration_target_is_active',
+            error: 'That is the database the site runs on. Create another database (for example with ENCODING \'UTF8\' TEMPLATE template0) and move the site to it.',
+        });
     }
     // A SQLite target is written to data/<its default name> (and .tmp beside it), deleting what is there
     // at the swap. With a pinned dbPath that can be the file the site is running on: refused before
