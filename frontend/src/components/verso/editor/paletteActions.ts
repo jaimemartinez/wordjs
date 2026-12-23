@@ -24,7 +24,8 @@ import { SYMBOL_BLOCK_TYPE } from "@/lib/symbols";
 import type { EditorHandle } from "@/lib/verso/store";
 import type { VersoData, VersoItem } from "@/lib/verso/types";
 import { subtreeToItem } from "@/lib/verso/commands";
-import { duplicateSelected, moveSelected, removeSelected } from "../overlay/actionBarCommands";
+import type { BlockRegistry } from "@/lib/verso/registry";
+import { duplicateSelected, groupSelected, moveSelected, removeSelected, toggleLockSelected, ungroupSelected } from "../overlay/actionBarCommands";
 import { copyStylesFromSelected, pasteStylesToSelected } from "./blockClipboard";
 
 /** Misma forma que el PaletteAction del legacy (CommandPalette.tsx L29). */
@@ -70,6 +71,10 @@ export interface VersoPaletteActionDeps {
     saveSymbol: () => void;
     /** Ayuda de atajos de teclado (la misma que abre «?»); sin ella, la fila no aparece. */
     openShortcuts?: () => void;
+    /** «Buscar y reemplazar» (Ctrl/⌘+H); sin él, la fila no aparece. */
+    openFindReplace?: () => void;
+    /** The live registry — «Agrupar en sección» needs the Section definition; without it the row is left out. */
+    registry?: BlockRegistry;
 }
 
 /** Props inyectadas por el resolver SSR que JAMÁS se persisten en un símbolo (legacy L1580-1583). */
@@ -82,6 +87,11 @@ export interface SaveSymbolIO {
     labelOf: (type: string) => string;
     /** Sello horario del nombre — inyectable en tests (default: hora local HH:MM). */
     stamp?: () => string;
+    /**
+     * Pide el nombre (el diálogo del panel, nunca prompt() nativo) con `suggested` precargado; null =
+     * cancelado. Sin él se guarda con el nombre sugerido (QA S1-R2-06: guardaba sin preguntar).
+     */
+    askName?: (suggested: string) => Promise<string | null>;
 }
 
 /**
@@ -107,8 +117,15 @@ export async function saveSelectedAsSymbol(
     const stamp = io.stamp
         ? io.stamp()
         : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const suggested = `${io.labelOf(item.type)} · ${stamp}`;
+    let name = suggested;
+    if (io.askName) {
+        const asked = await io.askName(suggested);
+        if (asked === null) return "skipped";
+        name = asked.trim().slice(0, 200) || suggested;
+    }
     try {
-        await io.create(`${io.labelOf(item.type)} · ${stamp}`, [{ type: item.type, props }]);
+        await io.create(name, [{ type: item.type, props }]);
         return "saved";
     } catch {
         return "error";
@@ -216,6 +233,48 @@ export function buildVersoPaletteActions(d: VersoPaletteActionDeps): PaletteActi
             if (id) moveSelected(d.handle, id, 1);
         },
     });
+    const registry = d.registry;
+    if (registry) {
+        acts.push({
+            id: "group",
+            ms: "view_agenda",
+            hint: "Ctrl+G",
+            label: d.tr("Agrupar en sección"),
+            run: () => {
+                const id = selectedId();
+                if (id) groupSelected(d.handle, registry, id);
+            },
+        });
+    }
+    acts.push({
+        id: "ungroup",
+        ms: "view_stream",
+        hint: "Ctrl+Shift+G",
+        label: d.tr("Desagrupar"),
+        run: () => {
+            const id = selectedId();
+            if (id) ungroupSelected(d.handle, id);
+        },
+    });
+    acts.push({
+        id: "lock",
+        ms: "lock",
+        label: d.tr("Bloquear o desbloquear el bloque"),
+        run: () => {
+            const id = selectedId();
+            if (id) toggleLockSelected(d.handle, id);
+        },
+    });
+    const openFindReplace = d.openFindReplace;
+    if (openFindReplace) {
+        acts.push({
+            id: "find-replace",
+            ms: "search",
+            hint: "Ctrl+H",
+            label: d.tr("Buscar y reemplazar"),
+            run: () => openFindReplace(),
+        });
+    }
     acts.push({
         id: "page-settings",
         ms: "settings",

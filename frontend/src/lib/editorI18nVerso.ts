@@ -7,6 +7,12 @@
 import type { Tri } from './editorI18n';
 
 export const VERSO_CHROME_STRINGS: Tri[] = [
+    // Editor-only notices of the navigation blocks (components/content/blocks.tsx, via coreBlocks' editorTr).
+    { es: "Esta página", en: "This page", pt: "Esta página" },
+    { es: "Este bloque mostrará las traducciones de la página. Aún no hay ninguna (sitio monolingüe).", en: "This block will show the page's translations. There are none yet (single-language site).", pt: "Este bloco mostrará as traduções da página. Ainda não há nenhuma (site monolíngue)." },
+    { es: "La tabla de contenidos listará los títulos de esta página en el rango elegido (los que no tienen ID / ancla reciben uno al publicar).", en: "The table of contents will list this page's headings in the chosen range (those without an ID / anchor get one when published).", pt: "O sumário listará os títulos desta página no intervalo escolhido (os que não têm ID / âncora recebem um ao publicar)." },
+    { es: "Paneles: se asignan a los 6 primeros elementos de nivel superior, en orden (panel 1 → primer elemento…). Un panel vacío deja su elemento como enlace simple.", en: "Panels: they go to the first 6 top-level items, in order (panel 1 → first item…). An empty panel leaves its item as a plain link.", pt: "Painéis: vão para os 6 primeiros itens de nível superior, em ordem (painel 1 → primeiro item…). Um painel vazio deixa seu item como link simples." },
+    { es: "Panel de «{name}»", en: "Panel for “{name}”", pt: "Painel de «{name}»" },
     { es: "Elige un símbolo en el panel de propiedades.", en: "Choose a symbol in the properties panel.", pt: "Escolha um símbolo no painel de propriedades." },
     { es: "Cargando símbolo…", en: "Loading symbol…", pt: "Carregando símbolo…" },
     { es: "Este símbolo fue eliminado — elige otro.", en: "This symbol was deleted — choose another.", pt: "Este símbolo foi excluído — escolha outro." },
@@ -580,4 +586,30 @@ export const VERSO_CHROME_STRINGS: Tri[] = [
     { es: "Espaciado", en: "Spacing", pt: "Espaçamento" },
     { es: "Borde", en: "Border", pt: "Borda" },
     { es: "Bloque sin componente registrado:", en: "Block with no registered component:", pt: "Bloco sem componente registrado:" },
+    // Group / ungroup, block lock, find & replace (actionBarCommands.ts, FindReplaceDialog.tsx).
+    { es: "Agrupar en sección", en: "Group in a section", pt: "Agrupar em uma seção" },
+    { es: "Agrupar en sección (Ctrl+G)", en: "Group in a section (Ctrl+G)", pt: "Agrupar em uma seção (Ctrl+G)" },
+    { es: "Desagrupar", en: "Ungroup", pt: "Desagrupar" },
+    { es: "Desagrupar (Ctrl+Shift+G)", en: "Ungroup (Ctrl+Shift+G)", pt: "Desagrupar (Ctrl+Shift+G)" },
+    { es: "Bloquear bloque", en: "Lock block", pt: "Bloquear bloco" },
+    { es: "Desbloquear bloque", en: "Unlock block", pt: "Desbloquear bloco" },
+    { es: "Bloquear bloque: no se podrá mover ni eliminar", en: "Lock block: it can't be moved or deleted", pt: "Bloquear bloco: não poderá ser movido nem excluído" },
+    { es: "Desbloquear bloque: se podrá mover y eliminar", en: "Unlock block: it can be moved and deleted again", pt: "Desbloquear bloco: poderá ser movido e excluído" },
+    { es: "Bloqueado: desbloquéalo para eliminarlo", en: "Locked: unlock it to delete it", pt: "Bloqueado: desbloqueie para excluí-lo" },
+    { es: "Bloquear o desbloquear el bloque", en: "Lock or unlock the block", pt: "Bloquear ou desbloquear o bloco" },
+    { es: "Buscar y reemplazar", en: "Find and replace", pt: "Localizar e substituir" },
+    { es: "Buscar", en: "Find", pt: "Localizar" },
+    { es: "Buscar en el texto de la página", en: "Find in the page's text", pt: "Localizar no texto da página" },
+    { es: "Reemplazar por", en: "Replace with", pt: "Substituir por" },
+    { es: "Reemplazar", en: "Replace", pt: "Substituir" },
+    { es: "Reemplazar todo", en: "Replace all", pt: "Substituir tudo" },
+    { es: "Mayúsculas y minúsculas", en: "Match case", pt: "Diferenciar maiúsculas" },
+    { es: "Palabra completa", en: "Whole word", pt: "Palavra inteira" },
+    { es: "{n} coincidencia", en: "{n} match", pt: "{n} ocorrência" },
+    { es: "{n} coincidencias", en: "{n} matches", pt: "{n} ocorrências" },
+    { es: "{n} texto", en: "{n} text", pt: "{n} texto" },
+    { es: "{n} textos", en: "{n} texts", pt: "{n} textos" },
+    { es: "{n} reemplazos. Ctrl+Z los deshace todos.", en: "{n} replaced. Ctrl+Z undoes them all.", pt: "{n} substituições. Ctrl+Z desfaz todas." },
+    { es: "Nada que reemplazar.", en: "Nothing to replace.", pt: "Nada para substituir." },
+    { es: "Bloqueado: pulsa para desbloquearlo", en: "Locked: click to unlock", pt: "Bloqueado: clique para desbloquear" },
 ];

@@ -98,7 +98,7 @@ async function boot(extraOptions: Record<string, string> = {}): Promise<Boot> {
         provideMail() { },
         notify: Object.assign(async () => { }, { registerTransport() { } }),
         dns: {
-            resolveMx: async () => { throw new Error('queryMx ENOTFOUND'); },
+            resolveMx: async () => { throw new Error('queryMx ETIMEOUT'); }, // temporary: a domain that does not exist (ENOTFOUND) fails at once
             resolveTxt: async () => { throw new Error('queryTxt ENOTFOUND'); },
             resolve4: async () => { throw new Error('queryA ENOTFOUND'); },
             resolve6: async () => { throw new Error('queryAaaa ENOTFOUND'); },
@@ -192,7 +192,7 @@ test('a temporary failure still re-arms the retry after the recipient rewrite', 
     const b = await boot();
     try {
         const id = await retryRow(b);
-        await b.tick(); // DNS fails in this harness → a temporary failure
+        await b.tick(); // DNS times out in this harness → a temporary failure
         const after: any = await row(b, id);
         assert.equal(after.delivery_status, 'retry', 'still queued for another attempt');
         assert.ok(after.next_attempt_at && Date.parse(after.next_attempt_at) > Date.now(), 'with a future attempt time');

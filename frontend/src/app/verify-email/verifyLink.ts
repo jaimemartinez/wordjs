@@ -35,6 +35,8 @@ export type VerifyStatus =
     | "already"    // this browser already confirmed this account with this link
     | "invalid"    // expired, already used or nonexistent (400 from the backend)
     | "unavailable" // valid link, but the username or address was taken since (409 from the backend)
+    | "changed"    // a change of one's own address, confirmed just now (?change=email links)
+    | "changeUnavailable" // that new address can no longer be used (409 rest_email_change_unavailable)
     | "throttled"  // 429 from the /auth limiter
     | "error";     // network down or 5xx
 
@@ -72,8 +74,9 @@ export function parseVerifyLink(uidRaw: string | null | undefined, tokenRaw: str
  * than 429 counts as an invalid link: the backend deliberately answers the same for a bad, an expired and
  * an already consumed token, and that route has no other 4xx.
  */
-export function classifyVerifyFailure(err: unknown): "invalid" | "unavailable" | "throttled" | "error" {
+export function classifyVerifyFailure(err: unknown): "invalid" | "unavailable" | "changeUnavailable" | "throttled" | "error" {
     const e = (err ?? {}) as { code?: unknown; status?: unknown };
+    if (e.code === "rest_email_change_unavailable") return "changeUnavailable";
     if (e.code === "rest_invalid_verification") return "invalid";
     // Only the holder of a VALID link gets this: nothing was reserved while the registration waited, and
     // someone else took the username or the address before it was confirmed.
@@ -155,6 +158,8 @@ const VERIFY_KEYS: Record<VerifyStatus, { icon: string; tone: VerifyTone; action
     missing: { icon: "fa-link-slash", tone: "warn", action: true },
     invalid: { icon: "fa-triangle-exclamation", tone: "warn", action: true },
     unavailable: { icon: "fa-user-slash", tone: "warn", action: true },
+    changed: { icon: "fa-circle-check", tone: "ok", action: true },
+    changeUnavailable: { icon: "fa-envelope-circle-check", tone: "warn", action: true },
     throttled: { icon: "fa-hourglass-half", tone: "warn", action: true },
     error: { icon: "fa-plug-circle-exclamation", tone: "error", action: true },
 };

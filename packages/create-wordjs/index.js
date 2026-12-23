@@ -252,9 +252,12 @@ function readBody(res) {
 // or above that version that publishes no signature is refused as well.
 
 /** The project's release-signing public keys (PEM, Ed25519 SPKI). Several, so a key can be rotated. */
-const RELEASE_SIGNING_KEYS = [];
+const RELEASE_SIGNING_KEYS = [
+    // Release key 1 (2026-12-22). Its private half is only the RELEASE_SIGNING_KEY secret of release.yml.
+    '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEABRXqKqeqyP5OL9e9gRFuplSDwXq5WLwdQn5F8Zaio84=\n-----END PUBLIC KEY-----\n',
+];
 /** The first release tag every later release must be signed from (e.g. 'v2.12.0'), or null. */
-const SIGNATURE_REQUIRED_SINCE = null;
+const SIGNATURE_REQUIRED_SINCE = 'v2.11.30';
 
 /** Numeric x.y.z compare of two tags (pre-release suffixes ignored); <0, 0 or >0. */
 function compareTags(a, b) {
@@ -1673,7 +1676,8 @@ if (require.main === module) {
 }
 
 module.exports = {
-    pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, compareTags, extractZip, normalizeSha256, parseChecksumFile, classifyZipSource, sha256File,
+    pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, compareTags,
+    RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, extractZip, normalizeSha256, parseChecksumFile, classifyZipSource, sha256File,
     parseArgs, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,
     copyMerge, PRESERVE_ON_UPGRADE,
     sysctlDropIn, serviceUserProblem, systemdPreflight, createSystemdStagingDir, LOW_PORT_ADVICE, HELP, installedFileMode,

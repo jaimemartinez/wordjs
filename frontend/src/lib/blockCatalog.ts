@@ -73,6 +73,12 @@ export const BLOCK_META: Record<string, BlockMeta> = {
     Breadcrumbs: { icon: "fa-angle-right", ms: "subject", group: "Navegación", desc: "Rastro de ancestros de la página", label: "Migas de pan" },
     LangSwitcher: { icon: "fa-language", ms: "web", group: "Navegación", desc: "Traducciones de la página (multilingüe)", label: "Selector de idioma" },
     TableOfContents: { icon: "fa-list-ol", ms: "list_alt", group: "Navegación", desc: "Índice de los títulos de la página", label: "Tabla de contenidos" },
+    // `ms` names below all ship in the Material Symbols subset (see the BlockMeta note above).
+    Notice: { icon: "fa-circle-info", ms: "info", group: "Contenido", desc: "Aviso destacado: información, éxito, advertencia o peligro", label: "Aviso" },
+    Code: { icon: "fa-code", ms: "code", group: "Contenido", desc: "Fragmento de código con formato monoespaciado", label: "Código" },
+    ProgressBars: { icon: "fa-bars-progress", ms: "timeline", group: "Contenido", desc: "Barras con porcentaje (habilidades, metas)", label: "Barras de progreso" },
+    Countdown: { icon: "fa-hourglass-half", ms: "schedule", group: "Marketing", desc: "Cuenta atrás hasta una fecha", label: "Cuenta atrás" },
+    Gallery: { icon: "fa-images", ms: "collections", group: "Medios", desc: "Cuadrícula de imágenes con pie de foto", label: "Galería" },
     // Dynamic
     PostsGrid: { icon: "fa-newspaper", ms: "newspaper", group: "Dinámicos", desc: "Cuadrícula de entradas" },
     CategoryPosts: { icon: "fa-folder-tree", ms: "category", group: "Dinámicos", desc: "Entradas por categoría" },

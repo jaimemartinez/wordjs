@@ -189,6 +189,18 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // WordPress's feed URLs, which readers, importers and old links still try: each points at the feed this
+  // site publishes (QA S1-R2-10: /category/<slug>/feed and /comments/feed answered 404). Relative
+  // destinations, so a network site keeps its own host.
+  async redirects() {
+    return [
+      { source: '/feed', destination: '/feed.xml', permanent: true },
+      { source: '/comments/feed', destination: '/comments/feed.xml', permanent: true },
+      { source: '/category/:slug/feed', destination: '/category/:slug/feed.xml', permanent: true },
+      { source: '/tag/:slug/feed', destination: '/tag/:slug/feed.xml', permanent: true },
+      { source: '/author/:slug/feed', destination: '/author/:slug/feed.xml', permanent: true },
+    ];
+  },
   async rewrites() {
     // MULTISITE: another site of the network is served from the internal `wjs-site/[siteHost]` route
     // tree. src/proxy.ts sets `x-wordjs-site-route` (the site's validated main hostname) on that site's

@@ -28,7 +28,10 @@ export type HotkeyAction =
     | "copy"
     | "paste"
     | "escape"
-    | "shortcuts";
+    | "shortcuts"
+    | "group"
+    | "ungroup"
+    | "findReplace";
 
 export interface HotkeyEventLike {
     key: string;
@@ -51,6 +54,8 @@ export function hotkeyActionOf(e: HotkeyEventLike): HotkeyAction | null {
     if (mod && key === "d") return "duplicate";
     if (mod && key === "c") return "copy";
     if (mod && key === "v") return "paste";
+    if (mod && key === "g") return e.shiftKey ? "ungroup" : "group";
+    if (mod && key === "h" && !e.shiftKey) return "findReplace";
     return null;
 }
 

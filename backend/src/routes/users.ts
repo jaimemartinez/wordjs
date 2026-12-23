@@ -1398,11 +1398,33 @@ router.put('/me', networkHandoff.refuseHandoffSession, asyncHandler(async (req: 
     // proved the password (a changed address always demands it — see recoveryChanged).
     if (await primaryEmailTakenByAnother(email, req.user.id)) return unusableEmail(res);
 
+    // CONFIRMED BY MAIL (core/email-change, QA M2-42): when the site can deliver account mail, a new
+    // primary address is not written here. It waits for the link sent to it; the current address stays.
+    const emailChange = require('../core/email-change');
+    let pendingEmail: { email: string; expires: number } | null = null;
+    if (isRealEmailChange(req.user.userEmail, email) && await emailChange.emailChangeNeedsConfirmation()) {
+        delete updateData.email;
+        pendingEmail = await emailChange.requestEmailChange(req.user, String(email), require('../core/email-templates').langFromRequest(req));
+        await recordAudit(req.user.id, 'user.email_change.requested', 'user', req.user.id, {});
+    }
+
     const updated = await User.update(req.user.id, updateData);
     // A changed recovery address invalidates any reset link already in flight to the old one.
     if (recoveryChanged) await invalidatePendingPasswordReset(req.user.id);
     await recordProfileWriteAudit(req.user.id, req.user.id, updateData);
-    res.json(updated.toJSON());
+    res.json(pendingEmail ? { ...updated.toJSON(), pendingEmail } : updated.toJSON());
+}));
+
+/**
+ * GET /users/me/email-change — the change of the own address that is waiting for its link, or null.
+ * DELETE /users/me/email-change — forget it (its link stops working).
+ */
+router.get('/me/email-change', asyncHandler(async (req: Request, res: Response) => {
+    res.json({ pending: await require('../core/email-change').pendingEmailChange(req.user.id) });
+}));
+router.delete('/me/email-change', networkHandoff.refuseHandoffSession, asyncHandler(async (req: Request, res: Response) => {
+    await require('../core/email-change').cancelEmailChange(req.user.id);
+    res.json({ pending: null });
 }));
 
 /**
@@ -2083,9 +2105,12 @@ router.get('/me/export', sessionOnly, asyncHandler(async (req: Request, res: Res
     const comments = await dbAsync.all(
         'SELECT comment_id, comment_post_id, comment_date, comment_content, comment_approved FROM comments WHERE user_id = ? ORDER BY comment_date DESC LIMIT 5000', [uid]);
     const profile = req.user.toJSON();
+    // The account's own settings, not the server's bookkeeping: two-factor state (used challenge ids, the
+    // last accepted step) and underscore-prefixed internals mean nothing to the person (QA X2R-06).
+    const meta = Object.fromEntries(Object.entries(profile.meta || {}).filter(([k]) => !/^mfa_/.test(k) && !k.startsWith('_')));
     const body = {
         exportedAt: new Date().toISOString(),
-        profile: { id: profile.id, username: profile.username, email: profile.email, displayName: profile.displayName, role: profile.role, personalEmail: profile.personalEmail, avatarUrl: profile.avatarUrl, meta: profile.meta },
+        profile: { id: profile.id, username: profile.username, email: profile.email, displayName: profile.displayName, role: profile.role, personalEmail: profile.personalEmail, avatarUrl: profile.avatarUrl, meta },
         entries: entries.map((r: any) => ({ id: r.id, type: r.post_type, status: r.post_status, title: r.post_title, slug: r.post_name, date: r.post_date, modified: r.post_modified })),
         comments: comments.map((r: any) => ({ id: r.comment_id, postId: r.comment_post_id, date: r.comment_date, status: r.comment_approved, content: r.comment_content })),
         media: media.map((r: any) => ({ id: r.id, title: r.post_title, mimeType: r.post_mime_type, date: r.post_date })),

@@ -38,7 +38,11 @@ test("crear página: 3 bloques por paleta, editar props, guardar, recargar y ver
     // Selección por click en el canvas (listener capture del VersoEditor).
     const ids = await blockIdsIn(frame.locator("body"));
     expect(ids.length).toBe(3);
-    await frame.locator(`[data-wjs-block-id="${ids[0]}"]`).click();
+    // Click the Heading's right end: the selected Card's action bar sits over the blocks above it
+    // (anchored at their left edge), so the centre can be under the toolbar rather than the Heading.
+    const heading = frame.locator(`[data-wjs-block-id="${ids[0]}"]`);
+    const headingBox = await heading.boundingBox();
+    await heading.click({ position: { x: Math.max(1, (headingBox?.width ?? 20) - 12), y: (headingBox?.height ?? 20) / 2 } });
 
     // Regresión: la ruta nueva monta Movimiento sin selección y, antes del fix, su useState
     // quedaba cerrado para siempre aunque el store ya tuviera un bloque seleccionado.

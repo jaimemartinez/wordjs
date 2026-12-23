@@ -6,7 +6,7 @@
 export type VisualContractVersion = 1;
 export type TemplateBlockType = "PageContent" | "Section" | "Grid" | "FlexRow" | "Columns" | "Spacer" | "Divider" | "PostsGrid" | "CategoryPosts" | "SearchBar" | "TemplatePart";
 export type ChromeBlockType = "ChromeLogo" | "ChromeSiteTitle" | "ChromeNav" | "ChromeSearch" | "ChromeSocials" | "ChromeText" | "ChromeButton" | "ChromeSpacer" | "ChromeRow" | "ChromeColumns" | "ChromeHeading" | "ChromeRichText" | "ChromeCopyright" | "ChromeLanguageSwitcher" | "ChromeWidgets";
-export type CoreBlockType = "Heading" | "Text" | "Image" | "Divider" | "Button" | "Spacer" | "Section" | "Grid" | "FlexRow" | "Columns" | "Card" | "Quote" | "Table" | "IconList" | "SocialLinks" | "Stats" | "HTMLEmbed" | "PricingTable" | "Testimonial" | "CTABanner" | "VideoEmbed" | "Hero" | "PostsGrid" | "CategoryPosts" | "AudioPlayer" | "Accordion" | "Tabs" | "SearchBar" | "Form" | "Symbol" | "ParticleField" | "NavMenu" | "SiteLogo" | "BackToTop" | "OffCanvas" | "Breadcrumbs" | "LangSwitcher" | "TableOfContents" | "MegaMenu";
+export type CoreBlockType = "Heading" | "Text" | "Image" | "Divider" | "Button" | "Spacer" | "Section" | "Grid" | "FlexRow" | "Columns" | "Card" | "Quote" | "Table" | "IconList" | "SocialLinks" | "Stats" | "HTMLEmbed" | "PricingTable" | "Testimonial" | "CTABanner" | "VideoEmbed" | "Hero" | "PostsGrid" | "CategoryPosts" | "AudioPlayer" | "Accordion" | "Tabs" | "SearchBar" | "Form" | "Symbol" | "ParticleField" | "NavMenu" | "SiteLogo" | "BackToTop" | "OffCanvas" | "Breadcrumbs" | "LangSwitcher" | "TableOfContents" | "MegaMenu" | "Notice" | "Code" | "ProgressBars" | "Countdown" | "Gallery";
 export type CoreBlockCategory = "content" | "layout";
 export type TemplatePartArea = "header" | "footer" | "sidebar" | "general";
 

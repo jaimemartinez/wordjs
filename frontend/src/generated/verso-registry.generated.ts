@@ -265,6 +265,36 @@ export const GENERATED_CORE_BLOCK_REGISTRY = [
       "panel4",
       "panel5"
     ]
+  },
+  {
+    "type": "Notice",
+    "category": "content",
+    "renderer": "Notice",
+    "slots": []
+  },
+  {
+    "type": "Code",
+    "category": "content",
+    "renderer": "Code",
+    "slots": []
+  },
+  {
+    "type": "ProgressBars",
+    "category": "content",
+    "renderer": "ProgressBars",
+    "slots": []
+  },
+  {
+    "type": "Countdown",
+    "category": "content",
+    "renderer": "Countdown",
+    "slots": []
+  },
+  {
+    "type": "Gallery",
+    "category": "content",
+    "renderer": "Gallery",
+    "slots": []
   }
 ] as const satisfies readonly GeneratedCoreBlockRegistration[];
 export const CORE_BLOCK_TYPES = GENERATED_CORE_BLOCK_REGISTRY.map((block) => block.type) as readonly CoreBlockType[];

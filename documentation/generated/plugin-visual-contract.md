@@ -87,6 +87,11 @@ Límites: 65536 bytes, 100 bloques y profundidad 3.
 | `LangSwitcher` | layout | — |
 | `TableOfContents` | layout | — |
 | `MegaMenu` | layout | `panel0`, `panel1`, `panel2`, `panel3`, `panel4`, `panel5` |
+| `Notice` | content | — |
+| `Code` | content | — |
+| `ProgressBars` | content | — |
+| `Countdown` | content | — |
+| `Gallery` | content | — |
 
 ## Reglas de seguridad
 

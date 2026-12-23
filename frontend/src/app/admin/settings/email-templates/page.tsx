@@ -25,12 +25,16 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useModal } from "@/contexts/ModalContext";
 import { PageHeader, Button, Card, Field, Input, ColorInput, Switch, SegmentedControl, Tabs, UnstyledButton } from "@/components/ui";
 import { LABEL_CLASS, HELP_CLASS } from "@/components/ui/Field";
+import { unknownPlaceholders } from "@/lib/emailPlaceholders";
 import EmailBodyEditor, { type InsertAtCaret } from "./EmailBodyEditor";
 
 const GROUPS: Array<EmailTemplateSummary["group"]> = ["account", "site", "comments", "plugin"];
 const LANGS: EmailLang[] = ["es", "en", "pt"];
 /** The layout's background when none is chosen (core/email-templates DEFAULT_BACKGROUND). */
 const DEFAULT_BACKGROUND = "#f4f5f7";
+
+/** The longest subject the server stores (backend core/email-templates MAX_SUBJECT). */
+const SUBJECT_MAX = 200;
 
 export default function EmailTemplatesPage() {
     const { t, language } = useI18n();
@@ -252,7 +256,9 @@ export default function EmailTemplatesPage() {
                                     ref={subjectRef}
                                     label={t("emails.subject")}
                                     value={draft.subject}
-                                    maxLength={200}
+                                    maxLength={SUBJECT_MAX}
+                                    // The field stops at the limit: say so before a paste is cut silently (QA M2-36).
+                                    help={draft.subject.length >= SUBJECT_MAX - 20 ? t("emails.subjectCount").replace("{count}", String(draft.subject.length)).replace("{max}", String(SUBJECT_MAX)) : undefined}
                                     required
                                     onFocus={() => { lastFocus.current = "subject"; }}
                                     onChange={(e) => setDraft((d) => ({ ...d, subject: e.target.value }))}
@@ -298,6 +304,14 @@ export default function EmailTemplatesPage() {
                                         ))}
                                     </div>
                                     <p className={HELP_CLASS}>{t("emails.placeholdersHelp")}</p>
+                                    {(() => {
+                                        const unknown = unknownPlaceholders([draft.subject, draft.body], detail.placeholders.map((p) => p.key));
+                                        return unknown.length ? (
+                                            <p role="status" data-testid="email-unknown-placeholders" className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                                                {t("emails.unknownPlaceholders").replace("{list}", unknown.map((k) => `{${k}}`).join(", "))}
+                                            </p>
+                                        ) : null;
+                                    })()}
                                 </div>
 
                                 {detail.hasAction && (

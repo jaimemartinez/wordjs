@@ -5,7 +5,8 @@
  */
 export interface BulkResult<K> {
     done: K[];
-    failed: Array<{ id: K; reason: string }>;
+    /** `error` is the thrown value itself, so a screen can translate it (apiErrorText) instead of showing `reason`. */
+    failed: Array<{ id: K; reason: string; error?: unknown }>;
 }
 
 export async function runEach<K>(ids: K[], op: (id: K) => Promise<unknown>): Promise<BulkResult<K>> {
@@ -15,7 +16,7 @@ export async function runEach<K>(ids: K[], op: (id: K) => Promise<unknown>): Pro
             await op(id);
             result.done.push(id);
         } catch (e: unknown) {
-            result.failed.push({ id, reason: e instanceof Error && e.message ? e.message : String(e) });
+            result.failed.push({ id, reason: e instanceof Error && e.message ? e.message : String(e), error: e });
         }
     }
     return result;

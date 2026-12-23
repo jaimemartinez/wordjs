@@ -125,7 +125,7 @@ async function boot(dnsRecords: Txt = {}, extraOptions: Record<string, string> =
         provideMail() { },
         notify: Object.assign(async () => { }, { registerTransport() { } }),
         dns: {
-            resolveMx: async () => { throw new Error('queryMx ENOTFOUND'); },
+            resolveMx: async () => { throw new Error('queryMx ETIMEOUT'); }, // temporary: a domain that does not exist (ENOTFOUND) fails at once
             resolveTxt: async (name: string) => (await resolveTxt(name)),
             resolve4: async () => { throw new Error('queryA ENOTFOUND'); },
             resolve6: async () => { throw new Error('queryAaaa ENOTFOUND'); },

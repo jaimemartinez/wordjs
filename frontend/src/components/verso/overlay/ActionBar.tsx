@@ -10,6 +10,7 @@
  */
 import React from "react";
 import MSym from "@/components/editor/MSym";
+import { UnstyledButton } from "@/components/ui";
 import { useOptionalI18n } from "@/contexts/I18nContext";
 import { trStr } from "@/lib/editorI18n";
 import type { EditorHandle } from "@/lib/verso/store";
@@ -19,9 +20,12 @@ import {
     actionBarModel,
     duplicateSelected,
     editSelectedInline,
+    groupSelected,
     moveSelected,
     removeSelected,
     selectParent,
+    toggleLockSelected,
+    ungroupSelected,
 } from "./actionBarCommands";
 
 const BAR_BTN_CLS =
@@ -88,6 +92,51 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
     // Opcional: la barra también vive en el Verso Lab y en el editor de chrome; fuera del provider, ES.
     const language = useOptionalI18n()?.language ?? "es";
     const model = actionBarModel(handle.getDoc(), registry, nodeId);
+    // «Más opciones»: the less frequent actions (group, ungroup, lock) live in a menu so the bar stays
+    // short — it sits over the block above the selection, and every extra button covers more of it.
+    // Keyed by block: selecting another block closes the menu without an effect.
+    const [menuFor, setMenuFor] = React.useState<string | null>(null);
+    const menuOpen = menuFor === nodeId;
+    const setMenuOpen = (open: boolean | ((o: boolean) => boolean)) =>
+        setMenuFor((cur) => ((typeof open === "function" ? open(cur === nodeId) : open) ? nodeId : null));
+    const menuRef = React.useRef<HTMLDivElement | null>(null);
+    const moreRef = React.useRef<HTMLButtonElement | null>(null);
+    React.useEffect(() => {
+        if (!menuOpen) return;
+        const doc = barRef.current?.ownerDocument ?? document;
+        const onDown = (e: PointerEvent) => {
+            if (!barRef.current?.contains(e.target as Node)) setMenuFor(null);
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== "Escape") return;
+            e.preventDefault();
+            e.stopPropagation();
+            setMenuFor(null);
+            moreRef.current?.focus();
+        };
+        // The bar lives in the editor's document, but most "outside" presses land on the canvas,
+        // which is an iframe with its own document: listen there too.
+        const docs: Document[] = [doc];
+        for (const frame of Array.from(doc.querySelectorAll("iframe"))) {
+            try {
+                if (frame.contentDocument) docs.push(frame.contentDocument);
+            } catch {
+                /* cross-origin frame: none of ours */
+            }
+        }
+        for (const d of docs) {
+            d.addEventListener("pointerdown", onDown, true);
+            d.addEventListener("keydown", onKey, true);
+        }
+        const first = menuRef.current?.querySelector<HTMLElement>("[role=menuitem]");
+        first?.focus();
+        return () => {
+            for (const d of docs) {
+                d.removeEventListener("pointerdown", onDown, true);
+                d.removeEventListener("keydown", onKey, true);
+            }
+        };
+    }, [menuOpen]);
     if (!model) return null;
     // El overlay vive DENTRO del lienzo escalado (escritorio a 1280 px en un área de ~600 → ×0,45):
     // sin compensar, la barra se encogía con él hasta botones de 12 px. Se contra-escala (1/s) para
@@ -106,6 +155,21 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
         >
             <MSym name={icon} size={size} />
         </button>
+    );
+    const menuItem = (icon: string, name: string, shortcut: string, onClick: () => void, disabled = false) => (
+        <UnstyledButton
+            role="menuitem"
+            disabled={disabled}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container-high)] focus-visible:bg-[var(--ed-surface-container-high)] focus-visible:outline-none disabled:opacity-40"
+            onClick={() => {
+                setMenuOpen(false);
+                onClick();
+            }}
+        >
+            <MSym name={icon} size={16} className="text-[var(--ed-on-surface-variant)]" />
+            <span className="flex-1">{tr(name)}</span>
+            {shortcut && <span className="text-[11px] text-[var(--ed-on-surface-variant)] pointer-coarse:hidden">{shortcut}</span>}
+        </UnstyledButton>
     );
     // Encima del bloque; si no cabe (borde superior del canvas), dentro del bloque. El alto es el
     // MEDIDO: en pantallas táctiles los botones crecen a 44 px y una constante de 34 montaba la barra
@@ -139,7 +203,43 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
             {btn("content_copy", 15, "Duplicar bloque", "Duplicar bloque (Ctrl+D)", () => duplicateSelected(handle, nodeId))}
             {model.canEditInline &&
                 btn("edit", 16, "Editar texto", "Editar texto (doble clic)", () => editSelectedInline(handle, registry, nodeId))}
-            {btn("delete", 16, "Eliminar bloque", "Eliminar bloque (Supr)", () => removeSelected(handle, nodeId))}
+            {model.locked &&
+                btn("lock", 15, "Desbloquear bloque", "Bloqueado: pulsa para desbloquearlo", () => toggleLockSelected(handle, nodeId))}
+            {btn("delete", 16, "Eliminar bloque", model.canRemove ? "Eliminar bloque (Supr)" : "Bloqueado: desbloquéalo para eliminarlo", () => removeSelected(handle, nodeId), !model.canRemove)}
+            <UnstyledButton
+                ref={moreRef}
+                className={BAR_BTN_CLS}
+                aria-label={tr("Más opciones")}
+                title={tr("Más opciones")}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((o) => !o)}
+            >
+                <MSym name="more_vert" size={16} />
+            </UnstyledButton>
+            {menuOpen && (
+                <div
+                    ref={menuRef}
+                    role="menu"
+                    aria-label={tr("Más opciones")}
+                    data-wjs-actionbar-menu=""
+                    className="absolute right-0 top-full mt-1 min-w-52 rounded-lg border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-lowest,#fff)] py-1 shadow-xl"
+                    onKeyDown={(e) => {
+                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                        e.preventDefault();
+                        const items = [...(menuRef.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])") ?? [])];
+                        const i = items.indexOf(e.target as HTMLElement);
+                        const next = items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+                        next?.focus();
+                    }}
+                >
+                    {menuItem("view_agenda", "Agrupar en sección", "Ctrl+G", () => groupSelected(handle, registry, nodeId), !model.canGroup)}
+                    {model.canUngroup && menuItem("view_stream", "Desagrupar", "Ctrl+Shift+G", () => ungroupSelected(handle, nodeId))}
+                    {model.locked
+                        ? menuItem("lock_open", "Desbloquear bloque", "", () => toggleLockSelected(handle, nodeId))
+                        : menuItem("lock", "Bloquear bloque", "", () => toggleLockSelected(handle, nodeId))}
+                </div>
+            )}
         </div>
     );
 }

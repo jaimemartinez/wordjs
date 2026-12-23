@@ -181,16 +181,16 @@ export default function BlockPalette({ registry, onInsert }: BlockPaletteProps) 
                                                 onInsert(item.name);
                                             }
                                         }}
-                                        className="group min-h-16 flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-lowest)] hover:border-[var(--ed-primary)] hover:bg-[var(--ed-surface-container-low)] hover:shadow-sm transition-[border-color,background-color,box-shadow] cursor-grab active:cursor-grabbing"
+                                        className="group min-h-16 flex items-center gap-1.5 px-1.5 py-2 rounded-xl border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-lowest)] hover:border-[var(--ed-primary)] hover:bg-[var(--ed-surface-container-low)] hover:shadow-sm transition-[border-color,background-color,box-shadow] cursor-grab active:cursor-grabbing"
                                     >
-                                        <span className="w-8 h-8 shrink-0 rounded-lg bg-[var(--ed-surface-container)] group-hover:bg-[var(--ed-primary-container)] flex items-center justify-center transition-colors">
+                                        <span className="w-7 h-7 shrink-0 rounded-lg bg-[var(--ed-surface-container)] group-hover:bg-[var(--ed-primary-container)] flex items-center justify-center transition-colors">
                                             <MSym
                                                 name={item.ms}
                                                 size={18}
                                                 className="text-[var(--ed-on-surface-variant)] group-hover:text-[var(--ed-on-primary-container)] transition-colors"
                                             />
                                         </span>
-                                        <span className="min-w-0 flex-1 text-[11px] leading-snug text-left font-medium text-[var(--ed-on-surface)] line-clamp-2">
+                                        <span className="min-w-0 flex-1 text-[11px] leading-snug text-left font-medium text-[var(--ed-on-surface)] line-clamp-2 hyphens-auto break-words">
                                             {item.label}
                                         </span>
                                     </div>

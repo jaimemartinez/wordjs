@@ -3334,8 +3334,9 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
                         const multer = require('multer');
                         // Cap upload size: this was the ONE multer instance with no fileSize limit, so a
                         // plugin multipart route (e.g. mail attachments) accepted multi-GB bodies → tmp-disk DoS.
-                        let maxFileSize = 10 * 1024 * 1024;
-                        try { maxFileSize = require('../config/app').uploads.maxFileSize || maxFileSize; } catch { /* default */ }
+                        // The cap is the panel's upload limit (Settings → Media), read per request: a fixed
+                        // number here ignored it, so a site set to 30 MB still refused a 12 MB attachment.
+                        // One multer instance per distinct limit, built on first use.
                         // Staged INSIDE the plugin's own private tmp storage, the one place its sandbox can
                         // read the file it is handed as req.file.path (the OS temp dir was not: every upload
                         // was unreadable to the handler). Created by the host, before the first request.
@@ -3344,8 +3345,19 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
                         // Bound the NON-file parts too: busboy holds every text field in memory, and a plugin
                         // route without auth takes this from anyone. A plugin form needs a handful of small
                         // fields next to its one file.
-                        const up = multer({ dest: stagingDir, limits: MULTIPART_LIMITS(maxFileSize) });
-                        mw.push(up.single(String(msg.opts.multipart)));
+                        const field = String(msg.opts.multipart);
+                        const byLimit = new Map<number, any>();
+                        mw.push((req: any, res: any, next: any) => {
+                            require('./upload-limit').maxUploadBytes().then((limit: number) => {
+                                let up = byLimit.get(limit);
+                                if (!up) {
+                                    up = multer({ dest: stagingDir, limits: MULTIPART_LIMITS(limit) }).single(field);
+                                    if (byLimit.size > 8) byLimit.clear();
+                                    byLimit.set(limit, up);
+                                }
+                                up(req, res, next);
+                            }, next);
+                        });
                         startUploadReaper(stagingDir); // sweep crash-orphaned temp uploads (the per-request unlink handles the happy path)
                     } catch (e: any) { log.warn({ slug: logSafe(slug), err: e }, `[Isolate ${logSafe(slug)}] multipart unavailable`); }
                 }
@@ -3833,8 +3845,11 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
         h.state = 'running'; h.pid = containedPid || (child && child.pid) || null; h.startedAt = Date.now();
         h.sandbox = null; // a refusal recorded by an earlier launch no longer describes this child
         // A clean MANUAL (re)start (activate / grants-reload / dev-reload / admin restart) resets the
-        // crash accounting; a supervised auto-restart keeps counting toward the crash-loop cap.
-        if (!opts.supervised) { h.crashWindow = []; h.restarts = 0; stopping.delete(key); }
+        // crash accounting; a supervised auto-restart keeps counting toward the crash-loop cap. It also
+        // drops the last error: that error described an earlier attempt (a launch refused before the
+        // permissions were granted, say), and kept beside `running` it read as a fault of THIS run, even after
+        // an uninstall and reinstall (QA S3R-10). A supervised restart keeps it: it is why the child restarted.
+        if (!opts.supervised) { h.crashWindow = []; h.restarts = 0; h.lastError = null; h.lastExitCode = null; stopping.delete(key); }
     });
 }
 

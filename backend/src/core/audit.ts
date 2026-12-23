@@ -85,6 +85,10 @@ const AUDIT_ACTIONS = Object.freeze({
     // My Account (routes/users.ts): a new or removed profile picture, and a download of your own data.
     USER_AVATAR_UPDATE: 'user.avatar.update',
     USER_EXPORT: 'user.export',
+    // A change of one's own primary address left waiting for the link sent to it (core/email-change), and
+    // that link followed. Never the addresses.
+    USER_EMAIL_CHANGE_REQUESTED: 'user.email_change.requested',
+    USER_EMAIL_CHANGE_CONFIRMED: 'user.email_change.confirmed',
     USER_ROLE_CHANGE: 'user.role_change',
     USER_SESSIONS_REVOKED: 'user.sessions_revoked',
     // An admin resetting SOMEONE ELSE's second factor. It lives under `user.` (not `auth.`) because
