@@ -25,6 +25,7 @@ import { trStr } from "@/lib/editorI18n";
 import type { EditorHandle } from "@/lib/verso/store";
 import type { BlockRegistry } from "@/lib/verso/registry";
 import type { VersoItem } from "@/lib/verso/types";
+import { UnstyledButton } from "@/components/ui";
 import {
     PATTERNS,
     buildVersoPatternItems,
@@ -140,13 +141,12 @@ export default function PatternsPanel({ handle, registry }: VersoPatternsPanelPr
                         placeholder={trStr("Nombre (ej. Landing base)", language)}
                         className="flex-1 min-w-0 px-2.5 py-2 rounded-md bg-[var(--ed-surface-container-lowest)] border border-[var(--ed-outline-variant)] text-[12px] text-[var(--ed-on-surface)] placeholder:text-[var(--ed-outline)] focus:outline-none focus:ring-1 focus:ring-[var(--ed-primary)] focus:border-[var(--ed-primary)]"
                     />
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={handleSavePattern}
                         className="px-3 py-2 rounded-lg bg-[var(--ed-primary-solid,var(--ed-primary))] text-[var(--ed-on-primary,#fff)] text-[11px] font-bold hover:bg-[var(--ed-primary-hover)] transition-colors"
                     >
                         {trStr("Guardar", language)}
-                    </button>
+                    </UnstyledButton>
                 </div>
                 <p className="text-[10px] text-[var(--ed-outline)] mt-1.5">
                     {trStr("Captura la página actual completa para reutilizarla en otras páginas.", language)}
@@ -196,14 +196,13 @@ export default function PatternsPanel({ handle, registry }: VersoPatternsPanelPr
                                     />
                                 </span>
                             </div>
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 title={trStr("Eliminar plantilla", language)}
                                 onClick={(e) => { e.stopPropagation(); setUserPatterns(deleteUserPattern(p.id)); }}
                                 className="absolute top-2 right-2 w-7 h-7 rounded-md bg-[var(--ed-surface-container-lowest)] border border-[var(--ed-outline-variant)] flex items-center justify-center text-[var(--ed-outline)] hover:text-[var(--ed-error)] opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 transition"
                             >
                                 <MSym name="delete" size={14} />
-                            </button>
+                            </UnstyledButton>
                         </div>
                     ))}
                 </>

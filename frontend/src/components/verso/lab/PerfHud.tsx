@@ -14,6 +14,7 @@
  */
 import React from "react";
 import { createPerfTracker, type PerfSnapshot, type PerfStats, type PerfTracker } from "./perf";
+import { UnstyledButton } from "@/components/ui";
 
 export { createPerfTracker, type PerfTracker };
 
@@ -72,14 +73,13 @@ export default function PerfHud({ tracker }: PerfHudProps) {
         >
             <StatsInline label="input" stats={snap.input} />
             <StatsInline label="transact" stats={snap.transact} />
-            <button
-                type="button"
+            <UnstyledButton
                 aria-label="Reiniciar métricas de rendimiento"
                 className="rounded border border-[var(--ed-outline-variant,#d5d2e0)] px-1 text-[10px] hover:bg-[var(--ed-surface-container,#f0eef6)]"
                 onClick={() => tracker.reset()}
             >
                 reset
-            </button>
+            </UnstyledButton>
         </span>
     );
 }

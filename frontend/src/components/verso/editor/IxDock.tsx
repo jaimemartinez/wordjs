@@ -52,6 +52,7 @@ import {
 } from "./ixPanelModel";
 import type { IxPropKey } from "@/lib/verso/interactions";
 import { dockFieldEntries } from "./panelTabs";
+import { UnstyledButton } from "@/components/ui";
 
 const selectState = (s: VersoEditorState) => s;
 const MOTION_DOCK_KEY = "verso_motion_dock";
@@ -190,8 +191,7 @@ export default function IxDock({ handle, registry }: IxDockProps) {
                     </span>
                 )}
                 <span className="flex-1" />
-                <button
-                    type="button"
+                <UnstyledButton
                     onClick={() => {
                         // Si un pointerup/pointercancel se perdió fuera del iframe, puede quedar un
                         // preview huérfano. Pulsar el propio inspector demuestra que el gesto ya
@@ -206,7 +206,7 @@ export default function IxDock({ handle, registry }: IxDockProps) {
                     className="verso-icon-button !h-9 !w-9"
                 >
                     <MSym name={open ? "expand_more" : "expand_less"} size={16} />
-                </button>
+                </UnstyledButton>
             </header>
 
             {!open && !node && (
@@ -379,8 +379,7 @@ export function DockMotion({
                 <div className="min-h-10 shrink-0 px-3 py-1 flex flex-wrap items-center gap-2 border-b border-[var(--ed-outline-variant)]">
                     {/* «Probar» primario y «Probar todo» secundario a la MISMA altura y radio (antes
                         32 vs 28 px y radio 8 vs 2: hermanos que parecían de dos sistemas). */}
-                    <button
-                        type="button"
+                    <UnstyledButton
                         className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-[var(--ed-primary-solid,var(--ed-primary))] px-3 text-[11px] font-medium text-[var(--ed-on-primary,#fff)] hover:bg-[var(--ed-primary-hover)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
                         disabled={!st.active}
                         title={trStr("Reproducir la interacción de este bloque en el lienzo", language)}
@@ -388,9 +387,8 @@ export function DockMotion({
                         onClick={() => requestIxPreview("block")}
                     >
                         <MSym name="play_arrow" size={14} className="align-[-3px]" /> {trStr("Probar", language)}
-                    </button>
-                    <button
-                        type="button"
+                    </UnstyledButton>
+                    <UnstyledButton
                         className="inline-flex h-8 shrink-0 whitespace-nowrap items-center rounded-lg border border-[var(--ed-outline-variant)] bg-[var(--ed-surface)] px-3 text-[11px] font-medium text-[var(--ed-on-surface)] hover:border-[var(--ed-primary)] hover:text-[var(--ed-primary)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
                         disabled={!st.active}
                         title={trStr("Reproducir todas las interacciones de la página en el lienzo", language)}
@@ -398,7 +396,7 @@ export function DockMotion({
                         onClick={() => requestIxPreview("page")}
                     >
                         {trStr("Probar todo", language)}
-                    </button>
+                    </UnstyledButton>
                     {/* El playhead: el scrubber de siempre en su VARIANTE de transporte — una sola
                         fila alineada a la derecha, como la referencia. El escenario INTERCEPTA la
                         posición (onStageScrub, referencia ESTABLE) para pintar la línea. */}
@@ -421,7 +419,7 @@ export function DockMotion({
                         {trStr("Clips", language)}
                     </span>
                     {clips.map((c) => (
-                        <button
+                        <UnstyledButton
                             key={c.value}
                             type="button"
                             draggable
@@ -435,7 +433,7 @@ export function DockMotion({
                             onClick={() => onFieldChange("ix", addTrackFromPreset(ix, c.value, ixCtx))}
                         >
                             {trStr(c.label, language)}
-                        </button>
+                        </UnstyledButton>
                     ))}
                 </div>
 

@@ -38,6 +38,7 @@ import { partitionFieldEntries, tabAvailability, type PanelTab } from "./panelTa
 import { ancestorChain } from "./outlineModel";
 import { DockMotion } from "./IxDock";
 import { useSiteIxPresets } from "../canvas/useSiteIxPresets";
+import { UnstyledButton } from "@/components/ui";
 
 /** Por debajo de md el dock de movimiento no existe (IxDock: `hidden md:flex`): su cuerpo vive aquí. */
 const PHONE_QUERY = "(max-width: 767.98px)";
@@ -176,8 +177,7 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                         {t('editor.properties')}
                     </p>
                 </div>
-                <button
-                    type="button"
+                <UnstyledButton
                     onClick={onClose}
                     title={t('editor.hideProperties')}
                     aria-label={t('editor.hideProperties')}
@@ -185,7 +185,7 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                 >
                     <MSym name="chevron_right" size={18} className="hidden xl:block" />
                     <MSym name="close" size={18} className="xl:hidden" />
-                </button>
+                </UnstyledButton>
             </header>
 
             {node && (
@@ -194,13 +194,12 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                     data-verso-breadcrumb=""
                     className="shrink-0 px-3 py-1.5 flex items-center gap-0.5 overflow-x-auto scrollbar-hide whitespace-nowrap border-b border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-low)] text-[11px]"
                 >
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={() => handle.select(null)}
                         className="shrink-0 px-1.5 py-0.5 rounded text-[var(--ed-on-surface-variant)] hover:text-[var(--ed-primary)] hover:bg-[var(--ed-surface-container)] transition-colors"
                     >
                         {trStr(docLabel, language)}
-                    </button>
+                    </UnstyledButton>
                     {crumbs.map((c, i) => {
                         const current = i === crumbs.length - 1;
                         return (
@@ -211,13 +210,12 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                                         {trStr(c.label, language)}
                                     </span>
                                 ) : (
-                                    <button
-                                        type="button"
+                                    <UnstyledButton
                                         onClick={() => handle.select(c.id)}
                                         className="shrink-0 px-1.5 py-0.5 rounded text-[var(--ed-on-surface-variant)] hover:text-[var(--ed-primary)] hover:bg-[var(--ed-surface-container)] transition-colors"
                                     >
                                         {trStr(c.label, language)}
-                                    </button>
+                                    </UnstyledButton>
                                 )}
                             </React.Fragment>
                         );
@@ -237,8 +235,7 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                                 data-verso-section={s.key}
                                 className={isLast ? "" : "border-b border-[var(--ed-outline-variant)]"}
                             >
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     onClick={() => toggle(s.key)}
                                     aria-expanded={open}
                                     className="w-full min-h-11 px-4 py-3 flex items-center justify-between group hover:bg-[var(--ed-surface-container-low)] transition-colors"
@@ -252,7 +249,7 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                                         size={16}
                                         className="text-[var(--ed-outline)] group-hover:text-[var(--ed-on-surface)] transition-colors"
                                     />
-                                </button>
+                                </UnstyledButton>
                                 {open && (
                                     <div className="px-4 pb-4 flex flex-col gap-4">
                                         {s.key === "content" && isContainer && (
@@ -283,8 +280,7 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                         tiempo, en pestañas) con altura propia, porque sus paneles se miden contra ella. */}
                     {isPhone && node && def && !isDragging && (
                         <section data-verso-section="motion" className="border-t border-[var(--ed-outline-variant)]">
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => setMotionOpen((o) => !o)}
                                 aria-expanded={motionOpen}
                                 className="w-full min-h-11 px-4 py-3 flex items-center justify-between group hover:bg-[var(--ed-surface-container-low)] transition-colors"
@@ -294,7 +290,7 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
                                     {trStr("Movimiento", language)}
                                 </span>
                                 <MSym name={motionOpen ? "expand_less" : "expand_more"} size={16} className="text-[var(--ed-outline)] group-hover:text-[var(--ed-on-surface)] transition-colors" />
-                            </button>
+                            </UnstyledButton>
                             {motionOpen && (
                                 <div className="relative h-[min(72dvh,600px)] border-t border-[var(--ed-outline-variant)]">
                                     <DockMotion key={node.id} node={node} def={def} handle={handle} ixCtx={ixCtx} language={language} />
@@ -320,14 +316,13 @@ export default function PropertiesPanel({ handle, registry, rootFields, renderEx
             {/* Pie — reset de estilos del bloque a sus propios defaults (undoable). */}
             {blockId && (avail.style || avail.advanced) && (
                 <footer className="shrink-0 p-4 border-t border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-lowest)]">
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={resetStyles}
                         className="w-full min-h-10 rounded-xl border border-[var(--ed-outline-variant)] text-[11px] font-bold uppercase tracking-wide text-[var(--ed-on-surface-variant)] hover:border-[var(--ed-error)] hover:text-[var(--ed-error)] transition-colors flex items-center justify-center gap-1.5"
                     >
                         <MSym name="refresh" size={14} />
                         {trStr("Restablecer estilos", language)}
-                    </button>
+                    </UnstyledButton>
                 </footer>
             )}
         </aside>

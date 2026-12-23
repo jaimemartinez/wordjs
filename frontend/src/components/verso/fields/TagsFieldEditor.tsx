@@ -15,6 +15,7 @@ import { useOptionalAuth } from "@/contexts/AuthContext";
 import { trStr } from "@/lib/editorI18n";
 import { useI18n } from "@/contexts/I18nContext";
 import type { Language } from "@/lib/i18n";
+import { UnstyledButton } from "@/components/ui";
 
 export interface TagOption { value: string; label: string }
 
@@ -78,10 +79,10 @@ export default function TagsFieldEditor({ value, onChange, options, readOnly }: 
                         <li key={v} className="inline-flex items-center gap-1 rounded-full bg-gray-100 pl-2.5 pr-1 py-0.5 text-xs text-gray-700">
                             {labelOf(v)}
                             {!readOnly && (
-                                <button type="button" onClick={() => emit(ids.filter((x) => x !== v))} aria-label={t("Quitar") + " " + labelOf(v)}
+                                <UnstyledButton onClick={() => emit(ids.filter((x) => x !== v))} aria-label={t("Quitar") + " " + labelOf(v)}
                                     className="w-6 h-6 inline-flex items-center justify-center rounded-full hover:bg-gray-200">
                                     <i className="fa-solid fa-xmark text-[10px]" aria-hidden="true"></i>
-                                </button>
+                                </UnstyledButton>
                             )}
                         </li>
                     ))}
@@ -100,10 +101,10 @@ export default function TagsFieldEditor({ value, onChange, options, readOnly }: 
                     <input id={id + "-new"} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t("Nueva etiqueta")}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); create(); } }}
                         className="flex-1 min-w-0 min-h-9 rounded-md border border-gray-200 px-2 text-xs" />
-                    <button type="button" onClick={create} disabled={busy || !newName.trim()}
+                    <UnstyledButton onClick={create} disabled={busy || !newName.trim()}
                         className="min-h-9 px-2.5 rounded-md bg-gray-900 text-white text-xs font-semibold disabled:opacity-50">
                         {t("Añadir")}
-                    </button>
+                    </UnstyledButton>
                 </div>
             )}
             {error && <p role="alert" className="text-xs text-red-600">{error}</p>}

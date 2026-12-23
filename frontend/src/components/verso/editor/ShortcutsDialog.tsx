@@ -10,6 +10,7 @@ import React, { useEffect, useRef } from "react";
 import MSym from "@/components/editor/MSym";
 import { useI18n } from "@/contexts/I18nContext";
 import { trStr } from "@/lib/editorI18n";
+import { UnstyledButton } from "@/components/ui";
 
 /** Teclas por fila (cada una es un <kbd>) + su descripción ES fuente (trStr). */
 const GROUPS: { title: string; rows: { keys: string[]; label: string }[] }[] = [
@@ -90,14 +91,13 @@ export default function ShortcutsDialog({ open, onClose }: { open: boolean; onCl
                         <MSym name="keyboard_command_key" size={18} className="text-[var(--ed-primary)]" />
                         {trStr("Atajos de teclado", language)}
                     </h2>
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={onClose}
                         aria-label={trStr("Cerrar", language)}
                         className="verso-icon-button w-9 h-9 rounded-lg flex items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container-high)] transition-colors"
                     >
                         <MSym name="close" size={18} />
-                    </button>
+                    </UnstyledButton>
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-5 py-4 bg-[var(--ed-surface-container-lowest)] space-y-5">
                     {GROUPS.map((g) => (

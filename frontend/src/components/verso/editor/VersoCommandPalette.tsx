@@ -29,6 +29,7 @@ import { getBlockItems, BLOCK_META } from "@/lib/blockCatalog";
 import type { BlockRegistry } from "@/lib/verso/registry";
 import { useRegistryVersion } from "@/lib/verso/useRegistryVersion";
 import { paletteRowOrder, type PaletteAction } from "./paletteActions";
+import { UnstyledButton } from "@/components/ui";
 
 // Versión real de la app (root package.json, inlined por next.config.ts). ASSET_VERSION es un
 // sello de cache-busting, NO el número de release — el mismo aviso que el legacy.
@@ -242,15 +243,14 @@ function PaletteDialog({
                     >
                         ESC
                     </kbd>
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={onClose}
                         aria-label={trStr("Cerrar", language)}
                         title={trStr("Cerrar", language)}
                         className="verso-icon-button w-10 h-10 rounded-xl flex items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] transition-colors"
                     >
                         <MSym name="close" size={19} />
-                    </button>
+                    </UnstyledButton>
                 </div>
 
                 {/* Results */}

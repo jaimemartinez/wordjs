@@ -17,6 +17,7 @@
 import React from "react";
 import { DEVICE_LABELS, DEVICE_ORDER, DEVICE_WIDTHS, type DeviceKind } from "./viewport";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { UnstyledButton } from "@/components/ui";
 
 const BTN_CLS =
     "rounded border px-2 py-1 text-xs disabled:opacity-40";
@@ -34,7 +35,7 @@ export default function ViewportControls({ value, onChange }: ViewportControlsPr
     return (
         <div role="group" aria-label={tr("Viewport del lienzo")} className="flex items-center gap-1">
             {DEVICE_ORDER.map((device) => (
-                <button
+                <UnstyledButton
                     key={device}
                     type="button"
                     aria-pressed={value === device}
@@ -44,7 +45,7 @@ export default function ViewportControls({ value, onChange }: ViewportControlsPr
                     onClick={() => onChange(device)}
                 >
                     {tr(DEVICE_LABELS[device])}
-                </button>
+                </UnstyledButton>
             ))}
         </div>
     );

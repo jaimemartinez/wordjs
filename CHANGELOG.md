@@ -13,6 +13,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - **The block settings' buttons and the chrome editor's widget-area picker use the admin's form kit.** The
   appearance, animation, CSS, link and visibility fields and the motion preview take their buttons from
   `@/components/ui` (always `type="button"`, the kit's focus ring), and the widget-area choice is the kit's select.
+- **The Verso editor's buttons use the admin's form kit.** The toolbar, panels, palette, outline, interactions
+  dock and timeline, field controls, bubble menu and canvas controls take their buttons from `@/components/ui`
+  (always `type="button"` unless they submit, the kit's focus ring); their look does not change.
 - **Themes, the header and footer editor and database migration use the admin's form kit.** Their fields,
   selects, colour fields, checkboxes, file choosers and buttons come from `@/components/ui`, with labels and
   help tied to each field. Icon-only actions have names, busy actions show the kit's pending state, and the

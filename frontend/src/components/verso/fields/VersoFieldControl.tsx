@@ -19,6 +19,7 @@
  */
 import React, { useId, useState } from "react";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { UnstyledButton } from "@/components/ui";
 import type {
   ArrayVersoField,
   CustomVersoField,
@@ -306,33 +307,30 @@ function ArrayControl(props: ControlProps<ArrayVersoField>) {
               <div className="mb-1 flex items-center justify-between gap-2">
                 <span className="truncate text-xs font-medium text-[var(--ed-on-surface)]">{summary}</span>
                 <span className="flex shrink-0 gap-1">
-                  <button
-                    type="button"
+                  <UnstyledButton
                     className={BTN_CLS}
                     aria-label={trf("Subir elemento {n}", { n: i + 1 })}
                     disabled={readOnly || i === 0}
                     onClick={() => onChange(arrayMove(items, i, i - 1))}
                   >
                     ↑
-                  </button>
-                  <button
-                    type="button"
+                  </UnstyledButton>
+                  <UnstyledButton
                     className={BTN_CLS}
                     aria-label={trf("Bajar elemento {n}", { n: i + 1 })}
                     disabled={readOnly || i === items.length - 1}
                     onClick={() => onChange(arrayMove(items, i, i + 1))}
                   >
                     ↓
-                  </button>
-                  <button
-                    type="button"
+                  </UnstyledButton>
+                  <UnstyledButton
                     className={BTN_CLS}
                     aria-label={trf("Quitar elemento {n}", { n: i + 1 })}
                     disabled={readOnly || !canRemoveItem(field, items)}
                     onClick={() => onChange(arrayRemoveAt(field, items, i))}
                   >
                     ×
-                  </button>
+                  </UnstyledButton>
                 </span>
               </div>
               {Object.entries(field.arrayFields).map(([key, subField]) => (
@@ -350,15 +348,14 @@ function ArrayControl(props: ControlProps<ArrayVersoField>) {
           );
         })}
       </ul>
-      <button
-        type="button"
+      <UnstyledButton
         className={`${BTN_CLS} mt-2 w-full`}
         aria-label={trf("Añadir elemento a {label}", { label: labelText || tr("la lista") })}
         disabled={readOnly || !canAddItem(field, items)}
         onClick={() => onChange(arrayAppend(field, items))}
       >
         {tr("+ Añadir")}
-      </button>
+      </UnstyledButton>
     </div>
   );
 }
@@ -399,8 +396,7 @@ function ExternalControl(props: ControlProps<ExternalVersoField>) {
     <FieldShell id={id} label={tr(labelTextOf(props))}>
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-xs text-[var(--ed-on-surface-variant)]">{summary}</span>
-        <button
-          type="button"
+        <UnstyledButton
           id={id}
           className={BTN_CLS}
           disabled={readOnly || !renderExternalPicker}
@@ -408,17 +404,16 @@ function ExternalControl(props: ControlProps<ExternalVersoField>) {
           onClick={() => setOpen(true)}
         >
           {tr("Seleccionar…")}
-        </button>
+        </UnstyledButton>
         {hasValue && (
-          <button
-            type="button"
+          <UnstyledButton
             className={BTN_CLS}
             aria-label={tr("Quitar selección")}
             disabled={readOnly}
             onClick={() => onChange(undefined)}
           >
             ×
-          </button>
+          </UnstyledButton>
         )}
       </div>
       {open &&

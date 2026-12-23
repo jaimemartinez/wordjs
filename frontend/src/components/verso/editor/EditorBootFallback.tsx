@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import "@/components/editor-theme.css";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { UnstyledButton } from "@/components/ui";
 
 const STUCK_AFTER_MS = 15000;
 
@@ -103,13 +104,12 @@ export default function EditorBootFallback() {
             <span className="text-[13px] text-[var(--ed-on-surface-variant)]">
               {tr("El editor está tardando más de lo normal.")}
             </span>
-            <button
-              type="button"
+            <UnstyledButton
               onClick={() => window.location.reload()}
               className="min-h-11 px-2 text-[13px] font-semibold text-[var(--ed-primary)] hover:underline"
             >
               {tr("Recargar")}
-            </button>
+            </UnstyledButton>
           </div>
         </div>
       )}

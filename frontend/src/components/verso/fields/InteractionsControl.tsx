@@ -153,6 +153,7 @@ import IxScrubberControl from "./IxScrubberControl";
 import IxTimeline from "./IxTimeline";
 import { localizeIxWarning } from "@/lib/verso/interactions/warningsI18n";
 import VersoFieldControl from "./VersoFieldControl";
+import { UnstyledButton } from "@/components/ui";
 
 const BTN =
   "rounded border border-[var(--ed-outline-variant)] px-2 py-1 text-[11px] text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] disabled:opacity-40";
@@ -417,8 +418,7 @@ export default function InteractionsControl({
           {/* Con escenario externo, el TRANSPORTE (probar + scrubber) vive en el dock. */}
           {!stage && (
             <>
-              <button
-                type="button"
+              <UnstyledButton
                 className={BTN}
                 disabled={!state.active}
                 title={tr("Reproducir la interacción de este bloque en el lienzo")}
@@ -426,9 +426,8 @@ export default function InteractionsControl({
                 onClick={() => (onPreview ? onPreview("block") : requestIxPreview("block"))}
               >
                 <MSym name="play_arrow" size={12} className="align-[-2px]" /> {tr("Probar")}
-              </button>
-              <button
-                type="button"
+              </UnstyledButton>
+              <UnstyledButton
                 className={`${BTN} px-1.5`}
                 disabled={!state.active}
                 title={tr("Reproducir todas las interacciones de la página en el lienzo")}
@@ -436,18 +435,17 @@ export default function InteractionsControl({
                 onClick={() => (onPreview ? onPreview("page") : requestIxPreview("page"))}
               >
                 {tr("Probar todo")}
-              </button>
+              </UnstyledButton>
             </>
           )}
-          <button
-            type="button"
+          <UnstyledButton
             className={BTN}
             disabled={state.spec === null}
             aria-label={tr("Quitar la interacción del bloque")}
             onClick={() => onChange(clearIx())}
           >
             {tr("Quitar")}
-          </button>
+          </UnstyledButton>
         </span>
       </div>
 
@@ -691,13 +689,12 @@ export default function InteractionsControl({
                 </div>
               ))}
               {hasOwnRange && (
-                <button
-                  type="button"
+                <UnstyledButton
                   className={`${BTN} w-full`}
                   onClick={() => onChange(resetRange(value, ixCtx))}
                 >
                   {tr("Restablecer tramo")}
-                </button>
+                </UnstyledButton>
               )}
             </fieldset>
           )}
@@ -731,13 +728,12 @@ export default function InteractionsControl({
               className="mb-3 rounded border border-dashed border-[var(--ed-outline-variant)] px-2 py-1.5 text-[11px] text-[var(--ed-on-surface-variant)]"
             >
               {tr("Los pasos vienen del preajuste y se comparten con los demás bloques que lo usan. Editarlo en Ajustes los cambia todos, sin tocar el contenido de ninguna página.")}
-              <button
-                type="button"
+              <UnstyledButton
                 className={`${BTN} mt-1.5 w-full`}
                 onClick={() => onChange(unlinkPreset(value, ixCtx))}
               >
                 {tr("Desvincular y editar solo este bloque")}
-              </button>
+              </UnstyledButton>
             </div>
           ) : (
             <>
@@ -755,8 +751,7 @@ export default function InteractionsControl({
               )}
               <div className="mb-3 flex gap-1">
                 {state.tracks.length < IX_MAX_TRACKS && (
-                  <button
-                    type="button"
+                  <UnstyledButton
                     className={`${BTN} flex-1`}
                     title={tr("Añadir una pista nueva (nace neutra: no mueve nada hasta que la edites)")}
                     onClick={() => {
@@ -766,11 +761,10 @@ export default function InteractionsControl({
                     }}
                   >
                     {tr("+ Añadir pista")}
-                  </button>
+                  </UnstyledButton>
                 )}
                 {state.tracks.length > 1 && (
-                  <button
-                    type="button"
+                  <UnstyledButton
                     className={`${BTN} flex-1`}
                     aria-label={trf("Quitar la pista {n}", { n: active + 1 })}
                     onClick={() => {
@@ -779,7 +773,7 @@ export default function InteractionsControl({
                     }}
                   >
                     {tr("Quitar pista")}
-                  </button>
+                  </UnstyledButton>
                 )}
               </div>
 
@@ -1092,14 +1086,13 @@ export default function InteractionsControl({
                 ))}
               </ol>
               {!linked && (
-                <button
-                  type="button"
+                <UnstyledButton
                   className={`${BTN} mt-2 w-full`}
                   disabled={track.steps.length >= IX_MAX_STEPS}
                   onClick={() => onChange(addStep(value, ixCtx, active))}
                 >
                   {tr("+ Añadir paso")}
-                </button>
+                </UnstyledButton>
               )}
               {track.steps.length >= IX_MAX_STEPS && (
                 <p className={HINT}>
@@ -1191,14 +1184,13 @@ function StepRow({
       <div className="mb-1 flex items-center justify-between gap-2">
         <span className="text-[11px] font-medium text-[var(--ed-on-surface)]">{label}</span>
         {!readOnly && !isFirst && !isLast && (
-          <button
-            type="button"
+          <UnstyledButton
             className={BTN}
             aria-label={trf("Quitar el paso {n}", { n: index + 1 })}
             onClick={onRemove}
           >
             ×
-          </button>
+          </UnstyledButton>
         )}
       </div>
 
@@ -1262,14 +1254,13 @@ function StepRow({
             )}
           </div>
           {!readOnly && (
-            <button
-              type="button"
+            <UnstyledButton
               className={`${BTN} mb-3`}
               aria-label={trf("Quitar {prop} del paso {n}", { prop: tr(IX_PROP_LABELS[key]), n: index + 1 })}
               onClick={() => onProp(key, undefined)}
             >
               ×
-            </button>
+            </UnstyledButton>
           )}
         </div>
       ))}

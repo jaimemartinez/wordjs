@@ -18,6 +18,7 @@ import { useStoreSlice } from "../render/context";
 import { ancestorChain, outlineRows, visibleOutlineRows } from "./outlineModel";
 import { useI18n } from "@/contexts/I18nContext";
 import { trStr } from "@/lib/editorI18n";
+import { UnstyledButton } from "@/components/ui";
 
 const selectDoc = (s: VersoEditorState) => s.doc;
 const selectSelectedId = (s: VersoEditorState) => s.selection.nodeId;
@@ -90,8 +91,7 @@ export default function OutlineTree({ handle, registry }: { handle: EditorHandle
                         className="relative"
                     >
                         {expandable && (
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => toggle(row.id)}
                                 title={trStr(open ? "Contraer" : "Expandir", language)}
                                 aria-label={`${trStr(open ? "Contraer" : "Expandir", language)} ${trStr(row.label, language)}`}
@@ -99,10 +99,9 @@ export default function OutlineTree({ handle, registry }: { handle: EditorHandle
                                 style={{ left: row.depth * 16 }}
                             >
                                 <MSym name={open ? "expand_more" : "chevron_right"} size={16} />
-                            </button>
+                            </UnstyledButton>
                         )}
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => handle.select(row.id)}
                             title={trStr(row.label, language)}
                             data-wjs-outline-id={row.id}
@@ -120,7 +119,7 @@ export default function OutlineTree({ handle, registry }: { handle: EditorHandle
                                     {row.childCount}
                                 </span>
                             )}
-                        </button>
+                        </UnstyledButton>
                     </li>
                 );
             })}

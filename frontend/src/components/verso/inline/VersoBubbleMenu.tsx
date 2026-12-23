@@ -26,6 +26,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import type { ActiveStates } from "@/lib/verso/inline-engine";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { UnstyledButton } from "@/components/ui";
 
 export interface BubbleSelectionState {
     /** Rect de la selección (coords de viewport del documento del iframe). */
@@ -69,8 +70,7 @@ function BubbleButton({
     children: React.ReactNode;
 }) {
     return (
-        <button
-            type="button"
+        <UnstyledButton
             aria-label={label}
             title={label}
             aria-pressed={active === true}
@@ -80,7 +80,7 @@ function BubbleButton({
             className={`${BTN_CLS} ${active ? "bg-white/25 text-white" : "text-gray-200 hover:bg-white/10"}`}
         >
             {children}
-        </button>
+        </UnstyledButton>
     );
 }
 
@@ -220,18 +220,16 @@ const VersoBubbleMenu = React.forwardRef<VersoBubbleMenuHandle, VersoBubbleMenuP
                                     }}
                                     className="min-w-0 flex-1 rounded bg-white/10 px-1.5 py-1 text-xs text-white placeholder:text-gray-400 focus:outline-none"
                                 />
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     aria-label={tr("Aplicar enlace")}
                                     onMouseDown={(e) => e.preventDefault()}
                                     onClick={() => apply(url)}
                                     className={`${BTN_CLS} text-gray-200 hover:bg-white/10`}
                                 >
                                     ✓
-                                </button>
+                                </UnstyledButton>
                                 {active.link !== null && (
-                                    <button
-                                        type="button"
+                                    <UnstyledButton
                                         aria-label={tr("Quitar enlace")}
                                         onMouseDown={(e) => e.preventDefault()}
                                         onClick={() => {
@@ -241,7 +239,7 @@ const VersoBubbleMenu = React.forwardRef<VersoBubbleMenuHandle, VersoBubbleMenuP
                                         className={`${BTN_CLS} text-gray-200 hover:bg-white/10`}
                                     >
                                         ✕
-                                    </button>
+                                    </UnstyledButton>
                                 )}
                             </span>
                             {/* D9: el toggle «nueva pestaña» del legacy entra en el contrato. */}

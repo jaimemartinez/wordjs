@@ -119,6 +119,7 @@ import { PATTERNS, insertVersoPattern } from "./patterns";
 import { runBackgroundSave, runManualSave, type OnSave } from "./saveFlow";
 import { toLocalInputValue, shouldShowPostDateField, SCHEDULED_STATUS } from "@/lib/editorSchedule";
 import { previewHref } from "@/lib/previewHref";
+import { UnstyledButton } from "@/components/ui";
 
 export interface VersoEditorProps {
     /** Documento inicial (la forma persistida `_puck_data`). Se lee UNA vez al montar. */
@@ -248,7 +249,7 @@ function HeaderViewportControls({ value, onChange }: { value: DeviceKind; onChan
     return (
         <div className="hidden xl:flex items-center bg-[var(--ed-surface-container)] p-1 rounded-xl border border-[var(--ed-outline-variant)]">
             {VIEWPORT_ORDER.map((v) => (
-                <button
+                <UnstyledButton
                     key={v}
                     type="button"
                     title={trStr(VIEWPORT_LABEL[v], language)}
@@ -262,7 +263,7 @@ function HeaderViewportControls({ value, onChange }: { value: DeviceKind; onChan
                     }`}
                 >
                     <MSym name={VIEWPORT_ICON[v]} size={18} />
-                </button>
+                </UnstyledButton>
             ))}
         </div>
     );
@@ -274,8 +275,7 @@ function HistoryControls({ handle }: { handle: EditorHandle }) {
     // El chrome re-renderiza con cada notificación del store (useStoreSlice en el padre): leer
     // canUndo/canRedo directo del handle aquí es correcto porque este componente re-renderiza con él.
     const btn = (enabled: boolean, icon: string, title: string, onClick: () => void) => (
-        <button
-            type="button"
+        <UnstyledButton
             title={title}
             disabled={!enabled}
             onClick={onClick}
@@ -286,7 +286,7 @@ function HistoryControls({ handle }: { handle: EditorHandle }) {
             }`}
         >
             <MSym name={icon} size={20} />
-        </button>
+        </UnstyledButton>
     );
     return (
         <div className="flex items-center gap-0.5">
@@ -1051,15 +1051,14 @@ export default function VersoEditor({
                     {/* Izquierda: wordmark + breadcrumb */}
                     <div className="flex items-center gap-2.5 xl:gap-3 min-w-0 flex-1 xl:flex-initial">
                         {onCancel && (
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => void handleExit()}
                                 title={t("editor.cancel")}
                                 aria-label={t("editor.cancel")}
                                 className="xl:hidden verso-icon-button w-10 h-10 -ml-1 shrink-0 rounded-xl flex items-center justify-center text-[var(--ed-on-surface-variant)] active:bg-[var(--ed-surface-container)]"
                             >
                                 <MSym name="chevron_left" size={22} />
-                            </button>
+                            </UnstyledButton>
                         )}
                         <div className="verso-wordmark flex items-center gap-2.5 select-none shrink-0">
                             <span className="verso-wordmark-mark text-[13px] font-extrabold" aria-hidden="true">V</span>
@@ -1073,14 +1072,13 @@ export default function VersoEditor({
                         <div className="h-5 w-px bg-[var(--ed-outline-variant)] hidden xl:block"></div>
                         <div className="hidden xl:flex items-center gap-1.5 text-[12px] text-[var(--ed-on-surface-variant)] min-w-0">
                             {onCancel ? (
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     onClick={() => void handleExit()}
                                     title={t("editor.cancel")}
                                     className="shrink-0 px-1 py-0.5 rounded hover:bg-[var(--ed-surface-container)] hover:text-[var(--ed-primary)] transition-colors"
                                 >
                                     {trStr(breadcrumbRoot || "Páginas", language)}
-                                </button>
+                                </UnstyledButton>
                             ) : (
                                 <span className="shrink-0">{trStr(breadcrumbRoot || "Páginas", language)}</span>
                             )}
@@ -1135,8 +1133,7 @@ export default function VersoEditor({
 
                     {/* Derecha: insertar · replay · guías · propiedades · estado · preview · guardar · avatar */}
                     <div className="flex items-center justify-end gap-1.5 xl:gap-2 min-w-0 shrink-0">
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => setCmdkOpen(true)}
                             title={trStr("Insertar bloque (Ctrl/⌘ + K)", language)}
                             className="hidden xl:flex items-center gap-2 h-9 px-3 rounded-xl border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-lowest)] text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] transition-colors"
@@ -1147,10 +1144,9 @@ export default function VersoEditor({
                                 className="text-[9px] text-[var(--ed-on-surface-variant)] bg-[var(--ed-surface-container)] rounded px-1 py-0.5 leading-none"
                                 style={{ fontFamily: "var(--ed-font-family-monospaced)" }}
                             >⌘K</kbd>
-                        </button>
+                        </UnstyledButton>
 
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => {
                                 if (frameDoc) replayAnimations(frameDoc);
                             }}
@@ -1158,28 +1154,26 @@ export default function VersoEditor({
                             className="hidden xl:flex verso-icon-button w-9 h-9 rounded-lg items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] transition-colors"
                         >
                             <MSym name="play_arrow" size={18} />
-                        </button>
+                        </UnstyledButton>
 
                         {/* Guías (W06/W56): contornos + medidas del seleccionado (canvasGuides
                             compartido re-apuntado a data-wjs-block-id — VersoGuidesController). */}
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => setGuidesOn(!guidesOn)}
                             className={`hidden xl:flex verso-icon-button w-9 h-9 rounded-lg items-center justify-center transition-colors ${guidesOn ? "bg-[var(--ed-primary-container)] text-[var(--ed-on-primary-container)]" : "text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)]"}`}
                             title={trStr("Guías y contornos", language)}
                             aria-pressed={guidesOn}
                         >
                             <MSym name="grid_view" size={16} />
-                        </button>
+                        </UnstyledButton>
 
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => setShowProperties(!showProperties)}
                             className={`hidden xl:flex verso-icon-button w-9 h-9 rounded-lg items-center justify-center transition-colors ${showProperties ? "bg-[var(--ed-primary-container)] text-[var(--ed-on-primary-container)]" : "text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)]"}`}
                             title={showProperties ? t("editor.hideProperties") : t("editor.showProperties")}
                         >
                             <MSym name="tune" size={18} />
-                        </button>
+                        </UnstyledButton>
 
                         {/* Estado desde xl (antes 2xl): en un portátil de 1280-1535 px no había forma de
                             pasar un borrador a publicado ni de programarlo. */}
@@ -1231,21 +1225,19 @@ export default function VersoEditor({
                         )}
 
                         {previewSlug && (
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={handlePreview}
                                 disabled={saving}
                                 title={trStr("Vista previa en el sitio real (los borradores solo los ves tú)", language)}
                                 className="hidden xl:block h-9 px-3.5 rounded-xl text-[12px] font-semibold text-[var(--ed-on-surface)] border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-lowest)] hover:bg-[var(--ed-surface-container)] active:scale-[0.98] duration-150 transition disabled:opacity-50"
                             >
                                 {trStr("Vista Previa", language)}
-                            </button>
+                            </UnstyledButton>
                         )}
 
                         {/* MÁS OPCIONES (móvil y tableta): lo que el header de escritorio pinta suelto. */}
                         <div ref={moreRef} className="relative xl:hidden" data-verso-more="">
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => setMoreOpen((o) => !o)}
                                 aria-haspopup="dialog"
                                 aria-expanded={moreOpen}
@@ -1255,7 +1247,7 @@ export default function VersoEditor({
                                 className="verso-icon-button w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] aria-expanded:bg-[var(--ed-surface-container)]"
                             >
                                 <MSym name="more_vert" size={20} />
-                            </button>
+                            </UnstyledButton>
                             {moreOpen && (
                                 <div
                                     id="verso-more-panel"
@@ -1301,47 +1293,46 @@ export default function VersoEditor({
                                     )}
                                     <div className="flex flex-col gap-1">
                                         {previewSlug && (
-                                            <button type="button" onClick={() => { setMoreOpen(false); handlePreview(); }} disabled={saving} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)] disabled:opacity-50">
+                                            <UnstyledButton onClick={() => { setMoreOpen(false); handlePreview(); }} disabled={saving} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)] disabled:opacity-50">
                                                 <MSym name="visibility" size={18} /> {trStr("Vista Previa", language)}
-                                            </button>
+                                            </UnstyledButton>
                                         )}
-                                        <button type="button" onClick={() => { if (frameDoc) replayAnimations(frameDoc); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
+                                        <UnstyledButton onClick={() => { if (frameDoc) replayAnimations(frameDoc); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
                                             <MSym name="play_arrow" size={18} /> {trStr("Reproducir las animaciones de entrada", language)}
-                                        </button>
+                                        </UnstyledButton>
                                         {/* Lo que en escritorio vive en el rail izquierdo y no tiene pestaña en la barra inferior. */}
-                                        <button type="button" onClick={() => { setMoreOpen(false); setRailView("patterns"); setMobileSheet("left"); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
+                                        <UnstyledButton onClick={() => { setMoreOpen(false); setRailView("patterns"); setMobileSheet("left"); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
                                             <MSym name="dashboard_customize" size={18} /> {trStr("Plantillas", language)}
-                                        </button>
-                                        <button type="button" onClick={() => { setMoreOpen(false); setShowRevisions(false); setCommentsOpen(false); setA11yOpen(false); setMediaOpen(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
+                                        </UnstyledButton>
+                                        <UnstyledButton onClick={() => { setMoreOpen(false); setShowRevisions(false); setCommentsOpen(false); setA11yOpen(false); setMediaOpen(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
                                             <MSym name="image" size={18} /> {trStr("Biblioteca de medios", language)}
-                                        </button>
+                                        </UnstyledButton>
                                         {pageId && (
-                                        <button type="button" onClick={() => { setMoreOpen(false); setShowRevisions(false); setA11yOpen(false); setCommentsOpen(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
+                                        <UnstyledButton onClick={() => { setMoreOpen(false); setShowRevisions(false); setA11yOpen(false); setCommentsOpen(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
                                             <MSym name="forum" size={18} /> {trStr("Comentarios de revisión", language)}
-                                        </button>
+                                        </UnstyledButton>
                                         )}
                                         {pageId && (
-                                        <button type="button" onClick={() => { setMoreOpen(false); setCommentsOpen(false); setA11yOpen(false); setShowRevisions(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
+                                        <UnstyledButton onClick={() => { setMoreOpen(false); setCommentsOpen(false); setA11yOpen(false); setShowRevisions(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
                                             <MSym name="history" size={18} /> {trStr("Historial de revisiones", language)}
-                                        </button>
+                                        </UnstyledButton>
                                         )}
-                                        <button type="button" onClick={() => { setMoreOpen(false); setShowRevisions(false); setCommentsOpen(false); setA11yOpen(true); runAudit(); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
+                                        <UnstyledButton onClick={() => { setMoreOpen(false); setShowRevisions(false); setCommentsOpen(false); setA11yOpen(true); runAudit(); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
                                             <MSym name="check_circle" size={18} /> {trStr("Accesibilidad", language)}
-                                        </button>
-                                        <button type="button" onClick={() => { setMoreOpen(false); setCmdkOpen(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
+                                        </UnstyledButton>
+                                        <UnstyledButton onClick={() => { setMoreOpen(false); setCmdkOpen(true); }} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)]">
                                             <MSym name="search" size={18} /> {trStr("Buscar acciones y bloques", language)}
-                                        </button>
-                                        <button type="button" onClick={() => setGuidesOn(!guidesOn)} aria-pressed={guidesOn} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)] aria-pressed:bg-[var(--ed-primary-container)] aria-pressed:text-[var(--ed-on-primary-container)]">
+                                        </UnstyledButton>
+                                        <UnstyledButton onClick={() => setGuidesOn(!guidesOn)} aria-pressed={guidesOn} className="min-h-11 px-3 rounded-lg flex items-center gap-2 text-left text-[13px] text-[var(--ed-on-surface)] hover:bg-[var(--ed-surface-container)] aria-pressed:bg-[var(--ed-primary-container)] aria-pressed:text-[var(--ed-on-primary-container)]">
                                             <MSym name="grid_view" size={18} /> {trStr("Guías y contornos", language)}
-                                        </button>
+                                        </UnstyledButton>
                                     </div>
                                 </div>
                             )}
                         </div>
 
                         {onSave && (
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={handleManualSave}
                                 disabled={saving || (!hasChanges && state.inlineEditingId === null)}
                                 aria-busy={saving}
@@ -1356,7 +1347,7 @@ export default function VersoEditor({
                                         : status === "future"
                                             ? trStr("Programar", language)
                                             : trStr("Publicar", language)}
-                            </button>
+                            </UnstyledButton>
                         )}
 
                         <div className="hidden 2xl:flex w-9 h-9 rounded-full bg-[var(--ed-primary-container)] text-[var(--ed-on-primary-container)] items-center justify-center shrink-0 border border-[var(--ed-outline-variant)]">
@@ -1368,8 +1359,7 @@ export default function VersoEditor({
                 {/* ÁREA DE CONTENIDO */}
                 <div className="verso-workspace relative flex-1 w-full overflow-hidden flex flex-col min-h-0 xl:flex-row pb-[var(--ed-mobile-nav-height)] xl:pb-0">
                     {mobileSheet && (
-                        <button
-                            type="button"
+                        <UnstyledButton
                             className="verso-sheet-scrim xl:hidden"
                             onClick={() => setMobileSheet(null)}
                             aria-label={t("common.close")}
@@ -1381,7 +1371,7 @@ export default function VersoEditor({
                         {railItems.map((item) => {
                             const active = showSidebar && railView === item.id;
                             return (
-                                <button
+                                <UnstyledButton
                                     key={item.id}
                                     type="button"
                                     onClick={() => {
@@ -1399,13 +1389,12 @@ export default function VersoEditor({
                                 >
                                     <MSym name={item.icon} size={20} fill={active} />
                                     <span className="text-[9px] leading-none">{item.label}</span>
-                                </button>
+                                </UnstyledButton>
                             );
                         })}
 
                         {/* Recursos (W22): abre la biblioteca — elegir inserta un bloque Image. */}
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => {
                                 setShowRevisions(false);
                                 setCommentsOpen(false);
@@ -1417,12 +1406,11 @@ export default function VersoEditor({
                         >
                             <MSym name="image" size={20} />
                             <span className="text-[9px] leading-none">{trStr("Recursos", language)}</span>
-                        </button>
+                        </UnstyledButton>
 
                         <div className="mt-auto flex flex-col items-center gap-1">
                             {pageId && (
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     onClick={() => {
                                         setShowRevisions(false);
                                         setA11yOpen(false);
@@ -1436,11 +1424,10 @@ export default function VersoEditor({
                                 >
                                     <MSym name="forum" size={20} fill={commentsOpen} />
                                     <span className="text-[9px] leading-none">{trStr("Notas", language)}</span>
-                                </button>
+                                </UnstyledButton>
                             )}
                             {pageId && (
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     onClick={() => {
                                         setCommentsOpen(false);
                                         setA11yOpen(false);
@@ -1454,10 +1441,9 @@ export default function VersoEditor({
                                 >
                                     <MSym name="history" size={20} fill={showRevisions} />
                                     <span className="text-[9px] leading-none">{trStr("Historial", language)}</span>
-                                </button>
+                                </UnstyledButton>
                             )}
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => {
                                     // Deselecciona → el panel derecho cae a los campos ROOT (ajustes).
                                     handle.select(null);
@@ -1468,7 +1454,7 @@ export default function VersoEditor({
                             >
                                 <MSym name="settings" size={20} />
                                 <span className="text-[9px] leading-none">{trStr("Ajustes", language)}</span>
-                            </button>
+                            </UnstyledButton>
                         </div>
                     </nav>
 
@@ -1483,8 +1469,7 @@ export default function VersoEditor({
                                     : railView === "patterns" ? trStr("Plantillas", language)
                                     : t("editor.panel.structure")}
                             </span>
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => {
                                     if (isCompact()) setMobileSheet(null);
                                     else setShowSidebar(false);
@@ -1494,7 +1479,7 @@ export default function VersoEditor({
                             >
                                 <MSym name="chevron_left" size={18} className="hidden xl:block" />
                                 <MSym name="close" size={18} className="xl:hidden" />
-                            </button>
+                            </UnstyledButton>
                         </div>
 
                         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
@@ -1601,24 +1586,23 @@ export default function VersoEditor({
                                             </div>
                                             <h3 className="text-[18px] font-semibold tracking-tight text-[var(--ed-on-surface)] mb-2">{trStr("Comienza tu diseño", language)}</h3>
                                             <p className="text-[14px] text-[var(--ed-on-surface-variant)] mb-6">{trStr("Tu lienzo está listo. Añade el primer bloque para empezar a construir tu visión.", language)}</p>
-                                            <button
-                                                type="button"
+                                            <UnstyledButton
                                                 onClick={() => setCmdkOpen(true)}
                                                 className="verso-primary-button pointer-events-auto inline-flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-xl text-white text-[12px] font-semibold transition-all active:scale-[0.98]"
                                             >
                                                 <MSym name="add_circle" size={20} />
                                                 {trStr("Añadir primer bloque", language)}
-                                            </button>
+                                            </UnstyledButton>
                                             <div className="flex flex-wrap justify-center gap-2 mt-5">
                                                 {PATTERNS.slice(0, 3).map((p) => (
-                                                    <button
+                                                    <UnstyledButton
                                                         key={p.id}
                                                         type="button"
                                                         onClick={() => insertVersoPattern(handle, registry, p, language)}
                                                         className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--ed-surface-container-lowest)] border border-[var(--ed-outline-variant)] hover:border-[var(--ed-primary)] text-[11px] font-semibold text-[var(--ed-on-surface-variant)] hover:text-[var(--ed-primary)] transition"
                                                     >
                                                         {trStr(p.name, language)}
-                                                    </button>
+                                                    </UnstyledButton>
                                                 ))}
                                             </div>
                                         </div>
@@ -1661,7 +1645,7 @@ export default function VersoEditor({
                         { id: "props", icon: "tune", label: trStr("Propiedades", language), active: mobileSheet === "right" && state.selection.nodeId !== null },
                         { id: "settings", icon: "settings", label: trStr("Página", language), active: mobileSheet === "right" && state.selection.nodeId === null },
                     ] as const).map((tab) => (
-                        <button
+                        <UnstyledButton
                             key={tab.id}
                             type="button"
                             aria-pressed={tab.active}
@@ -1689,21 +1673,20 @@ export default function VersoEditor({
                             <span className={`text-[10px] leading-none ${tab.active ? "text-[var(--ed-primary)] font-semibold" : "text-[var(--ed-on-surface-variant)]"}`}>
                                 {tab.label}
                             </span>
-                        </button>
+                        </UnstyledButton>
                     ))}
                 </nav>
 
                 {/* FAB MÓVIL — insertar (oculto con sheet abierto) */}
                 {!mobileSheet && (
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={() => setCmdkOpen(true)}
                         title={trStr("Insertar bloque (Ctrl/⌘ + K)", language)}
                         aria-label={trStr("Insertar bloque", language)}
                         className="verso-primary-button xl:hidden fixed right-4 bottom-[calc(var(--ed-mobile-nav-height)+12px)] z-40 w-12 h-12 rounded-2xl text-white flex items-center justify-center active:scale-[0.98] transition"
                     >
                         <MSym name="add" size={24} />
-                    </button>
+                    </UnstyledButton>
                 )}
 
                 {/* Guías del canvas (W06/W56) — contornos + medidas, siguen a la selección */}
@@ -1725,14 +1708,13 @@ export default function VersoEditor({
                             <span id="verso-a11y-title" className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ed-on-surface-variant)]">
                                 {trStr("Accesibilidad", language)}
                             </span>
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => setA11yOpen(false)}
                                 aria-label={t("common.close")}
                                 className="verso-icon-button w-9 h-9 rounded-lg flex items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container-high)] transition-colors"
                             >
                                 <MSym name="close" size={16} />
-                            </button>
+                            </UnstyledButton>
                         </div>
                         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
                             <A11yPanel
@@ -1781,14 +1763,13 @@ export default function VersoEditor({
                     >
                         <MSym name="check_circle" size={20} fill className="text-[var(--ed-success)]" />
                         <span className="text-[13px] font-medium">{toastMsg}</span>
-                        <button
-                            type="button"
+                        <UnstyledButton
                             aria-label={t("common.close")}
                             onClick={() => setToastMsg(null)}
                             className="p-1 rounded hover:bg-white/10 transition-colors"
                         >
                             <MSym name="close" size={16} />
-                        </button>
+                        </UnstyledButton>
                     </div>
                 )}
 

@@ -27,6 +27,7 @@ import {
 } from "@/lib/verso/interactions";
 import { setSiteIxCtx } from "../canvas/useSiteIxPresets";
 import { ixPanelState, saveBlockIxAsPreset, setPresetChoice, IX_PANEL_NONE, type IxWrite } from "./ixPanelModel";
+import { UnstyledButton } from "@/components/ui";
 
 /** Ajustes ▸ Interacciones: donde viven (y se editan) los preajustes del sitio. */
 export const PRESETS_ADMIN_HREF = "/admin/settings/interactions";
@@ -55,7 +56,7 @@ export function DockTabs({
             className="shrink-0 h-9 px-2 flex items-center gap-1 border-b border-[var(--ed-outline-variant)]"
         >
             {tabs.map(([id, icon, label]) => (
-                <button
+                <UnstyledButton
                     key={id}
                     type="button"
                     role="tab"
@@ -71,7 +72,7 @@ export function DockTabs({
                     <MSym name={icon} size={14} />
                     {trStr(label, language)}
                     {id === "timeline" && tracks > 0 && <span className="text-[10px] tabular-nums opacity-70">{tracks}</span>}
-                </button>
+                </UnstyledButton>
             ))}
         </div>
     );
@@ -173,29 +174,27 @@ export function PresetBar({
                         aria-label={trStr("Nombre del preajuste", language)}
                         className="min-w-0 flex-1 h-8 rounded-lg border border-[var(--ed-outline-variant)] bg-[var(--ed-surface)] px-2 text-[12px] text-[var(--ed-on-surface)] focus:outline-none focus:border-[var(--ed-primary)]"
                     />
-                    <button
+                    <UnstyledButton
                         type="submit"
                         disabled={busy || name.trim() === ""}
                         aria-busy={busy}
                         className="h-8 shrink-0 rounded-lg bg-[var(--ed-primary-solid,var(--ed-primary))] px-3 text-[11px] font-semibold text-[var(--ed-on-primary,#fff)] disabled:opacity-40 inline-flex items-center"
                     >
                         {busy ? <MSym name="sync" size={14} className="animate-spin" /> : trStr("Guardar", language)}
-                    </button>
-                    <button
-                        type="button"
+                    </UnstyledButton>
+                    <UnstyledButton
                         onClick={() => setNaming(false)}
                         aria-label={trStr("Cancelar", language)}
                         title={trStr("Cancelar", language)}
                         className="h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)]"
                     >
                         <MSym name="close" size={16} />
-                    </button>
+                    </UnstyledButton>
                 </form>
             ) : (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     {canSave ? (
-                        <button
-                            type="button"
+                        <UnstyledButton
                             data-verso-save-preset=""
                             onClick={() => {
                                 setMsg(null);
@@ -205,7 +204,7 @@ export function PresetBar({
                         >
                             <MSym name="add" size={14} />
                             {trStr("Guardar como preajuste", language)}
-                        </button>
+                        </UnstyledButton>
                     ) : (
                         <span />
                     )}
@@ -282,8 +281,7 @@ export function MotionPicker({
         const selected = id === presetId;
         return (
             <li key={id}>
-                <button
-                    type="button"
+                <UnstyledButton
                     role="radio"
                     aria-checked={selected}
                     aria-label={fill(t("motion.picker.use"), { name: p.name || id })}
@@ -297,7 +295,7 @@ export function MotionPicker({
                 >
                     <span className="block text-[12px] font-semibold leading-4">{p.name || id}</span>
                     <span className="block text-[11px] leading-4 opacity-75">{describeMotion(p, t)}</span>
-                </button>
+                </UnstyledButton>
             </li>
         );
     };
@@ -317,15 +315,14 @@ export function MotionPicker({
                         </p>
                     )}
                 </div>
-                <button
-                    type="button"
+                <UnstyledButton
                     aria-expanded={open}
                     aria-controls={listId}
                     onClick={() => setOpen((o) => !o)}
                     className="shrink-0 min-h-11 sm:min-h-8 rounded-lg bg-[var(--ed-primary-solid,var(--ed-primary))] px-3 text-[11px] font-semibold text-[var(--ed-on-primary,#fff)] hover:bg-[var(--ed-primary-hover)]"
                 >
                     {current || state.active ? t("motion.picker.change") : t("motion.picker.choose")}
-                </button>
+                </UnstyledButton>
             </div>
             {open && (
                 <div id={listId} className="mt-3 space-y-3">
@@ -334,8 +331,7 @@ export function MotionPicker({
                             replayLabel={t("motion.preview.replay")} replayText={t("motion.preview.replayShort")} />
                     )}
                     <div role="radiogroup" aria-label={t("motion.picker.title")} className="space-y-3">
-                        <button
-                            type="button"
+                        <UnstyledButton
                             role="radio"
                             aria-checked={!presetId && !state.active}
                             onClick={() => choose(IX_PANEL_NONE)}
@@ -343,7 +339,7 @@ export function MotionPicker({
                             className="w-full min-h-11 rounded-lg border border-dashed border-[var(--ed-outline-variant)] px-2.5 text-left text-[12px] text-[var(--ed-on-surface-variant)] hover:border-[var(--ed-primary)]"
                         >
                             {t("motion.picker.none")}
-                        </button>
+                        </UnstyledButton>
                         {site.length > 0 && (
                             <div>
                                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.03em] text-[var(--ed-on-surface-variant)]">{t("motion.picker.yours")}</p>
