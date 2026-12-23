@@ -1319,10 +1319,14 @@ class Post {
             } else {
                 // Best-effort fallback: no usable FTS engine (sqlite-legacy, FTS5 compiled out, a term
                 // too short for MySQL's min token size, or nothing indexable survived sanitisation).
-                const { containsSql, containsPattern } = require('../core/sql-like');
-                conditions.push(`(${containsSql(`${col}post_title`)} OR ${containsSql(`${col}post_content`)})`);
-                const searchTerm = containsPattern(search);
-                params.push(searchTerm, searchTerm);
+                // Every word must appear (title or body), as the full-text engines answer.
+                const { containsSql, containsPattern, searchWords } = require('../core/sql-like');
+                const words = searchWords(search);
+                for (const word of words.length ? words : [String(search)]) {
+                    conditions.push(`(${containsSql(`${col}post_title`)} OR ${containsSql(`${col}post_content`)})`);
+                    const searchTerm = containsPattern(word);
+                    params.push(searchTerm, searchTerm);
+                }
             }
         }
 

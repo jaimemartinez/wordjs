@@ -281,6 +281,7 @@ export interface ContentListQuery {
     categories?: string;
     tags?: string;
     sticky?: string;
+    context?: string;
 }
 
 export type Post = ContentRecord;
