@@ -19,6 +19,7 @@ import { auditApi, usersApi, AuditEntry } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { registerTranslations } from "@/lib/i18n";
+import { AUDIT_ACTION_LABELS } from "./auditActionLabels";
 import { PageHeader, Card, EmptyState, DataTable, Pagination } from "@/components/ui";
 import AuditSettingsPanel from "./AuditSettingsPanel";
 import {
@@ -63,14 +64,6 @@ registerTranslations({
         "audit.retention.forever": "Para siempre",
         "audit.retention.saved": "Periodo de conservación guardado",
         "audit.retention.failed": "No se pudo guardar el periodo de conservación",
-        "audit.action.user.create": "Usuario creado",
-        "audit.action.user.role_change": "Rol cambiado",
-        "audit.action.user.delete": "Usuario eliminado",
-        "audit.action.settings.update": "Ajustes actualizados",
-        "audit.action.plugin.activate": "Plugin activado",
-        "audit.action.plugin.deactivate": "Plugin desactivado",
-        "audit.action.theme.activate": "Tema activado",
-        "audit.action.theme.mods.import": "Personalización de tema importada",
     },
     en: {
         "audit.title": "Audit trail",
@@ -100,14 +93,6 @@ registerTranslations({
         "audit.retention.forever": "Forever",
         "audit.retention.saved": "Retention period saved",
         "audit.retention.failed": "Could not save the retention period",
-        "audit.action.user.create": "User created",
-        "audit.action.user.role_change": "Role changed",
-        "audit.action.user.delete": "User deleted",
-        "audit.action.settings.update": "Settings updated",
-        "audit.action.plugin.activate": "Plugin activated",
-        "audit.action.plugin.deactivate": "Plugin deactivated",
-        "audit.action.theme.activate": "Theme activated",
-        "audit.action.theme.mods.import": "Theme customization imported",
     },
     pt: {
         "audit.title": "Auditoria",
@@ -137,16 +122,13 @@ registerTranslations({
         "audit.retention.forever": "Para sempre",
         "audit.retention.saved": "Período de retenção salvo",
         "audit.retention.failed": "Não foi possível salvar o período de retenção",
-        "audit.action.user.create": "Usuário criado",
-        "audit.action.user.role_change": "Função alterada",
-        "audit.action.user.delete": "Usuário excluído",
-        "audit.action.settings.update": "Ajustes atualizados",
-        "audit.action.plugin.activate": "Plugin ativado",
-        "audit.action.plugin.deactivate": "Plugin desativado",
-        "audit.action.theme.activate": "Tema ativado",
-        "audit.action.theme.mods.import": "Personalização de tema importada",
     },
 });
+
+// Every action's name (auditActionLabels.ts), under audit.action.<action>.
+registerTranslations(Object.fromEntries(Object.entries(AUDIT_ACTION_LABELS).map(([lang, labels]) => [
+    lang, Object.fromEntries(Object.entries(labels).map(([action, label]) => [`audit.action.${action}`, label])),
+])));
 
 const PER_PAGE = 50;
 
