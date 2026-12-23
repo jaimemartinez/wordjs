@@ -24,6 +24,7 @@ import {
     mediaMetaOf,
     mediaMetaPayload,
     hasMediaMetaChanges,
+    mediaThumbnailUrl,
     type EditableMediaItem,
 } from "@/components/MediaLibrarySelector";
 
@@ -175,10 +176,25 @@ function MediaDetailModal({
     const setField = (key: keyof typeof draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
         setDraft((d) => ({ ...d, [key]: e.target.value }));
 
+    // Escape closes the details like every other dialog of the panel (QA S1-R2-08) — unless a dialog
+    // opened from this one (a confirm, the image editor) is on top: that one takes its own Escape.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== "Escape" || e.defaultPrevented) return;
+            const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"]');
+            const top = dialogs[dialogs.length - 1];
+            if (top && top.getAttribute("data-media-details") === null) return;
+            e.preventDefault();
+            onClose();
+        };
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [onClose]);
+
     return (
         <DialogLayer className="flex items-center justify-center p-3 sm:p-6 bg-black/90 backdrop-blur-md animate-in fade-in duration-300">
             <div className="absolute inset-0" onClick={onClose}></div>
-            <div role="dialog" aria-modal="true" aria-label={item.title} className="relative bg-white rounded-3xl md:rounded-[40px] overflow-y-auto md:overflow-hidden shadow-2xl max-w-5xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[85dvh] flex flex-col md:flex-row animate-in zoom-in-95 duration-300">
+            <div role="dialog" aria-modal="true" aria-label={item.title} data-media-details="" className="relative bg-white rounded-3xl md:rounded-[40px] overflow-y-auto md:overflow-hidden shadow-2xl max-w-5xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[85dvh] flex flex-col md:flex-row animate-in zoom-in-95 duration-300">
                 <div className="shrink-0 md:shrink md:flex-1 bg-gray-100/50 flex items-center justify-center p-4 sm:p-8 min-h-[200px] sm:min-h-[300px] relative">
                     <div className="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] opacity-50"></div>
                     {item.mimeType.startsWith('image/') ? (
@@ -867,7 +883,7 @@ export default function MediaPage() {
                                 <button type="button" onClick={() => setPreviewItem(item)} className="block w-full text-left outline-none" aria-label={`${t('media.details')}: ${item.title}`}>
                                     <div className="aspect-square bg-gray-50 flex items-center justify-center overflow-hidden relative">
                                         {item.mimeType.startsWith('image/') ? (
-                                            <img src={item.sourceUrl} alt="" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                                            <img src={mediaThumbnailUrl(item)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
                                         ) : (
                                             // The icon follows the file's type (a WebM showed a PDF icon, QA S1-23).
                                             <i className={`fa-solid ${mediaTypeIcon(item.mimeType)} text-5xl text-gray-300 group-hover:text-blue-500 transition-colors duration-500`} aria-hidden="true"></i>
@@ -928,7 +944,7 @@ export default function MediaPage() {
                                         <div className="flex items-center gap-4">
                                             <div className="w-14 h-14 md:w-16 md:h-16 shrink-0 bg-gray-100 rounded-2xl overflow-hidden shadow-sm flex items-center justify-center">
                                                 {item.mimeType.startsWith('image/') ? (
-                                                    <img src={item.sourceUrl} alt="" className="w-full h-full object-cover" />
+                                                    <img src={mediaThumbnailUrl(item)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                                                 ) : (
                                                     <i className="fa-solid fa-file text-gray-300 text-xl" aria-hidden="true"></i>
                                                 )}

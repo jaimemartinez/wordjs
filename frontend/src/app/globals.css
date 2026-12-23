@@ -233,6 +233,12 @@ body {
   :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]), select, textarea):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl) {
     font-size: 16px;
   }
+  /* A rich-text field (the email body editor: a contenteditable inside role="textbox") zooms the same way
+     (QA M2-35). Only form-like rich-text fields: the Verso canvas keeps each block's own type size. */
+  [role="textbox"]:where([contenteditable]:not([contenteditable="false"])),
+  [role="textbox"] :where([contenteditable]:not([contenteditable="false"])) {
+    font-size: 16px;
+  }
 }
 
 /*

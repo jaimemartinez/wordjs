@@ -120,19 +120,68 @@ async function noteOptionWrite(slug: string, key: string): Promise<void> {
 }
 
 /**
+ * The options a plugin's EARLIER versions wrote under a bare name, before options had to carry the plugin's
+ * own name (2.8) and before the ledger above recorded them (manifest `legacyOptions`). "Delete its data"
+ * never saw them, and the plugin reads them back and carries them over, so a reinstall inherited the old
+ * relay, sender and the rest (QA S4-R2-05).
+ *
+ * The manifest only proposes names; the core decides. A name is the plugin's to delete only when it is in
+ * the plugin's FAMILY — it starts with the first word of the slug and an underscore (`mail-server` →
+ * `mail_…`) — and is none of the core's: not a core setting (CORE_OPTION_NAMES/PREFIXES, the values the
+ * core reads from a mail provider), not a protected option, not in another installed plugin's namespace,
+ * and not proposed by another installed plugin too. A plugin cannot use the list to erase a site setting.
+ */
+const LEGACY_OPTION_RE = /^[a-z][a-z0-9_]{2,63}$/;
+const MAX_LEGACY_OPTIONS = 64;
+function legacyOptionsFor(slug: string, declared: unknown, others: { id: string; legacyOptions?: unknown }[] = []): string[] {
+    if (!slug || !Array.isArray(declared)) return [];
+    const family = String(slug).toLowerCase().split(/[^a-z0-9]+/)[0] || '';
+    if (family.length < 3) return [];
+    const prefix = `${family}_`;
+    const ns = optionNamespace(slug);
+    let isProtected: (k: string) => boolean = () => false;
+    try { const api = require('./plugin-api'); if (typeof api.isProtectedOption === 'function') isProtected = (k) => api.isProtectedOption(k, slug); } catch { /* none */ }
+    const claimedByOthers = new Set<string>();
+    const otherNamespaces: string[] = [];
+    for (const o of others) {
+        if (!o || String(o.id) === slug) continue;
+        otherNamespaces.push(optionNamespace(String(o.id)));
+        if (Array.isArray(o.legacyOptions)) for (const n of o.legacyOptions) claimedByOthers.add(String(n));
+    }
+    const out: string[] = [];
+    for (const raw of declared.slice(0, MAX_LEGACY_OPTIONS)) {
+        const name = String(raw || '');
+        if (!LEGACY_OPTION_RE.test(name) || !name.startsWith(prefix) || name.startsWith(ns)) continue;
+        if (CORE_OPTION_NAMES.has(name) || PROVIDER_PUBLISHED_OPTIONS.has(name) || CORE_OPTION_PREFIXES.some((p) => name.startsWith(p))) continue;
+        if (name === LEDGER_OPTION || isProtected(name)) continue;
+        if (claimedByOthers.has(name) || otherNamespaces.some((o) => name.startsWith(o))) continue;
+        if (!out.includes(name)) out.push(name);
+    }
+    return out;
+}
+
+/**
  * Delete the options `slug` created, except those another plugin also created; forget its ledger entry.
+ * `legacy`: names its earlier versions wrote before the ledger existed (already filtered by legacyOptionsFor).
  * Returns the names deleted.
  */
-async function purgePluginOptions(slug: string): Promise<string[]> {
+async function purgePluginOptions(slug: string, legacy: string[] = []): Promise<string[]> {
     return serialized(() => asHost(async () => {
         const ledger = await readLedger();
         const mine = ledger[slug] || [];
         delete ledger[slug];
-        const { deleteOption, updateOption } = require('./options');
+        const { deleteOption, updateOption, readStoredOption } = require('./options');
         const removed: string[] = [];
         for (const key of mine) {
             if (ownedByAnyone(ledger, key)) continue;
             try { await deleteOption(key); removed.push(key); } catch { /* left in place, still reported below */ }
+        }
+        for (const key of legacy) {
+            if (removed.includes(key) || ownedByAnyone(ledger, key)) continue;
+            try {
+                if ((await readStoredOption(key)).raw === null) continue; // never written on this site
+                await deleteOption(key); removed.push(key);
+            } catch { /* left in place */ }
         }
         await updateOption(LEDGER_OPTION, ledger);
         return removed;
@@ -144,4 +193,4 @@ async function optionsOwnedBy(slug: string): Promise<string[]> {
     return asHost(async () => (await readLedger())[slug] || []);
 }
 
-module.exports = { LEDGER_OPTION, noteOptionWrite, purgePluginOptions, optionsOwnedBy, optionNamespace, isPluginWritableOption, PROVIDER_PUBLISHED_OPTIONS };
+module.exports = { LEDGER_OPTION, noteOptionWrite, purgePluginOptions, legacyOptionsFor, optionsOwnedBy, optionNamespace, isPluginWritableOption, PROVIDER_PUBLISHED_OPTIONS };
