@@ -39,7 +39,7 @@ const { stripTags, escUrl, sanitizeContent } = require('../core/formatting');
 // THE COMMENT ABUSE POSTURE (see the block below the query-field table) needs three more things: the
 // limiter constructor, the one honest per-request IP every limiter on this server keys on, and the
 // filter an anti-spam plugin hooks so it can veto an insert without a core change.
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const { clientIpBucket } = require('../core/client-ip');
 const { applyFilters } = require('../core/hooks');
 // Two reads the model does not offer and that this router must not fake: the id a real insert would

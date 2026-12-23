@@ -6,6 +6,85 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-23
+
+### Added
+- **Verso: five new core blocks** (44 core blocks, was 39): Notice (a callout in four variants, with an optional
+  title and icon), Code (a snippet in the theme's monospace font, with an optional language label and line wrap),
+  Progress bars, Countdown and Gallery.
+- **Verso: group and ungroup, block lock, find & replace.** Ctrl+G puts the selected block in a new Section and
+  Ctrl+Shift+G takes a container's blocks out again, each as one undo step. A locked block cannot be moved or
+  removed until it is unlocked. Find & replace works over the text of the whole page.
+- **Signed releases.** The `create-wordjs` CLI now carries the project's Ed25519 release key. A release from this one
+  on that publishes no checksum signature, or one no embedded key verifies, is refused. The panel's one-click update
+  runs the installed release's copy of the CLI, so it checks the same way.
+- **Users: an administrator can sign another account out everywhere.** It closes the account's sessions and revokes
+  its API tokens, with the same checks as the two-factor reset (`edit_users`, a recent password confirmation, never
+  over an API token).
+- **Security › Server: the backend's recent log.** Administrators can read the last lines the server wrote (secrets
+  scrubbed, cleared at restart) without a shell.
+- **Updates: a split install on one machine updates from Admin › Updates.** `npm start` now restarts the gateway,
+  the backend or the frontend on its own when one asks for it.
+- **Marketplace: installs and updates run in the background**, with their progress shown, so a proxy or a phone
+  never cuts a large plugin halfway.
+- **WordPress import runs as a background job**, one per site, and downloads several media files at a time. A
+  retried request no longer imports the content twice.
+- **Mail Server 3.3.11: move every mailbox to the new mail domain in one step**, after the domain changes.
+- **Database migration: a site on PostgreSQL or MySQL can move to another database of the same engine**, as Site
+  Health advises for a database that is not UTF-8.
+- **My account: a change of your own email waits for a link sent to the new address**, when the site can send
+  account mail. The current address is told, and the change happens only when the link is followed.
+
+### Changed
+- The plugin package ceiling is one limit, 50 MB (was 10 MB in four places). MCP `upload_media` follows the site's
+  upload limit, and plugin routes that take a file follow the limit set in Settings › Media.
+- The admin list of posts and pages fetches rows without their body, so it loads faster on large sites.
+- WordPress feed addresses (`/feed`, `/comments/feed`, `/category|tag|author/<slug>/feed`) redirect to the site's feeds.
+- Featured images are served with a `srcset`, on archive and category cards too. A search page past the last one
+  answers 404.
+
+### Fixed
+- Restoring a backup clears every table before refilling it, in foreign-key order. On PostgreSQL a restore could
+  empty plugin tables that cascade from another table, or fail.
+- The gateway picks up the cluster identity when it appears or is renewed. A fresh split install no longer stays
+  at 502 after its first automatic restart.
+- The gateway never caches a 404 while the backend is down, so pages come back with the backend.
+- Before the install, the gateway listens on the port the site config names.
+- A plugin route's byte body is delivered as bytes, always as a download (webmail attachments were JSON).
+- «Send a test to me» says whether the test email was delivered, queued or refused.
+- Dates without a time zone are read in the site's time zone, and `date_gmt` is accepted, so editing a post no
+  longer moves it by the difference between the site's and the server's zones.
+- Newsletter email links land on a page instead of raw JSON.
+- A Table of contents lists the headings of a page that has no anchors set by hand.
+- A new Video block starts empty, and an empty one is not published.
+- A local `marketplace/dist` folder never overrides the configured catalog source in a release install.
+- Settings › Site address and Site Health say when the main address names a protocol the gateway does not serve.
+- A WordJS above a plugin's supported range is told so instead of being sent to Updates.
+- An idempotent `ADD COLUMN` no longer logs a driver error during a healthy upgrade.
+- Search on sqlite-legacy finds words with accented capitals, and searches each word.
+- A running plugin no longer shows an earlier attempt's error. Reinstalling a plugin no longer asks for the same
+  permissions twice. Deleting a plugin's data also removes the options its older versions wrote.
+- Switching theme: the next page view already shows the new theme.
+- Saving a block as a symbol asks for a name.
+- Verso: a pass over the 39 blocks fixed canvas bugs, among them a block inserted into a column the canvas does not
+  show.
+- Mail Server 3.3.12: a domain that does not exist fails at once instead of retrying for hours, and the DNS tab asks
+  for a real domain.
+- The setup's database test that times out on a listening port names the port.
+- The server no longer logs express-rate-limit's deprecation warning as an error line on every start: every
+  limiter is built from the library's named export.
+- Accessibility, phones and wording across the panel: the collapsed sidebar's links, the Roles screen from the
+  keyboard, capability switches, the search block and the logo buttons have names; the media picker has its styles
+  outside the editor; the install database step, certificate form, alt-text field and several plugin tabs fit a phone;
+  every action in the audit trail has a name; Site Health is translated and says while its checks run; menus say what
+  each item is; public form fields are labelled and autofillable; backup codes never break in the middle.
+
+### Security
+- mysql2 moved to 3.25 (GHSA-f763-mv98-7rv9). Dependency updates for cross-spawn, dompurify, domutils, es-toolkit,
+  sanitize-html and hono advisories.
+- The monolith bounds requests per client on its public listener, GitHub Actions are pinned by SHA, and input
+  patterns run in linear time.
+
 ### Added
 - **conference-manager 2.36.55: edit a room.** Each room in «Hospedaje» has a pencil, next to «Repartir camas» and
   the bin. It opens the room sheet filled in, to change the room's number, beds, sex and notes. Until now a room

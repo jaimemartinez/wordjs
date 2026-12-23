@@ -12,7 +12,7 @@
 const crypto = require('crypto');
 require('dotenv').config();
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const proxyAddr = require('proxy-addr');
 const morgan = require('morgan');
 const { accessLogFormat, redactUrl } = require('./access-log');

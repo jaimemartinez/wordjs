@@ -23,7 +23,7 @@ const router = express.Router();
 // person (or a deploy script) working through a list of plugins, a ceiling for a loop.
 const PLUGIN_LIFECYCLE_WINDOW_MS = 10 * 60 * 1000;
 const PLUGIN_LIFECYCLE_MAX = 60;
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 /** The lifecycle limiter, built with `store` (the shared Redis store, or undefined for in-process). Exported for tests. */
 function createPluginLifecycleLimiter(store?: unknown) {

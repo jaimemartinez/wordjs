@@ -96,7 +96,7 @@ const app = express();
 // Register app for plugins to access
 setApp(app);
 
-const rateLimit = require('express-rate-limit');
+const { rateLimit, MemoryStore } = require('express-rate-limit');
 const { clientIpBucket, resolveTrustProxy, untrustedProxyWarning } = require('./core/client-ip');
 
 // TRUST PROXY — from the single source of truth, NOT a hard-coded `1`. In the monolith there is no
@@ -337,8 +337,8 @@ const isCollabPath = (req: any): boolean => /^\/collab(\/|$)/.test(apiRelativePa
 // The API and upload limiters' stores are held here so work a request does past its one counted hit — the
 // REST sub-requests of a GraphQL query, each further file of a multipart GraphQL upload — is charged to
 // the same bucket (core/limiter-charge).
-const apiLimiterStore = limiterStore('rl:api:') || new rateLimit.MemoryStore();
-const uploadLimiterStore = limiterStore('rl:upload:') || new rateLimit.MemoryStore();
+const apiLimiterStore = limiterStore('rl:api:') || new MemoryStore();
+const uploadLimiterStore = limiterStore('rl:upload:') || new MemoryStore();
 const UPLOADS_PER_HOUR = 50; // per IP
 const chargerFor = (store: any, max: number) => async (req: Request, hits: number) => {
     let total = 0;
