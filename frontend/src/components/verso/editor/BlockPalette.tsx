@@ -19,6 +19,7 @@ import { trStr } from "@/lib/editorI18n";
 import { BLOCK_META, GROUP_MS_ICON, GROUP_ORDER, paletteGroupOf, paletteIconOf } from "@/lib/blockCatalog";
 import type { BlockRegistry } from "@/lib/verso/registry";
 import { useRegistryVersion } from "@/lib/verso/useRegistryVersion";
+import { UnstyledButton } from "@/components/ui";
 
 export interface BlockPaletteProps {
     registry: BlockRegistry;
@@ -105,15 +106,14 @@ export default function BlockPalette({ registry, onInsert }: BlockPaletteProps) 
                         className="w-full h-11 pl-10 pr-10 rounded-xl bg-[var(--ed-surface-container-low)] border border-[var(--ed-outline-variant)] text-[13px] text-[var(--ed-on-surface)] placeholder:text-[var(--ed-outline)] focus:outline-none focus:border-[var(--ed-primary)] transition"
                     />
                     {query && (
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => setQuery("")}
                             title={trStr("Limpiar", language)}
                             aria-label={trStr("Limpiar búsqueda", language)}
                             className="verso-icon-button absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-[var(--ed-outline)] hover:text-[var(--ed-on-surface)]"
                         >
                             <MSym name="close" size={16} />
-                        </button>
+                        </UnstyledButton>
                     )}
                 </div>
 
@@ -124,7 +124,7 @@ export default function BlockPalette({ registry, onInsert }: BlockPaletteProps) 
                         {["", ...allGroups].map((g) => {
                             const active = activeGroup === g;
                             return (
-                                <button
+                                <UnstyledButton
                                     key={g || "__all"}
                                     type="button"
                                     onClick={() => setActiveGroup(g)}
@@ -136,7 +136,7 @@ export default function BlockPalette({ registry, onInsert }: BlockPaletteProps) 
                                     }`}
                                 >
                                     {g ? trStr(g, language) : trStr("Todos", language)}
-                                </button>
+                                </UnstyledButton>
                             );
                         })}
                     </div>

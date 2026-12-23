@@ -30,6 +30,7 @@
 import React, { useCallback, useEffect, useId, useState } from "react";
 import MSym from "@/components/editor/MSym";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { UnstyledButton } from "@/components/ui";
 
 const LABEL_CLS = "block text-xs font-medium text-[var(--ed-on-surface-variant)] mb-1";
 const BTN =
@@ -98,8 +99,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
   if (variant === "transport") {
     return (
       <div className="ml-auto flex w-[240px] shrink-0 items-center gap-3">
-        <button
-          type="button"
+        <UnstyledButton
           className="shrink-0 text-[11px] text-[var(--ed-on-surface-variant)] hover:text-[var(--ed-primary)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
           disabled={!enabled}
           aria-pressed={armed}
@@ -113,7 +113,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
           onClick={() => (armed ? release() : arm())}
         >
           {tr(armed ? "Soltar" : "Recorrer")}
-        </button>
+        </UnstyledButton>
         <input
           id={id}
           type="range"
@@ -158,8 +158,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
         <label htmlFor={id} className={`${LABEL_CLS} mb-0`}>
           {trf("Recorrer a mano ({pct} %)", { pct })}
         </label>
-        <button
-          type="button"
+        <UnstyledButton
           className={BTN}
           disabled={!enabled}
           aria-pressed={armed}
@@ -170,7 +169,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
               navegador). Estos dos ya se usan en el chrome, así que están dentro. */}
           <MSym name={armed ? "close" : "tune"} size={12} className="align-[-2px]" />{" "}
           {tr(armed ? "Soltar" : "Recorrer")}
-        </button>
+        </UnstyledButton>
       </div>
       <div className="flex items-center gap-2">
         <input

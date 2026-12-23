@@ -24,6 +24,7 @@ import MSym from "@/components/editor/MSym";
 import { useI18n } from "@/contexts/I18nContext";
 import { trFmt, trStr } from "@/lib/editorI18n";
 import type { CollabMember, CollabNotice, CollabSelf, CollabStatus } from "@/lib/verso/collab";
+import { UnstyledButton } from "@/components/ui";
 import {
     initialsOf,
     memberIdentity,
@@ -162,7 +163,7 @@ export default function CollabPresence({
                 {/* Pila de avatares → lista de participantes. Es un botón: con teclado también. */}
                 {members.length > 0 && (
                     <div className="relative">
-                        <button
+                        <UnstyledButton
                             ref={buttonRef}
                             type="button"
                             onClick={() => setOpen((v) => !v)}
@@ -186,7 +187,7 @@ export default function CollabPresence({
                                     +{extra}
                                 </span>
                             )}
-                        </button>
+                        </UnstyledButton>
 
                         {open && (
                             <div
@@ -233,14 +234,13 @@ export default function CollabPresence({
                 >
                     <MSym name="info" size={16} className="mt-0.5 shrink-0" />
                     <span className="leading-snug">{notice.template ? trFmt(notice.template, language, notice.vars ?? {}) : tr(notice.message)}</span>
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={onDismissNotice}
                         aria-label={tr("Descartar aviso")}
                         className="ml-1 p-1 rounded hover:bg-black/10 transition-colors shrink-0"
                     >
                         <MSym name="close" size={14} />
-                    </button>
+                    </UnstyledButton>
                 </div>
             )}
         </>

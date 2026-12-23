@@ -38,6 +38,7 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { UnstyledButton } from "@/components/ui";
 import {
   IX_DELAY_MAX,
   IX_DELAY_MIN,
@@ -259,7 +260,7 @@ export default function IxTimeline({
     const delay = t.delay ?? DELAY_FALLBACK;
     const dur = t.dur ?? DUR_FALLBACK;
     return (
-      <button
+      <UnstyledButton
         key={ti}
         type="button"
         aria-pressed={isActive}
@@ -308,7 +309,7 @@ export default function IxTimeline({
             />
           ))}
         </span>
-      </button>
+      </UnstyledButton>
     );
   };
 
@@ -328,8 +329,7 @@ export default function IxTimeline({
             : "border-l-2 border-current bg-current/10 py-0.5"
         }`}
       >
-        <button
-          type="button"
+        <UnstyledButton
           ref={activeLabelRef}
           aria-pressed={true}
           title={trf("Pista {n} (activa)", { n: ti + 1 })}
@@ -337,7 +337,7 @@ export default function IxTimeline({
           className={`${LABEL_COL} rounded font-semibold ${RING}`}
         >
           {trf("Pista {n}", { n: ti + 1 })}
-        </button>
+        </UnstyledButton>
         <div ref={railRef} className={`relative flex-1 ${S ? "h-[35px]" : "h-6"}`}>
           <div
             aria-hidden="true"
@@ -346,8 +346,7 @@ export default function IxTimeline({
           {/* La barra de la animación (solo con reloj): su CUERPO se arrastra y mueve el retardo.
               La duración no se toca aquí — su campo numérico sigue siendo el camino. */}
           {timed && (
-            <button
-              type="button"
+            <UnstyledButton
               aria-label={trf("Retardo de la pista {n} — {ms} ms", { n: ti + 1, ms: delay })}
               title={trf("Retardo de la pista {n} — {ms} ms. Arrastra, o ←/→ (±50 ms).", {
                 n: ti + 1,
@@ -400,13 +399,12 @@ export default function IxTimeline({
                   {labels[ti]}
                 </span>
               )}
-            </button>
+            </UnstyledButton>
           )}
           {/* El ASA del clip (borde derecho): arrastra la DURACIÓN, como recortar un clip de
               vídeo. Solo con reloj y solo si la superficie la pide (onDur). */}
           {timed && onDur && (
-            <button
-              type="button"
+            <UnstyledButton
               aria-label={trf("Duración de la pista {n} — {ms} ms", { n: ti + 1, ms: dur })}
               title={trf("Duración de la pista {n} — {ms} ms. Arrastra el borde, o ←/→ (±50 ms).", {
                 n: ti + 1,
@@ -451,7 +449,7 @@ export default function IxTimeline({
             // a 0/100, así que un tirador aquí sería un control que el dato ignora).
             if (si === 0 || si === last) {
               return (
-                <button
+                <UnstyledButton
                   key={si}
                   type="button"
                   aria-label={name}
@@ -467,7 +465,7 @@ export default function IxTimeline({
               );
             }
             return (
-              <button
+              <UnstyledButton
                 key={si}
                 type="button"
                 aria-label={name}

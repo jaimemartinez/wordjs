@@ -36,6 +36,7 @@ import type { VersoEditorState } from "@/lib/verso/types";
 import { useStoreSlice } from "../render/context";
 import { useVersoPanelHandle } from "./versoPanelHandleContext";
 import { refreshMenuCatalog } from "./MenuSourceControls";
+import { UnstyledButton } from "@/components/ui";
 import {
     indentMenuItem,
     moveMenuItem,
@@ -104,50 +105,50 @@ export function MenuItemsTree({ nodes, depth = 0, readOnly, busy, deletingId, ca
                                     <span className="text-[10px] text-[var(--ed-error)]">
                                         {tr(hasChildren ? "¿Borrar? (sus hijos suben de nivel)" : "¿Borrar?")}
                                     </span>
-                                    <button type="button" className={BTN_CLS} disabled={busy}
+                                    <UnstyledButton className={BTN_CLS} disabled={busy}
                                         aria-label={trf("Confirmar borrado de {title}", { title: node.title })}
                                         onClick={() => callbacks.onDeleteConfirm(id)}>
                                         {tr("Sí")}
-                                    </button>
-                                    <button type="button" className={BTN_CLS} disabled={busy}
+                                    </UnstyledButton>
+                                    <UnstyledButton className={BTN_CLS} disabled={busy}
                                         aria-label={tr("Cancelar borrado")}
                                         onClick={() => callbacks.onDeleteCancel()}>
                                         {tr("No")}
-                                    </button>
+                                    </UnstyledButton>
                                 </span>
                             )}
                             {!readOnly && deletingId !== id && (
                                 <span className="flex shrink-0 items-center gap-0.5">
-                                    <button type="button" className={BTN_CLS} disabled={busy || index === 0}
+                                    <UnstyledButton className={BTN_CLS} disabled={busy || index === 0}
                                         title={tr("Subir")} aria-label={trf("Subir {title}", { title: node.title })}
                                         onClick={() => callbacks.onMove(id, -1)}>
                                         ↑
-                                    </button>
-                                    <button type="button" className={BTN_CLS} disabled={busy || index === nodes.length - 1}
+                                    </UnstyledButton>
+                                    <UnstyledButton className={BTN_CLS} disabled={busy || index === nodes.length - 1}
                                         title={tr("Bajar")} aria-label={trf("Bajar {title}", { title: node.title })}
                                         onClick={() => callbacks.onMove(id, 1)}>
                                         ↓
-                                    </button>
-                                    <button type="button" className={BTN_CLS} disabled={busy || index === 0}
+                                    </UnstyledButton>
+                                    <UnstyledButton className={BTN_CLS} disabled={busy || index === 0}
                                         title={tr("Anidar bajo el elemento anterior")} aria-label={trf("Anidar {title}", { title: node.title })}
                                         onClick={() => callbacks.onIndent(id)}>
                                         →
-                                    </button>
-                                    <button type="button" className={BTN_CLS} disabled={busy || isRoot}
+                                    </UnstyledButton>
+                                    <UnstyledButton className={BTN_CLS} disabled={busy || isRoot}
                                         title={tr("Sacar un nivel")} aria-label={trf("Desanidar {title}", { title: node.title })}
                                         onClick={() => callbacks.onOutdent(id)}>
                                         ←
-                                    </button>
-                                    <button type="button" className={BTN_CLS} disabled={busy}
+                                    </UnstyledButton>
+                                    <UnstyledButton className={BTN_CLS} disabled={busy}
                                         title={tr("Editar")} aria-label={trf("Editar {title}", { title: node.title })}
                                         onClick={() => callbacks.onEdit(id)}>
                                         ✎
-                                    </button>
-                                    <button type="button" className={BTN_CLS} disabled={busy}
+                                    </UnstyledButton>
+                                    <UnstyledButton className={BTN_CLS} disabled={busy}
                                         title={tr("Borrar")} aria-label={trf("Borrar {title}", { title: node.title })}
                                         onClick={() => callbacks.onDeleteAsk(id)}>
                                         ×
-                                    </button>
+                                    </UnstyledButton>
                                 </span>
                             )}
                         </div>
@@ -212,14 +213,14 @@ function ItemForm({ draft, setDraft, onSubmit, onCancel, submitLabel, busy }: {
                 </select>
             </div>
             <div className="flex gap-1">
-                <button type="button" className={`${BTN_CLS} flex-1`} disabled={busy || !draft.title.trim()}
+                <UnstyledButton className={`${BTN_CLS} flex-1`} disabled={busy || !draft.title.trim()}
                     onClick={onSubmit}>
                     {submitLabel}
-                </button>
+                </UnstyledButton>
                 {onCancel && (
-                    <button type="button" className={BTN_CLS} disabled={busy} onClick={onCancel}>
+                    <UnstyledButton className={BTN_CLS} disabled={busy} onClick={onCancel}>
                         {tr("Cancelar")}
-                    </button>
+                    </UnstyledButton>
                 )}
             </div>
         </div>
@@ -629,9 +630,9 @@ export function MenuItemsPanel({ binding }: { binding: MenuBinding }) {
                         <Notice>{tr("El menú ya se creó; solo falló la asignación — reintenta sin miedo, no se duplica.")}</Notice>
                     )}
                     {!forbidden && (
-                        <button type="button" className={`${BTN_CLS} w-full`} disabled={busy} onClick={createAndAssign}>
+                        <UnstyledButton className={`${BTN_CLS} w-full`} disabled={busy} onClick={createAndAssign}>
                             {tr(createdMenuId !== null ? "Reintentar la asignación" : "Crear menú y asignarlo")}
-                        </button>
+                        </UnstyledButton>
                     )}
                 </div>
             )}
@@ -639,9 +640,9 @@ export function MenuItemsPanel({ binding }: { binding: MenuBinding }) {
             {status === "error" && (
                 <div className="space-y-2">
                     <Notice>{error ? errorText(error) : tr("No se pudo cargar el menú.")}</Notice>
-                    <button type="button" className={`${BTN_CLS} w-full`} disabled={busy} onClick={() => void load()}>
+                    <UnstyledButton className={`${BTN_CLS} w-full`} disabled={busy} onClick={() => void load()}>
                         {tr("Reintentar")}
-                    </button>
+                    </UnstyledButton>
                 </div>
             )}
 

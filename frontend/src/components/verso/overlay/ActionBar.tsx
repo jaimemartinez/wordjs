@@ -145,8 +145,7 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
     const tr = (s: string) => trStr(s, language);
     // Botón con su atajo en el tooltip (title) y el nombre de la acción, sin atajo, para el lector.
     const btn = (icon: string, size: number, name: string, tip: string, onClick: () => void, disabled = false) => (
-        <button
-            type="button"
+        <UnstyledButton
             className={BAR_BTN_CLS}
             aria-label={tr(name)}
             title={tr(tip)}
@@ -154,7 +153,7 @@ export default function ActionBar({ handle, registry, nodeId, rect }: ActionBarP
             onClick={onClick}
         >
             <MSym name={icon} size={size} />
-        </button>
+        </UnstyledButton>
     );
     const menuItem = (icon: string, name: string, shortcut: string, onClick: () => void, disabled = false) => (
         <UnstyledButton

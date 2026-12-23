@@ -36,6 +36,7 @@ import { MenuLocationPickerControl, MenuPickerControl } from "@/components/verso
 import MenuItemsEditor from "@/components/verso/fields/MenuItemsEditor";
 import { formBlockFields, formBlockDefaults, FormBlockRender } from "./blocks/FormBlock";
 import { symbolBlockFields, symbolBlockDefaults, SymbolRender } from "./blocks/SymbolBlock";
+import { UnstyledButton } from "@/components/ui";
 
 // Custom Category Field component
 // Exported (junto a TemplateField/ColumnStyleAccordion/ColumnDistributionControl) para que el
@@ -167,14 +168,13 @@ export const ColumnStyleAccordion = ({ value, onChange, columnCount }: {
         <div className="border border-gray-200 rounded-lg overflow-hidden">
             {Array.from({ length: columnCount }).map((_, index) => (
                 <div key={index} className="border-b border-gray-200 last:border-b-0">
-                    <button
-                        type="button"
+                    <UnstyledButton
                         className="w-full px-4 py-3 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
                         onClick={() => setOpenAccordion(openAccordion === index ? null : index)}
                     >
                         <span className="font-medium text-sm">{trFmt("Columna {n}", language, { n: index + 1 })}</span>
                         <span className="text-gray-500">{openAccordion === index ? '▲' : '▼'}</span>
-                    </button>
+                    </UnstyledButton>
                     {openAccordion === index && (
                         <div className="p-4 space-y-3 bg-[var(--wjs-bg-surface,white)]">
                             <div>
@@ -339,7 +339,7 @@ export const ColumnDistributionControl = ({ value, onChange }: {
             {/* Column count buttons */}
             <div className="flex gap-2">
                 {[1, 2, 3].map((count) => (
-                    <button
+                    <UnstyledButton
                         key={count}
                         type="button"
                         onClick={() => handleColumnCountChange(count)}
@@ -349,7 +349,7 @@ export const ColumnDistributionControl = ({ value, onChange }: {
                             }`}
                     >
                         {count}
-                    </button>
+                    </UnstyledButton>
                 ))}
             </div>
 
@@ -571,13 +571,12 @@ const baseConfig: any = {
                                     onChange={(e) => onChange(e.target.value)}
                                     placeholder={translate('editor.field.imageUrl', getStoredLanguage())}
                                 />
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     className="px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded text-sm text-gray-700 border"
                                     onClick={() => setIsModalOpen(true)}
                                 >
                                     {translate('editor.field.selectFromMedia', getStoredLanguage())}
-                                </button>
+                                </UnstyledButton>
                                 <MediaPickerModal
                                     isOpen={isModalOpen}
                                     onClose={() => setIsModalOpen(false)}
@@ -1658,13 +1657,12 @@ const baseConfig: any = {
                                     onChange={(e) => onChange(e.target.value)}
                                     placeholder="URL de la imagen"
                                 />
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     className="px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded text-sm text-gray-700 border"
                                     onClick={() => setIsModalOpen(true)}
                                 >
                                     {translate('editor.field.selectFromMedia', getStoredLanguage())}
-                                </button>
+                                </UnstyledButton>
                                 <MediaPickerModal
                                     isOpen={isModalOpen}
                                     onClose={() => setIsModalOpen(false)}
