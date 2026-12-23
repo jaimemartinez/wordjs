@@ -44,6 +44,20 @@ textarea.wjcf-input { resize: vertical; min-height: 110px; }
 }
 `;
 
+/** The browser's autofill token for a field, from its type or its usual names; undefined when unknown. */
+export function autocompleteFor(f) {
+    const type = String((f && f.type) || "");
+    const key = String((f && f.name) || "").toLowerCase().replace(/[^a-z]/g, "");
+    if (type === "email" || /^(email|correo|mail|emailaddress)$/.test(key)) return "email";
+    if (type === "tel" || /^(phone|tel|telefono|telephone|celular|mobile|movil)$/.test(key)) return "tel";
+    if (/^(name|nombre|fullname|nombrecompleto|yourname|tunombre)$/.test(key)) return "name";
+    if (/^(firstname|nombres)$/.test(key)) return "given-name";
+    if (/^(lastname|apellido|apellidos|surname)$/.test(key)) return "family-name";
+    if (/^(company|empresa|organization|organizacion)$/.test(key)) return "organization";
+    if (type === "url" || /^(website|web|sitio|url)$/.test(key)) return "url";
+    return undefined;
+}
+
 export const versoComponentDef = {
     category: "Formularios",
     fields: {
@@ -152,8 +166,12 @@ export default function ContactFormsVerso({ formId, title, elementId, isEditing,
 
     const renderField = (f) => {
         const v = values[f.name] == null ? "" : values[f.name];
+        const auto = autocompleteFor(f);
         const common = {
             id: `wjcf-${id}-${f.name}`,
+            // A name and an autocomplete hint let the browser offer the visitor's name and address (QA X4R2-10).
+            name: f.name,
+            ...(auto ? { autoComplete: auto } : {}),
             className: "wjcf-input",
             value: v,
             required: !!f.required,

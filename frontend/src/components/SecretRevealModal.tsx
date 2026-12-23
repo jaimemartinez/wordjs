@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import DialogLayer from "./DialogLayer";
 import { Button, UnstyledButton } from "@/components/ui";
 import { useI18n } from "@/contexts/I18nContext";
@@ -13,6 +13,16 @@ import { useI18n } from "@/contexts/I18nContext";
  * backup codes are REGENERATED — the token advice on the backup-codes screen was wrong. Every string
  * follows the admin language (it was English only).
  */
+/**
+ * The secret, breakable only BETWEEN its words: a list of backup codes broke inside codes at 375 px
+ * ("…CG7SR 54 / DQO-AN2BX"), and whoever copied them by hand wrote down broken codes (QA X2R-05). A short
+ * word (a code) never breaks; a long one (an API token) still wraps anywhere rather than overflow.
+ */
+export function secretLines(secret: string): ReactNode[] {
+    return String(secret ?? "").split(/(\s+)/).map((part, i) =>
+        /^\s+$/.test(part) || part.length > 24 ? part : <span key={i} className="whitespace-nowrap">{part}</span>);
+}
+
 export default function SecretRevealModal({
     secret,
     title,
@@ -57,8 +67,8 @@ export default function SecretRevealModal({
                 {description && <p className="text-sm text-gray-500 mb-4 leading-relaxed">{description}</p>}
 
                 <div className="relative">
-                    <code className="block w-full break-all bg-gray-900 text-emerald-300 rounded-2xl px-5 py-4 pr-14 font-mono text-sm select-all">
-                        {secret}
+                    <code className="block w-full break-words bg-gray-900 text-emerald-300 rounded-2xl px-5 py-4 pr-14 font-mono text-sm select-all">
+                        {secretLines(secret)}
                     </code>
                     <UnstyledButton
                         onClick={copy}

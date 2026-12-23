@@ -60,7 +60,7 @@ describe("plugin lifecycle buttons while an action is pending", () => {
         expect((page.match(/finally \{\s+(?:if \(plugin\.active\) )?endPending\(/g) || []).length).toBe(3);
         // A click while the same plugin's action runs is ignored, not queued.
         expect(page).toMatch(/const togglePlugin = async \(plugin: Plugin\) => \{\s+if \(pendingAction\[plugin\.slug\]\) return;/);
-        expect(page).toMatch(/if \(!pluginToActivate \|\| pendingAction\[pluginToActivate\.slug\]\) return;/);
+        expect(page).toMatch(/const plugin = target \|\| pluginToActivate;\s*if \(!plugin \|\| pendingAction\[plugin\.slug\]\) return;/);
         expect(page).toMatch(/if \(!pluginToDelete \|\| !password \|\| pendingAction\[pluginToDelete\.slug\]\) return;/);
         // The buttons read it: the card toggle, both dialogs' confirm (and cancel) buttons, the card's delete.
         expect(page).toContain("pending={pendingAction[plugin.slug]}");
