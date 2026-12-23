@@ -134,15 +134,27 @@ function TextControl(props: ControlProps<TextVersoField>) {
     <FieldShell id={id} label={label}>
       {isColor ? (
         <div className="flex items-center gap-2">
-          <input
-            type="color"
-            aria-label={label}
-            data-color-swatch=""
-            className="h-9 w-9 shrink-0 cursor-pointer rounded border border-[var(--ed-outline-variant)] bg-transparent p-0.5"
-            value={HEX_COLOR.test(text) ? text : "#000000"}
-            disabled={readOnly}
-            onChange={(e) => onChange(e.target.value)}
-          />
+          {/* A native colour input always paints a colour: with no #hex (empty = the theme's, a token, a
+              gradient) it showed solid black, as if black were chosen (QA M1-36). An "unset" pattern covers it. */}
+          <span className="relative h-9 w-9 shrink-0">
+            <input
+              type="color"
+              aria-label={label}
+              data-color-swatch=""
+              data-color-unset={HEX_COLOR.test(text) ? undefined : ""}
+              className="h-9 w-9 cursor-pointer rounded border border-[var(--ed-outline-variant)] bg-transparent p-0.5"
+              value={HEX_COLOR.test(text) ? text : "#000000"}
+              disabled={readOnly}
+              onChange={(e) => onChange(e.target.value)}
+            />
+            {!HEX_COLOR.test(text) && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0.5 rounded-sm border border-[var(--ed-outline-variant)]"
+                style={{ background: "linear-gradient(to top right, #fff calc(50% - 1px), #dc2626 calc(50% - 1px), #dc2626 calc(50% + 1px), #fff calc(50% + 1px))" }}
+              />
+            )}
+          </span>
           {input}
         </div>
       ) : input}

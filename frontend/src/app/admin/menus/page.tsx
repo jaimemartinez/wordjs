@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { menusApi, pluginsApi, postsApi, categoriesApi, tagsApi, Menu, MenuItem, Post, Category, Tag } from "@/lib/api";
 import MenuSourcePicker, { type MenuSourceEntry } from "./MenuSourcePicker";
-import { flattenMenu, indent, moveWithinSiblings, outdent, parentCandidates, type MenuWrite } from "@/lib/menuTree";
+import { flattenMenu, indent, menuItemKind, moveWithinSiblings, outdent, parentCandidates, type MenuItemKind, type MenuWrite } from "@/lib/menuTree";
+
+const MENU_KIND_LABEL: Record<MenuItemKind, string> = { page: "menus.typePage", post: "menus.typePost", category: "menus.typeCategory", tag: "menus.typeTag", link: "menus.typeLink" };
 import { useToast } from "@/contexts/ToastContext";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import ModernSelect from "@/components/ModernSelect";
@@ -116,9 +118,9 @@ export default function MenusPage() {
                 await menusApi.addItem(activeMenuId, { title: e.title, url: e.url, type: e.type, objectId: e.objectId, order: topLevel + i });
             }
             loadMenu(activeMenuId);
-            addToast(t('menus.pageAddedSuccess'), "success");
+            addToast(t('menus.itemsAddedSuccess'), "success");
         } catch {
-            addToast(t('menus.pageAddedError'), "error");
+            addToast(t('menus.itemsAddedError'), "error");
         }
     };
 
@@ -544,8 +546,8 @@ export default function MenusPage() {
                                                     </div>
                                                     <div>
                                                         <span className="font-bold text-gray-800 block text-base mb-1">{item.title}</span>
-                                                        <span className={`text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-lg ${item.type === 'post' ? 'bg-indigo-50 text-indigo-500' : 'bg-blue-50 text-blue-500'}`}>
-                                                            {item.type === 'post' ? t('menus.typePage') : t('menus.typeLink')}
+                                                        <span data-menu-item-kind={menuItemKind(item)} className={`text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-lg ${item.type === 'post' ? 'bg-indigo-50 text-indigo-500' : item.type === 'taxonomy' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-500'}`}>
+                                                            {t(MENU_KIND_LABEL[menuItemKind(item)])}
                                                         </span>
                                                     </div>
                                                 </div>
