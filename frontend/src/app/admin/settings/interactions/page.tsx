@@ -23,7 +23,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { PageHeader, Card, Button, EmptyState, DataTable } from "@/components/ui";
+import { PageHeader, Card, Button, EmptyState, DataTable, UnstyledButton } from "@/components/ui";
 import { MotionPreview } from "@/components/motion/MotionPreview";
 import { useI18n } from "@/contexts/I18nContext";
 import { postsApi, settingsApi } from "@/lib/api";
@@ -355,8 +355,7 @@ export default function InteractionPresetsPage() {
                     </ul>
 
                     <div className="mt-6">
-                        <button
-                            type="button"
+                        <UnstyledButton
                             aria-expanded={showSystem}
                             aria-controls="motion-system-list"
                             onClick={() => setShowSystem((s) => !s)}
@@ -364,7 +363,7 @@ export default function InteractionPresetsPage() {
                         >
                             <i className={`fa-solid fa-chevron-${showSystem ? "up" : "down"} text-xs`} aria-hidden="true"></i>
                             {fill(t("motion.system.toggle"), { n: systemList.length })}
-                        </button>
+                        </UnstyledButton>
                         {showSystem && (
                             <>
                                 <p className="mt-1 mb-4 text-sm text-gray-600">{t("motion.system.body")}</p>
@@ -397,11 +396,11 @@ export default function InteractionPresetsPage() {
                         <p className="mt-2 text-sm leading-relaxed text-gray-600">{t("motion.policy.body")}</p>
                         <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={t("motion.policy.title")}>
                             {MOTION_VALUES.map((v) => (
-                                <button key={v} type="button" aria-pressed={motion === v} disabled={motionSaving}
+                                <UnstyledButton key={v} type="button" aria-pressed={motion === v} disabled={motionSaving}
                                     onClick={() => void saveSiteSetting(MOTION_SETTING, v, motion, setMotion, setMotionSaving, t("motion.toast.policySaved"))}
                                     className={segBtn(motion === v)}>
                                     {t(`motion.policy.${v}`)}
-                                </button>
+                                </UnstyledButton>
                             ))}
                             {motionSaving && <span className="text-xs text-gray-500">{t("motion.saving")}</span>}
                         </div>
@@ -413,11 +412,11 @@ export default function InteractionPresetsPage() {
                         <p className="mt-2 text-sm leading-relaxed text-gray-600">{t("motion.vt.body")}</p>
                         <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={t("motion.vt.title")}>
                             {VT_VALUES.map((v) => (
-                                <button key={v} type="button" aria-pressed={vt === v} disabled={vtSaving}
+                                <UnstyledButton key={v} type="button" aria-pressed={vt === v} disabled={vtSaving}
                                     onClick={() => void saveSiteSetting(VT_SETTING, v, vt, setVt, setVtSaving, v === "off" ? t("motion.toast.vtOff") : t("motion.toast.vtSaved"))}
                                     className={segBtn(vt === v)}>
                                     {t(`motion.vt.${v}`)}
-                                </button>
+                                </UnstyledButton>
                             ))}
                             {vtSaving && <span className="text-xs text-gray-500">{t("motion.saving")}</span>}
                         </div>
@@ -521,12 +520,12 @@ function PresetCard({ preset, usage, busy, canDuplicate, onEdit, onDuplicate, on
                     <span>{t("motion.usage.none")}</span>
                 ) : (
                     <>
-                        <button type="button" aria-expanded={showPages} aria-controls={listId} onClick={() => setShowPages((s) => !s)}
+                        <UnstyledButton aria-expanded={showPages} aria-controls={listId} onClick={() => setShowPages((s) => !s)}
                             className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 font-bold text-blue-600 hover:text-blue-800">
                             <i className="fa-solid fa-link text-[10px]" aria-hidden="true"></i>
                             {fill(t(blocks === 1 ? "motion.usage.oneBlock" : usage.length === 1 ? "motion.usage.onePage" : "motion.usage.pages"), { blocks, pages: usage.length })}
                             <i className={`fa-solid fa-chevron-${showPages ? "up" : "down"} text-[10px]`} aria-hidden="true"></i>
-                        </button>
+                        </UnstyledButton>
                         {showPages && (
                             <ul id={listId} className="mt-2 space-y-1">
                                 {usage.map((p) => (

@@ -6,6 +6,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Changed
+- **Settings and My account use the admin's form kit.** Their fields, switches, checkboxes and buttons, the Redis
+  server panel and the motion settings come from `@/components/ui`, with labels and help tied to each field and
+  the kit's pending state on busy actions; the avatar chooser is the kit's file button.
+
 ### Fixed
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.
