@@ -14,6 +14,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - **The media library, its folders and the image editor use the admin's form kit.** The file details fields, the
   search and filters, the folder dialogs, the crop ratio and final width, the private-file boxes and the file
   chooser come from `@/components/ui`, with labels and help tied to each field; close buttons have names.
+- **Users, roles and menus use the admin's form kit.** The user forms, the bulk bar, the delete dialog, the role
+  editor and the menu editor take their fields, selects, checkboxes, switches and buttons from `@/components/ui`,
+  with labels and help tied to each field. A role's capability boxes are real checkboxes a keyboard can reach
+  (they were hidden), and a menu item's label field is now named. The `user_form_email_input_props` filter still
+  works: a `className` a plugin returns is added to the kit field's own.
 
 ### Fixed
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend

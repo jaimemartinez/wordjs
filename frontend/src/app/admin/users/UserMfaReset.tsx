@@ -7,6 +7,7 @@ import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { apiErrorText } from "@/lib/apiErrorText";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
+import { UnstyledButton } from "@/components/ui";
 
 /**
  * ADMIN ESCAPE HATCH from a two-factor lockout — the client half of POST /users/:id/mfa/reset.
@@ -92,14 +93,14 @@ export default function UserMfaReset({ userId, username, targetRole, className =
                 <>
                     <p className="text-[11px] text-gray-400 leading-relaxed mb-3">{withUser("userMfa.help")}</p>
                     {(stepUp.needsPassword || stepUp.needsCode) && <div className="mb-3 max-w-sm"><MfaStepUpFields stepUp={stepUp} /></div>}
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={handleReset}
                         disabled={busy}
-                        className="px-6 py-3 border-2 border-red-100 text-red-600 rounded-2xl hover:bg-red-50 font-bold text-xs uppercase tracking-widest transition-all disabled:opacity-50"
+                        aria-busy={busy || undefined}
+                        className="min-h-11 px-6 py-3 border-2 border-red-100 text-red-600 rounded-2xl hover:bg-red-50 font-bold text-xs uppercase tracking-widest transition-all disabled:opacity-50"
                     >
                         {busy ? t("userMfa.resetting") : t("userMfa.reset")}
-                    </button>
+                    </UnstyledButton>
                 </>
             )}
         </div>

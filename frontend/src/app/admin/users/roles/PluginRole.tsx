@@ -1,6 +1,7 @@
 "use client";
 
 import type { Role } from "@/lib/api";
+import { Button } from "@/components/ui";
 
 /**
  * How the Roles screen shows a role a PLUGIN declared (backend core/plugin-roles.ts): labelled with the
@@ -51,13 +52,9 @@ export function PluginRolePanel({ slug, role, t, onClose }: { slug: string; role
                     <h2 className="text-xl font-bold text-gray-900">{role.name}</h2>
                     <p className="text-xs text-gray-400 mt-1 uppercase tracking-widest font-black">{slug}</p>
                 </div>
-                <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-4 py-2 text-gray-500 hover:text-gray-700 font-bold"
-                >
+                <Button variant="ghost" size="sm" onClick={onClose}>
                     {t("roles.cancel")}
-                </button>
+                </Button>
             </div>
             {role.description && (
                 <p className="text-sm text-gray-600 mb-4">{role.description}</p>
