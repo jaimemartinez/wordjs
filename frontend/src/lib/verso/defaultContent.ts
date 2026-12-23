@@ -145,6 +145,13 @@ const STARTER_CONTENT: Tri[] = [
     { es: "Elige el plan que mejor se adapta a ti.", en: "Choose the plan that suits you best.", pt: "Escolha o plano que melhor se adapta a você." },
     { es: "Lo que dicen de nosotros", en: "What people say about us", pt: "O que dizem sobre nós" },
     { es: "Preguntas frecuentes", en: "Frequently asked questions", pt: "Perguntas frequentes" },
+    // Notice / ProgressBars
+    { es: "Aviso", en: "Notice", pt: "Aviso" },
+    { es: "Escribe aquí la información que el visitante no debe pasar por alto.", en: "Write here what the visitor must not miss.", pt: "Escreva aqui o que o visitante não pode deixar de ver." },
+    { es: "Diseño", en: "Design", pt: "Design" },
+    { es: "Desarrollo", en: "Development", pt: "Desenvolvimento" },
+    { es: "Marketing", en: "Marketing", pt: "Marketing" },
+    { es: "Habilidad", en: "Skill", pt: "Habilidade" },
 ];
 
 let LOOKUP: Map<string, Tri> | null = null;
@@ -193,4 +200,22 @@ function localize(value: unknown, lang: Language): unknown {
  */
 export function localizedDefaults(defaultProps: Record<string, unknown> | undefined, lang: Language): Record<string, unknown> {
     return localize(defaultProps ?? {}, lang) as Record<string, unknown>;
+}
+
+/**
+ * The props of a block about to be inserted: its localized defaults, the given id, and an empty list
+ * for every slot the block declares that its defaults leave out. Without that list a container has no
+ * zone on the canvas, so nothing can be dropped into it. Every insert path (palette click, drag from
+ * the palette, patterns) builds new blocks through here so they come out the same.
+ */
+export function newBlockProps(
+    def: { fields: Record<string, { type?: unknown }>; defaultProps?: Record<string, unknown> },
+    lang: Language,
+    id: string,
+): { id: string } & Record<string, unknown> {
+    const props: { id: string } & Record<string, unknown> = { ...localizedDefaults(def.defaultProps, lang), id };
+    for (const [key, field] of Object.entries(def.fields)) {
+        if (field?.type === "slot" && !(key in props)) props[key] = [];
+    }
+    return props;
 }

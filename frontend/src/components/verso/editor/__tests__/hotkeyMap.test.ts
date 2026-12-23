@@ -12,6 +12,13 @@ const ev = (key: string, mods: Partial<{ ctrl: boolean; meta: boolean; shift: bo
 });
 
 describe("hotkeyActionOf", () => {
+    it("Ctrl/⌘+G groups, with Shift ungroups; Ctrl/⌘+H opens find & replace", () => {
+        expect(hotkeyActionOf(ev("g", { ctrl: true }))).toBe("group");
+        expect(hotkeyActionOf(ev("G", { ctrl: true, shift: true }))).toBe("ungroup");
+        expect(hotkeyActionOf(ev("h", { meta: true }))).toBe("findReplace");
+        expect(hotkeyActionOf(ev("g"))).toBeNull();
+    });
+
     it("Ctrl/Cmd+S → save · Ctrl/Cmd+K → palette", () => {
         expect(hotkeyActionOf(ev("s", { ctrl: true }))).toBe("save");
         expect(hotkeyActionOf(ev("S", { meta: true }))).toBe("save");

@@ -1767,6 +1767,22 @@ router.post('/reset-password', asyncHandler(async (req: Request, res: Response) 
 }));
 
 /**
+ * POST /auth/confirm-email-change {uid, token} — follow the link sent to a new address (core/email-change).
+ * Possession of the link is the proof: the new mailbox's reader confirms it, signed in or not.
+ */
+router.post('/confirm-email-change', asyncHandler(async (req: Request, res: Response) => {
+    const result = await require('../core/email-change').confirmEmailChange(req.body && req.body.uid, req.body && req.body.token);
+    if (!result.ok) {
+        if (result.reason === 'unavailable') {
+            return res.status(409).json({ code: 'rest_email_change_unavailable', message: "This email address can't be used any more. Ask for the change again with another address.", data: { status: 409 } });
+        }
+        return res.status(400).json({ code: 'rest_invalid_verification', message: 'This link is invalid or has expired.', data: { status: 400 } });
+    }
+    await recordAudit(result.userId, 'user.email_change.confirmed', 'user', result.userId, { via: 'email_link', ip: auditText(clientIp(req), 45) });
+    res.json({ ok: true, email: result.email });
+}));
+
+/**
  * POST /auth/verify-email
  * Body: { token } (a registration made since accounts are created on confirmation) or { uid, token } (an
  * account created unverified before that). Consumes the single-use token and, for a registration, creates

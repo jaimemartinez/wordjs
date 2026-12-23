@@ -57,6 +57,8 @@ import {
 } from "./blocks";
 import AccordionBlock from "./AccordionBlock";
 import BackToTopBlock from "./BackToTop";
+import { NoticeBlock, CodeBlock, ProgressBarsBlock, GalleryBlock } from "./extraBlocks";
+import CountdownBlock from "./CountdownBlock";
 import TabsBlock from "./TabsBlock";
 import SearchBarBlock from "./SearchBarBlock";
 import PluginBlockIsland from "./PluginBlockIsland";
@@ -226,6 +228,11 @@ const CORE_RENDERERS = {
     Breadcrumbs: (props) => <BreadcrumbsBlock {...props} />,
     LangSwitcher: (props) => <LangSwitcherBlock {...props} />,
     TableOfContents: (props) => <TableOfContentsBlock {...props} />,
+    Notice: (props) => <NoticeBlock {...props} />,
+    Code: (props) => <CodeBlock {...props} />,
+    ProgressBars: (props) => <ProgressBarsBlock {...props} />,
+    Countdown: (props, _item, _exclude, ix) => <CountdownBlock {...(props as any)} ui={ix?.ui} />,
+    Gallery: (props) => <GalleryBlock {...props} />,
     MegaMenu: (props, _item, exclude, ix) => (
         <MegaMenuBlock
             {...props}

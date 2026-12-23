@@ -449,6 +449,27 @@ export default function SiteHealthPage() {
                 actions={<Button onClick={run} loading={running} icon="fa-rotate">{t("siteHealth.rerun")}</Button>} />
             <div className="max-w-4xl space-y-6">
                 {error && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+                {/* The checks take a few seconds (DNS, the update server, the database): the screen said nothing
+                    meanwhile and read as broken (QA X1R-06). */}
+                {!report && !error && (
+                    <Card variant="default" padding="lg">
+                        <div role="status" aria-live="polite" data-testid="site-health-running" className="space-y-4">
+                            <p className="flex items-center gap-3 text-sm font-bold text-gray-700">
+                                <i className="fa-solid fa-circle-notch fa-spin text-blue-600" aria-hidden="true"></i>
+                                {t("siteHealth.running")}
+                            </p>
+                            {[0, 1, 2, 3].map((i) => (
+                                <div key={i} className="flex items-start gap-3 animate-pulse" aria-hidden="true">
+                                    <div className="w-4 h-4 rounded-full bg-gray-200 mt-0.5"></div>
+                                    <div className="flex-1 space-y-2">
+                                        <div className="h-3 w-1/3 rounded bg-gray-200"></div>
+                                        <div className="h-3 w-2/3 rounded bg-gray-100"></div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </Card>
+                )}
                 {verdict && (
                     <Card variant="default" padding="lg">
                         <div className="flex items-center gap-4" data-testid="site-health-verdict" data-verdict={verdict}>

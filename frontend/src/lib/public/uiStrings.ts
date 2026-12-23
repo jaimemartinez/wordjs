@@ -23,6 +23,10 @@ export interface PublicUiStrings {
     formError: string;
     formSubmit: string;
     backToTop: string;
+    countdownDays: string;
+    countdownHours: string;
+    countdownMinutes: string;
+    countdownSeconds: string;
     mediaPlay: string;
     mediaPause: string;
     mediaPosition: string;
@@ -49,6 +53,10 @@ export function publicUiStringsFor(lang: Language): PublicUiStrings {
         formError: t("public.form.error", lang),
         formSubmit: t("public.form.submit", lang),
         backToTop: t("public.backToTop", lang),
+        countdownDays: t("public.countdown.days", lang),
+        countdownHours: t("public.countdown.hours", lang),
+        countdownMinutes: t("public.countdown.minutes", lang),
+        countdownSeconds: t("public.countdown.seconds", lang),
         mediaPlay: t("public.media.play", lang),
         mediaPause: t("public.media.pause", lang),
         mediaPosition: t("public.media.position", lang),

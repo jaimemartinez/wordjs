@@ -696,6 +696,9 @@ test('installer: a failed "Test connection" says which field to check', () => {
     assert.match(explainDbConnectError({ code: 'ER_BAD_DB_ERROR', message: "Unknown database 'w'" }, 'mysql', conn), /Database field/);
     assert.match(explainDbConnectError({ message: 'Received unexpected copyData message from backend.' }, 'postgres', { host: 'h', port: 3306 }), /other engine/);
     assert.strictEqual(explainDbConnectError({ message: 'something else' }, 'postgres', conn), 'something else');
+    // QA M3-33: a timeout on a port that accepts connections names the port, not a firewall.
+    assert.match(explainDbConnectError({ message: 'connect ETIMEDOUT', code: 'ETIMEDOUT' }, 'mysql', { host: 'h', port: 5432 }, { listening: true }), /Something accepts connections on h:5432 but never answered as MySQL\/MariaDB.*5432/);
+    assert.match(explainDbConnectError({ message: 'connect ETIMEDOUT', code: 'ETIMEDOUT' }, 'mysql', { host: 'h', port: 5432 }, { listening: false }), /firewall/);
 });
 
 test('sqlite files: the database and its companions are made owner-only', (t: any) => {

@@ -23,6 +23,7 @@
  *   con un bloque seleccionado → modo mover (createKeyboardMover) con anuncio
  *   en el live-region aria-live de este componente.
  */
+import { isMoveLocked } from "@/lib/verso/blockLock";
 import React from "react";
 import { createPortal } from "react-dom";
 import { cancelFrame, scheduleFrame } from "../frameScheduler";
@@ -482,6 +483,8 @@ export default function DnDDriver({ handle, registry, geometry, frameDocument }:
       // drag source becomes a nodeId the transaction has to resolve (see render/nodeKey.ts).
       const id = nodeKeyFromTarget(pe.target);
       if (!id) return;
+      // A locked block cannot be dragged (a press on it still selects it).
+      if (isMoveLocked(handle.getDoc(), id)) return;
       const rect = geometry.getRect(id);
       dragSourceRef.current = { kind: "existing", nodeId: id };
       const grabbed = (pe.target as Element | null)?.closest?.("[data-wjs-block-id]") ?? null;

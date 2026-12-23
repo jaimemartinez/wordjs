@@ -28,6 +28,7 @@ import type {
   ZoneGeom,
 } from "@/lib/verso/dnd/types";
 import { ROOT_DROPPABLE_ID } from "@/lib/verso/dnd/resolve";
+import { lockOf } from "@/lib/verso/blockLock";
 import type { BlockRect } from "../overlay/GeometryStore";
 // Tipo SOLO: `session.ts` importa este módulo, así que un import de valor sería un ciclo. Un
 // `import type` se borra al compilar, de modo que en tiempo de ejecución la dependencia sigue
@@ -389,6 +390,8 @@ export function keyboardMoveTarget(
 ): KeyboardMoveTarget | null {
   const node = doc.nodes[nodeId];
   if (!node) return null;
+  // A locked block stays where it is (lib/verso/blockLock.ts).
+  if (lockOf(node).move) return null;
   const siblings = siblingsOf(doc, node);
   const index = siblings.indexOf(nodeId);
   if (index === -1) return null;

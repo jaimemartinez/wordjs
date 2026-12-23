@@ -326,7 +326,7 @@ export default function MenusPage() {
                         <h3 className="font-black text-xl mb-4 text-gray-900 italic tracking-tight">{t('menus.selectMenu')}</h3>
                         <div className="flex items-center gap-3 mb-6">
                             <ModernSelect
-                                containerClassName="flex-1"
+                                containerClassName="flex-1 min-w-0"
                                 value={activeMenuId || ""}
                                 onChange={(e) => setActiveMenuId(Number(e.target.value))}
                                 options={menus.map(m => ({ value: m.id, label: m.name }))}
@@ -344,14 +344,16 @@ export default function MenusPage() {
 
                         <div className="border-t border-gray-100 pt-6">
                             <h4 className="text-[11px] font-black text-gray-400 uppercase mb-3 tracking-widest">{t('menus.createNewMenu')}</h4>
-                            <form onSubmit={handleCreateMenu} className="flex gap-2">
+                            {/* min-w-0: a text box's intrinsic width pushed the «+» past the card's edge in the narrow
+                                desktop column (QA S1-R2-07). */}
+                            <form onSubmit={handleCreateMenu} className="flex gap-2" data-create-menu-form="">
                                 <input
                                     type="text"
                                     value={newMenuName}
                                     onChange={e => setNewMenuName(e.target.value)}
                                     placeholder={t('menus.menuNamePlaceholder')}
                                     aria-label={t('menus.createNewMenu')}
-                                    className="flex-1 bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3 text-sm font-bold text-gray-700 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all placeholder:font-normal"
+                                    className="flex-1 min-w-0 bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3 text-sm font-bold text-gray-700 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all placeholder:font-normal"
                                     required
                                 />
                                 <button type="submit" aria-label={t('menus.createMenuButton')} className="w-12 h-12 shrink-0 bg-gray-900 hover:bg-blue-600 text-white rounded-2xl transition-all shadow-xl hover:shadow-blue-500/30 hover:-translate-y-1 flex items-center justify-center">
