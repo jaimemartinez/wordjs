@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+// QA X4R2-07: «Form submissions» said every site form lands there, while a plugin's form keeps its own inbox.
+describe("core Form submissions says what it collects", () => {
+    const src = fs.readFileSync(path.resolve(__dirname, "../forms/page.tsx"), "utf8");
+    it("names the editor's Form block and points plugin forms to their own screen, in es, en and pt", () => {
+        expect(src).toContain('"forms.subtitle": "Envíos del bloque «Formulario» del editor"');
+        expect(src).toContain("Forms that come from a plugin keep their submissions on that plugin's screen.");
+        expect(src).toContain("Los formularios de un plugin guardan sus envíos en la pantalla de ese plugin.");
+        expect(src).toContain("Formulários de um plugin guardam os envios na tela desse plugin.");
+        expect(src).not.toContain("When a visitor submits a form on the site");
+    });
+});
