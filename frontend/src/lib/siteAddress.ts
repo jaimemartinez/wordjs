@@ -263,6 +263,8 @@ export interface SiteAddressState {
     conflict: { config: string; db: string } | null;
     /** The gateway reports a main address different from the configured one (typically after an SSL toggle). */
     gatewayDrift: { gateway: string; config: string } | null;
+    /** The main address names the gateway's own port with a protocol it does not serve (QA X1R-01). */
+    servingProblem: { mainAddress: string; serving: "http" | "https"; suggested: string } | null;
     notices: SiteNotice[];
 }
 
@@ -360,6 +362,10 @@ export function normalizeSiteAddressState(raw: unknown): SiteAddressState {
     const r = asRecord(raw) ?? {};
     const conflict = asRecord(r.conflict);
     const drift = asRecord(r.gatewayDrift);
+    const serving = asRecord(r.servingProblem);
+    const servingMain = serving ? asString(serving.mainAddress) : null;
+    const servingSuggested = serving ? asString(serving.suggested) : null;
+    const servingProto = serving && (serving.serving === "http" || serving.serving === "https") ? serving.serving : null;
     const via = asRecord(r.connectedVia);
     const conflictConfig = conflict ? asString(conflict.config ?? conflict.configUrl) : null;
     const conflictDb = conflict ? asString(conflict.db ?? conflict.dbUrl) : null;
@@ -391,6 +397,8 @@ export function normalizeSiteAddressState(raw: unknown): SiteAddressState {
         }),
         conflict: conflictConfig && conflictDb ? { config: conflictConfig, db: conflictDb } : null,
         gatewayDrift: driftGateway && driftConfig ? { gateway: driftGateway, config: driftConfig } : null,
+        servingProblem: servingMain && servingSuggested && servingProto && /^https?:\/\//.test(servingSuggested)
+            ? { mainAddress: servingMain, serving: servingProto, suggested: servingSuggested } : null,
         notices: asList(r.notices).filter((n): n is SiteNotice => NOTICES.includes(n as SiteNotice)),
     };
 }
