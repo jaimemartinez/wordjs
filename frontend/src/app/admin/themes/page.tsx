@@ -391,9 +391,9 @@ export default function ThemesPage() {
                                 aria-label={t('themes.sources.title')}
                                 onClick={openSources}
                                 title={t('themes.sources.title')}
-                                className={`h-10 w-10 inline-flex items-center justify-center rounded-xl border text-sm transition-all ${showSources ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-500 hover:bg-gray-100 border-gray-200"}`}
+                                className={`h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl border text-sm transition-all ${showSources ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-500 hover:bg-gray-100 border-gray-200"}`}
                             >
-                                <i className="fa-solid fa-gear"></i>
+                                <i className="fa-solid fa-gear" aria-hidden="true"></i>
                             </UnstyledButton>
                             <IconButton variant="secondary" icon={`fa-rotate ${marketLoading ? "fa-spin" : ""}`} label={t('themes.market.refresh')} onClick={() => loadMarket(true)} disabled={marketLoading} />
                         </div>
