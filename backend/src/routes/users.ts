@@ -2105,9 +2105,12 @@ router.get('/me/export', sessionOnly, asyncHandler(async (req: Request, res: Res
     const comments = await dbAsync.all(
         'SELECT comment_id, comment_post_id, comment_date, comment_content, comment_approved FROM comments WHERE user_id = ? ORDER BY comment_date DESC LIMIT 5000', [uid]);
     const profile = req.user.toJSON();
+    // The account's own settings, not the server's bookkeeping: two-factor state (used challenge ids, the
+    // last accepted step) and underscore-prefixed internals mean nothing to the person (QA X2R-06).
+    const meta = Object.fromEntries(Object.entries(profile.meta || {}).filter(([k]) => !/^mfa_/.test(k) && !k.startsWith('_')));
     const body = {
         exportedAt: new Date().toISOString(),
-        profile: { id: profile.id, username: profile.username, email: profile.email, displayName: profile.displayName, role: profile.role, personalEmail: profile.personalEmail, avatarUrl: profile.avatarUrl, meta: profile.meta },
+        profile: { id: profile.id, username: profile.username, email: profile.email, displayName: profile.displayName, role: profile.role, personalEmail: profile.personalEmail, avatarUrl: profile.avatarUrl, meta },
         entries: entries.map((r: any) => ({ id: r.id, type: r.post_type, status: r.post_status, title: r.post_title, slug: r.post_name, date: r.post_date, modified: r.post_modified })),
         comments: comments.map((r: any) => ({ id: r.comment_id, postId: r.comment_post_id, date: r.comment_date, status: r.comment_approved, content: r.comment_content })),
         media: media.map((r: any) => ({ id: r.id, title: r.post_title, mimeType: r.post_mime_type, date: r.post_date })),

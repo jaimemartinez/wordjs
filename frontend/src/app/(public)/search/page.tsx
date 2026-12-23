@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSettings, searchPostsPaged } from "@/lib/server-api";
 import { getPostsPerPage } from "@/lib/public/archives";
@@ -38,6 +39,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const query = readQuery(params.q);
     // A page of results with the REAL total (it said "10 results" with hundreds, and had no pager).
     const found = query ? await searchPostsPaged(query, readPage(params.page), await getPostsPerPage()) : null;
+    // A page past the last one is not a page of results: 404, as the archives answer (QA S1-R2-10).
+    if (found && readPage(params.page) > found.totalPages) notFound();
     const results = found ? found.posts : [];
     const total = found ? found.total : 0;
     const siteSettings = await getSettings();

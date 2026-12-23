@@ -29,6 +29,8 @@ const config = require('./config/app');
 // actually fires — the NODE_ENV check is kept for a harness that does set it.
 const { consoleBridge } = require('./core/logger');
 if (config.nodeEnv !== 'test' && !process.env.NODE_TEST_CONTEXT) consoleBridge();
+// The last lines, in memory, for Security → Server → Recent log (core/recent-logs).
+require('./core/recent-logs').install();
 
 /**
  * WHERE THIS INSTALLATION LIVES ON DISK — the anchor every relative path in this file resolves

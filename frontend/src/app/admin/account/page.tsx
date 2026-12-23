@@ -79,6 +79,17 @@ export default function AccountPage() {
     const [exporting, setExporting] = useState(false);
     const [deletePassword, setDeletePassword] = useState("");
     const [deleteConfirm, setDeleteConfirm] = useState(false);
+    // The only administrator cannot delete their account (the server refuses it, rest_last_administrator):
+    // say so up front instead of asking for the password first (QA M1-35).
+    const [onlyAdministrator, setOnlyAdministrator] = useState(false);
+    useEffect(() => {
+        if (!user || user.role !== 'administrator') return;
+        let live = true;
+        usersApi.listPaged({ role: 'administrator', perPage: 1 })
+            .then((r) => { if (live) setOnlyAdministrator(r.total <= 1); })
+            .catch(() => { /* the server still refuses; this is only the early notice */ });
+        return () => { live = false; };
+    }, [user]);
     const [deleting, setDeleting] = useState(false);
 
     const changeAvatar = async (file: File | undefined) => {
@@ -133,7 +144,7 @@ export default function AccountPage() {
         try {
             await usersApi.deleteMe(deletePassword);
             addToast(t('account.delete.done'), "success");
-            setTimeout(() => { logout(); router.replace("/login"); }, 900);
+            setTimeout(() => { logout(); router.replace("/login?deleted=1"); }, 900);
         } catch (err: any) {
             addToast(isBadCurrentPassword(err)
                 ? apiErrorText(t, err, 'account.currentPassword')
@@ -397,6 +408,9 @@ export default function AccountPage() {
                                     <h3 className="font-bold text-red-700">{t('account.delete.title')}</h3>
                                     <p className="text-sm text-gray-500 mt-2 leading-relaxed">{t('account.delete.help')}</p>
                                 </div>
+                                {onlyAdministrator ? (
+                                    <p role="note" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3" data-testid="account-delete-last-admin">{t('account.delete.lastAdmin')}</p>
+                                ) : (<>
                                 <div className="max-w-md">
                                     <label htmlFor="account-field-delete" className={labelCls}>{t('account.currentPassword')}</label>
                                     <input id="account-field-delete" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" required className={inputCls} />
@@ -411,6 +425,7 @@ export default function AccountPage() {
                                         {deleting ? t('account.saving') : t('account.delete.action')}
                                     </button>
                                 </div>
+                                </>)}
                             </form>
                         </div>
                     </div>
