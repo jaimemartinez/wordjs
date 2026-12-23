@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { paymentMethodLabel, shownFieldValue, switchLabel } from '../../../../../marketplace/plugins/conference-manager/client/lib/labels';
 import { DateField } from '../../../../../marketplace/plugins/conference-manager/client/lib/DateField';
+import { TimeField } from '../../../../../marketplace/plugins/conference-manager/client/lib/TimeField';
 import { translations } from '../../../../../marketplace/plugins/conference-manager/client/lib/i18n';
 import { PAYMENT_METHODS } from '../../../../../marketplace/plugins/conference-manager/client/lib/conference';
 import { SWITCH_ON, SWITCH_OFF } from '../../../../../marketplace/plugins/conference-manager/client/lib/fields';
@@ -67,5 +68,36 @@ describe('the host calendar instead of the browser’s', () => {
         expect(plain).not.toContain('<input');
         expect(plain).toContain('data-value="2027-03-01"');
         expect(renderToStaticMarkup(<DateField id="d3" withTime value="2027-03-01T09:30" onChange={() => {}} />)).toContain('data-date-picker="datetime"');
+    });
+});
+
+describe('hours and minutes lists instead of the browser’s (2.36.56)', () => {
+    const html = (value: string) => renderToStaticMarkup(
+        <TimeField id="ms-start" label="Desde" value={value} fallback="12:30" onChange={() => {}} hoursLabel="Horas" minutesLabel="Minutos" defaultLabel="Por defecto" resetLabel="Usar la hora por defecto" />,
+    );
+    it('no CM screen draws a native time input', () => {
+        const offenders = walk(path.join(CM, 'client')).filter((f) => /<input[^>]*type=["{]["']?time\b/.test(fs.readFileSync(f, 'utf8')));
+        expect(offenders.map((f) => path.relative(CM, f))).toEqual([]);
+    });
+    it('an empty value shows the time that applies, marked as the default, never 00:00', () => {
+        const out = html('');
+        expect(out).toMatch(/>12</);
+        expect(out).toMatch(/>30</);
+        expect(out).not.toMatch(/>00</);
+        expect(out).toContain('Por defecto');
+        expect(out).not.toContain('Usar la hora por defecto');
+    });
+    it('a chosen time shows itself and offers the way back to the default', () => {
+        const out = html('07:45');
+        expect(out).toMatch(/>07</);
+        expect(out).toMatch(/>45</);
+        expect(out).toContain('Usar la hora por defecto');
+        expect(out).toContain('role="group"');
+        expect(out).toContain('aria-labelledby="ms-start-label"');
+        expect(out).toContain('aria-label="Horas: 07"');
+        expect(out).toContain('aria-label="Minutos: 45"');
+    });
+    it('its texts exist in es / en / pt', () => {
+        for (const k of ['meals.time.hours', 'meals.time.minutes', 'meals.time.default', 'meals.time.reset']) for (const l of ['es', 'en', 'pt'] as const) expect(translations[l][k], `${l} ${k}`).toBeTruthy();
     });
 });
