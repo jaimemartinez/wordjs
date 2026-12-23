@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
-import { PageHeader, Button, UnstyledButton } from "@/components/ui";
+import { PageHeader, Button, Checkbox, IconButton, Input, UnstyledButton } from "@/components/ui";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
 import { plural } from "@/lib/i18n";
 // A role a plugin declared is shown as that plugin's, read-only (backend core/plugin-roles.ts).
@@ -183,14 +183,14 @@ export default function RolesPage() {
                                     is visible on screens without hover (phones) and revealed on hover elsewhere. */}
                                 {canDeleteRole(role, slug) && (
                                 <div className="relative z-10 flex gap-2 opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" data-role-actions={slug}>
-                                    <button
+                                    <IconButton
+                                        icon="fa-trash-can"
+                                        size="sm"
+                                        variant="danger"
                                         onClick={(e) => { e.stopPropagation(); handleDelete(slug); }}
-                                        className="text-gray-400 hover:text-red-500 p-1"
                                         title={t('roles.deleteRole')}
-                                        aria-label={`${t('roles.deleteRole')}: ${role.name}`}
-                                    >
-                                        <i aria-hidden="true" className="fa-solid fa-trash-can text-sm"></i>
-                                    </button>
+                                        label={`${t('roles.deleteRole')}: ${role.name}`}
+                                    />
                                 </div>
                                 )}
                             </div>
@@ -216,80 +216,58 @@ export default function RolesPage() {
                                         {editingSlug === "" ? t('roles.createNewRole') : t('roles.editing').replace('{name}', roles[editingSlug]?.name ?? '')}
                                     </h2>
                                     <div className="flex gap-3">
-                                        <button
-                                            type="button"
-                                            onClick={() => setEditingSlug(null)}
-                                            className="px-4 py-2 text-gray-500 hover:text-gray-700 font-bold"
-                                        >
+                                        <Button variant="ghost" size="sm" onClick={() => setEditingSlug(null)}>
                                             {t('roles.cancel')}
-                                        </button>
-                                        <button
-                                            type="submit"
-                                            disabled={isSaving || !editName}
-                                            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl font-bold transition-all disabled:opacity-50"
-                                        >
+                                        </Button>
+                                        <Button type="submit" size="sm" disabled={isSaving || !editName} pending={isSaving}>
                                             {isSaving ? t('roles.saving') : t('roles.saveChanges')}
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
 
                                 <div className="space-y-6">
-                                    <div>
-                                        <label htmlFor="users-roles-field-1" className="block text-sm font-bold text-gray-700 mb-2">{t('roles.displayName')}</label>
-                                        <input id="users-roles-field-1"
-                                            type="text"
-                                            value={editName}
-                                            onChange={(e) => setEditName(e.target.value)}
-                                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none"
-                                            placeholder={t('roles.displayNamePlaceholder')}
-                                            required
-                                        />
-                                    </div>
+                                    <Input
+                                        id="users-roles-field-1"
+                                        size="md"
+                                        label={t('roles.displayName')}
+                                        value={editName}
+                                        onChange={(e) => setEditName(e.target.value)}
+                                        placeholder={t('roles.displayNamePlaceholder')}
+                                        required
+                                    />
 
-                                    <div>
+                                    <div role="group" aria-labelledby="users-roles-caps-title">
                                         <div className="flex justify-between items-end mb-4">
-                                            <label className="block text-sm font-bold text-gray-700">{t('roles.capabilities')}</label>
+                                            <p id="users-roles-caps-title" className="block text-sm font-bold text-gray-700">{t('roles.capabilities')}</p>
                                             <div className="flex gap-4">
-                                                <button
-                                                    type="button"
+                                                <UnstyledButton
                                                     onClick={() => setEditCaps(availableCaps)}
-                                                    className="text-xs text-blue-600 hover:underline font-bold"
+                                                    className="min-h-9 text-xs text-blue-600 hover:underline font-bold"
                                                 >
                                                     {t('roles.selectAll')}
-                                                </button>
-                                                <button
-                                                    type="button"
+                                                </UnstyledButton>
+                                                <UnstyledButton
                                                     onClick={() => setEditCaps(['read'])}
-                                                    className="text-xs text-gray-400 hover:underline font-bold"
+                                                    className="min-h-9 text-xs text-gray-500 hover:underline font-bold"
                                                 >
                                                     {t('roles.deselectAll')}
-                                                </button>
+                                                </UnstyledButton>
                                             </div>
                                         </div>
 
+                                        {/* Real checkboxes (they were display:none, out of reach of the keyboard); the tile shows the state. */}
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[400px] overflow-y-auto p-1 custom-scrollbar">
                                             {availableCaps.map(cap => (
-                                                <label
+                                                <Checkbox
                                                     key={cap}
-                                                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer group ${editCaps.includes(cap)
-                                                        ? "bg-blue-50 border-blue-200 text-blue-700"
-                                                        : "bg-gray-50 border-gray-100 text-gray-500 hover:bg-white hover:border-gray-200"
+                                                    label={<span className="tracking-tight">{cap.replace(/_/g, ' ')}</span>}
+                                                    checked={editCaps.includes(cap)}
+                                                    onChange={() => toggleCap(cap)}
+                                                    containerClassName={`p-3 rounded-xl border transition-all ${editCaps.includes(cap)
+                                                        ? "bg-blue-50 border-blue-200"
+                                                        : "bg-gray-50 border-gray-100 hover:bg-white hover:border-gray-200"
                                                         }`}
-                                                >
-                                                    <div className={`w-5 h-5 shrink-0 rounded flex items-center justify-center transition-all ${editCaps.includes(cap) ? "bg-blue-600 text-white" : "bg-white border border-gray-300"
-                                                        }`}>
-                                                        {editCaps.includes(cap) && <i className="fa-solid fa-check text-[11px]"></i>}
-                                                    </div>
-                                                    <input
-                                                        type="checkbox"
-                                                        className="hidden"
-                                                        checked={editCaps.includes(cap)}
-                                                        onChange={() => toggleCap(cap)}
-                                                    />
-                                                    <span className="text-sm font-medium tracking-tight">
-                                                        {cap.replace(/_/g, ' ')}
-                                                    </span>
-                                                </label>
+                                                />
                                             ))}
                                         </div>
                                     </div>

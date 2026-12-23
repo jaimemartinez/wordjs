@@ -6,6 +6,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Changed
+- **Users, roles and menus use the admin's form kit.** The user forms, the bulk bar, the delete dialog, the role
+  editor and the menu editor take their fields, selects, checkboxes, switches and buttons from `@/components/ui`,
+  with labels and help tied to each field. A role's capability boxes are real checkboxes a keyboard can reach
+  (they were hidden), and a menu item's label field is now named. The `user_form_email_input_props` filter still
+  works: a `className` a plugin returns is added to the kit field's own.
+
 ### Fixed
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.

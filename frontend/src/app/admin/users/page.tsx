@@ -6,7 +6,7 @@ import { apiErrorText } from "@/lib/apiErrorText";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/contexts/I18nContext";
 import { plural } from "@/lib/i18n";
-import { PageHeader, Button, EmptyState, StatusBadge, DataTable, Pagination } from "@/components/ui";
+import { PageHeader, Button, EmptyState, StatusBadge, DataTable, Pagination, Input, Select, UnstyledButton } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import UserFormModal from "./UserFormModal";
 import DeleteUserDialog from "./DeleteUserDialog";
@@ -143,29 +143,25 @@ export default function UsersPage() {
 
             <div className="bg-white rounded-3xl md:rounded-[40px] border-2 border-gray-50 shadow-xl shadow-gray-100/50 overflow-hidden">
                 <div className="px-4 sm:px-8 pt-5 pb-4 flex flex-wrap items-center gap-3 border-b border-gray-100/50 bg-gray-50/30">
-                    <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[220px] sm:max-w-sm">
-                        <i className="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 text-xs" aria-hidden="true"></i>
-                        <input
-                            type="search"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder={t('users.search')}
-                            aria-label={t('users.search')}
-                            className="w-full h-11 pl-10 pr-4 rounded-xl border border-gray-200 bg-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
-                        />
-                    </div>
+                    <Input
+                        type="search"
+                        size="sm"
+                        icon="fa-magnifying-glass"
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        placeholder={t('users.search')}
+                        aria-label={t('users.search')}
+                        containerClassName="sm:w-auto sm:flex-1 sm:min-w-[220px] sm:max-w-sm"
+                        className="bg-white"
+                    />
                     {type !== "subscribers" && roleOptions.length > 0 && (
-                        <select
+                        <Select
                             value={roleFilter}
-                            onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
+                            onChange={(v) => { setRoleFilter(v); setPage(1); }}
                             aria-label={t('users.filter.role')}
-                            className="h-11 px-3 rounded-xl border border-gray-200 bg-white text-sm"
-                        >
-                            <option value="">{t('users.filter.allRoles')}</option>
-                            {roleOptions.map(([slug]) => (
-                                <option key={slug} value={slug}>{roleDisplayName({ role: slug, roleName: roleNameFrom(roles, slug) }, t)}</option>
-                            ))}
-                        </select>
+                            containerClassName="w-full sm:w-56"
+                            options={[{ value: "", label: t('users.filter.allRoles') }, ...roleOptions.map(([slug]) => ({ value: slug, label: roleDisplayName({ role: slug, roleName: roleNameFrom(roles, slug) }, t) }))]}
+                        />
                     )}
                     <span className="ml-auto text-[11px] font-black text-gray-500 uppercase tracking-widest" aria-live="polite">{total} {t('table.total')}</span>
                 </div>
@@ -174,30 +170,28 @@ export default function UsersPage() {
                         <span className="text-xs font-bold text-blue-700">{selected.size} {t('table.selected')}</span>
                         {roles && (
                             <>
-                                <label htmlFor="users-bulk-role" className="sr-only">{t("users.bulk.changeRole")}</label>
-                                <select id="users-bulk-role" value={bulkRole} onChange={(e) => setBulkRole(e.target.value)}
-                                    className="min-h-11 px-3 rounded-lg border border-gray-200 bg-white text-xs font-bold text-gray-700">
-                                    <option value="">{t("users.bulk.changeRole")}</option>
-                                    {Object.keys(roles).map((slug) => (
-                                        <option key={slug} value={slug}>{roleDisplayName({ role: slug, roleName: roleNameFrom(roles, slug) }, t)}</option>
-                                    ))}
-                                </select>
-                                <button type="button" onClick={applyBulkRole} disabled={!bulkRole || bulkBusy}
-                                    className="min-h-11 px-4 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-50">
+                                <Select
+                                    id="users-bulk-role"
+                                    aria-label={t("users.bulk.changeRole")}
+                                    value={bulkRole}
+                                    onChange={setBulkRole}
+                                    containerClassName="w-full sm:w-56"
+                                    options={[{ value: "", label: t("users.bulk.changeRole") }, ...Object.keys(roles).map((slug) => ({ value: slug, label: roleDisplayName({ role: slug, roleName: roleNameFrom(roles, slug) }, t) }))]}
+                                />
+                                <Button size="sm" onClick={applyBulkRole} disabled={!bulkRole || bulkBusy} pending={bulkBusy}>
                                     {t("users.bulk.apply")}
-                                </button>
+                                </Button>
                                 {(bulkStepUp.needsPassword || bulkStepUp.needsCode) && (
                                     <div className="w-full max-w-sm"><MfaStepUpFields stepUp={bulkStepUp} /></div>
                                 )}
                             </>
                         )}
                         {can('delete_users') && (
-                            <button type="button" onClick={() => setBulkDeleting(selectedUsers)} disabled={bulkBusy}
-                                className="min-h-11 px-4 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 disabled:opacity-50">
-                                <i className="fa-solid fa-trash mr-1.5" aria-hidden="true"></i>{t("delete")}
-                            </button>
+                            <Button size="sm" variant="danger" icon="fa-trash" onClick={() => setBulkDeleting(selectedUsers)} disabled={bulkBusy}>
+                                {t("delete")}
+                            </Button>
                         )}
-                        <button type="button" onClick={() => setSelected(new Set())} className="min-h-11 px-3 text-xs font-bold text-gray-500 hover:text-gray-700">{t('table.clear')}</button>
+                        <UnstyledButton onClick={() => setSelected(new Set())} className="min-h-11 px-3 text-xs font-bold text-gray-500 hover:text-gray-700">{t('table.clear')}</UnstyledButton>
                     </div>
                 )}
                 {bulkMessage && <p role="status" className="px-4 sm:px-8 py-2 text-xs text-gray-600 border-b border-gray-100">{bulkMessage}</p>}
@@ -243,11 +237,11 @@ export default function UsersPage() {
                                             </div>
                                         )}
                                         <div className="min-w-0">
-                                            <button type="button" onClick={() => setSelectedUser(user)} className="text-left pointer-coarse:min-h-11">
+                                            <UnstyledButton onClick={() => setSelectedUser(user)} className="text-left pointer-coarse:min-h-11">
                                                 <span className="text-base md:text-lg font-bold text-gray-700 hover:text-blue-600 transition-colors italic tracking-tight break-words">
                                                     {user.displayName || user.username}
                                                 </span>
-                                            </button>
+                                            </UnstyledButton>
                                             <span className="text-[11px] font-bold text-gray-400 tracking-wider block break-words">
                                                 @{user.username}
                                             </span>
