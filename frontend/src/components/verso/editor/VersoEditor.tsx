@@ -101,10 +101,11 @@ import { startPresenceHeartbeat, type PresenceEditor } from "./presence";
 import CollabPresence from "./CollabPresence";
 import { remoteSelections } from "./collabModel";
 import EditorHotkeys from "./EditorHotkeys";
+import { pickInsertZone } from "./insertZone";
 import ShortcutsDialog from "./ShortcutsDialog";
 import SaveStateChip from "./SaveStateChip";
 import { settledPrimaryLabel } from "./saveChipModel";
-import { localizedDefaults } from "@/lib/verso/defaultContent";
+import { localizedDefaults, newBlockProps } from "@/lib/verso/defaultContent";
 import BlockPalette from "./BlockPalette";
 import OutlineTree from "./OutlineTree";
 import PropertiesPanel from "./PropertiesPanel";
@@ -452,20 +453,16 @@ export default function VersoEditor({
             const def = registry.get(type);
             if (!def) return;
             const id = crypto.randomUUID();
-            const defaults = localizedDefaults(def.defaultProps, language);
-            const item: VersoItem = { type, props: { ...defaults, id } };
-            // Materializa los slots declarados que defaultProps no trae (contenedores recién
-            // insertados sin zona de drop) — mismo criterio que el Verso Lab.
-            for (const [fieldKey, field] of Object.entries(def.fields)) {
-                if (field.type === "slot" && !(fieldKey in item.props)) item.props[fieldKey] = [];
-            }
+            // Defaults + the empty slots a fresh container needs (shared with drag-and-drop).
+            const item: VersoItem = { type, props: newBlockProps(def, language, id) };
             const doc = handle.getDoc();
             const selected = handle.getState().selection.nodeId;
             const node = selected ? doc.nodes[selected] : undefined;
             // A selected CONTAINER with an empty zone receives the block INSIDE it: an empty Section or
             // column could only be filled by dragging, which on a phone or tablet is the one gesture
             // nothing offers (QA M1-08). With every zone filled, the block goes after it, as before.
-            const emptyZone = node ? Object.keys(node.slots || {}).find((k) => (node.slots[k] || []).length === 0) : undefined;
+            // Only a zone the canvas paints (insertZone.ts): Columns keeps col-2 while it shows two.
+            const emptyZone = node ? pickInsertZone(node.id, node.slots || {}, frameDoc) : undefined;
             const parentId = node ? (emptyZone ? node.id : node.parentId) : ROOT_ID;
             const slotKey = node ? (emptyZone ?? node.slotKey) : ROOT_SLOT;
             const index = node ? (emptyZone ? 0 : node.index + 1) : doc.rootChildren.length;
@@ -473,7 +470,7 @@ export default function VersoEditor({
                 handle.select(id);
             }
         },
-        [registry, handle, language],
+        [registry, handle, language, frameDoc],
     );
 
     /* ---------------- chrome UI state + prefs persistidas ---------------- */

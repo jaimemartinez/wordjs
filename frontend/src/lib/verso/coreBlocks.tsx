@@ -308,9 +308,10 @@ function MegaMenuRender(props: BlockProps) {
         resolvedMenu as ChromeMenuItem[] | undefined,
         { source: source as string, location: location as string, menuId: menuId as number | string },
     );
+    const { trf } = useEditorTr();
     const panels = [panel0, panel1, panel2, panel3, panel4, panel5]
         .map((p) => (typeof p === "function" ? (p as SlotFn) : null));
-    return <MegaMenuBlock {...rest} menu={menu} panels={panels} isEditing={editing} />;
+    return <MegaMenuBlock {...rest} menu={menu} panels={panels} isEditing={editing} editorTr={trf} />;
 }
 
 // SiteLogo (canvas): the editor has no server pass, so the bound identity (blogname + site_logo) comes
@@ -334,15 +335,15 @@ function OffCanvasRender(props: BlockProps) {
 // representative preview / authoring notice instead of the public empty (null) path.
 function BreadcrumbsRender(props: BlockProps) {
     const { isEditing, ...rest } = props;
-    return <BreadcrumbsBlock {...rest} isEditing={!!isEditing} />;
+    return <BreadcrumbsBlock {...rest} isEditing={!!isEditing} editorTr={useEditorTr().trf} />;
 }
 function LangSwitcherRender(props: BlockProps) {
     const { isEditing, ...rest } = props;
-    return <LangSwitcherBlock {...rest} isEditing={!!isEditing} />;
+    return <LangSwitcherBlock {...rest} isEditing={!!isEditing} editorTr={useEditorTr().trf} />;
 }
 function TableOfContentsRender(props: BlockProps) {
     const { isEditing, ...rest } = props;
-    return <TableOfContentsBlock {...rest} isEditing={!!isEditing} />;
+    return <TableOfContentsBlock {...rest} isEditing={!!isEditing} editorTr={useEditorTr().trf} />;
 }
 
 /* ------------------------------------------------------------------ */
