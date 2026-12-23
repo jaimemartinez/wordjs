@@ -123,6 +123,7 @@ export function ModalDialog({ controller }: { controller: ModalController }) {
             confirmText={text?.confirmText}
             cancelText={text?.cancelText}
             input={request?.input}
+            hideCancel={request?.type === "alert"}
         />
     );
 }
