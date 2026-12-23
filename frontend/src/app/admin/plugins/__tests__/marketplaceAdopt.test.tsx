@@ -63,6 +63,23 @@ describe("adopt / reinstall from the Marketplace", () => {
         expect(out).not.toMatch(/name="grant-network"[^>]*checked=""|checked=""[^>]*name="grant-network"/);
     });
 
+    it("the dialog names the installed version and the permissions behind the data warning (QA S4-R2-04)", () => {
+        const out = html(entry(), { "database:write": true, network: true });
+        expect(out).toContain("data-installed-vs-catalog");
+        expect(out).toContain("Installed: v3.2.0 · in the catalog: v3.3.0");
+        const warning = out.slice(out.indexOf("data-keep-data-warning"), out.indexOf("</p>", out.indexOf("data-keep-data-warning")));
+        expect(warning).not.toMatch(/credentials/);
+        expect(warning).toMatch(/\((?:[a-z:_]+)(?:, [a-z:_]+)*\)/);
+        const polls = html(entry({ id: "polls", name: "Polls", permissions: [{ scope: "browser", access: "script" } as any] }), { "browser:script": true });
+        if (polls.includes("data-keep-data-warning")) expect(polls).toContain("(browser:script)");
+        // A copy with no installed version recorded shows no empty line.
+        expect(html(entry({ installedVersion: null }), {})).not.toContain("data-installed-vs-catalog");
+        for (const lang of ["es", "en", "pt"] as const) {
+            expect(translations[lang]["plugins.marketplace.installedVsCatalog"], lang).toMatch(/\{installed\}.*\{version\}/);
+            expect(translations[lang]["plugins.marketplace.keepDataSensitive"], lang).toContain("{permissions}");
+        }
+    });
+
     it("every new string exists in es, en and pt, and the tab no longer tells anyone to uninstall", () => {
         for (const key of ["reinstallFromSource", "adoptHint", "reinstallHint", "confirmAdopt", "adoptNote", "confirmReinstall",
             "sourceChange", "sourceFrom", "sourceTo", "sourceUpload", "reinstallNote", "approvePermissions", "noPermissions",

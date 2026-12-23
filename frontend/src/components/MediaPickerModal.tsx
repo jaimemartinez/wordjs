@@ -6,6 +6,11 @@ import { MediaItem } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
 import MSym from "./editor/MSym";
 import DialogLayer from "./DialogLayer";
+// The dialog is drawn with the editor's --ed-* tokens and its Material Symbols icon font. Both come from
+// this sheet, which only the editor routes loaded: opened from Settings (logo, icon) the panel had no
+// surface colour and every icon showed as its ligature word ("close", "refresh"). Every rule in it is
+// scoped to verso-* / .msym or declares a custom property, so loading it here changes nothing else.
+import "./editor-theme.css";
 
 // The plugin host exposes this modal from pluginBundleLoader. Keep the media grid in its own client
 // chunk so importing the host surface does not eagerly evaluate next/image on SSR, workers or the
