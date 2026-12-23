@@ -42,6 +42,14 @@ administrators, the main site on a network; read-only):
 
 ## Logging
 
+### Reading it from the panel
+
+**Security → Server → Recent log** shows the backend's last 2000 lines without a shell: filter by the
+lowest level and by text, follow live (every 5 s) or download them as text. They are kept in memory only
+(`core/recent-logs`), cleared at restart, and pass the same redaction and secret scrub as stdout first.
+The API is `GET /system/server/logs` (administrators, interactive sessions only, main site / network
+administrators). It is a window for diagnosis, not a log store: ship stdout for history.
+
 ### Format
 
 Every line is a JSON object on **stdout**. Nothing is written to a log file: the process logs to

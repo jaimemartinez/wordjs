@@ -197,13 +197,21 @@ export function AdoptDialogContent({ entry, ticked, keepData, onTick, onKeepData
 }) {
     const reinstall = entry.applyMode === "reinstall";
     const perms = entry.permissions || [];
-    const sensitive = perms.some((p) => permMeta(permToken(p), t).risk === "high");
+    // The tokens that make the kept data worth a warning, named in it: a fixed "keys, messages,
+    // credentials" read wrong for a polls plugin whose only broad permission is browser:script (QA S4-R2-04).
+    const sensitiveTokens = perms.map(permToken).filter((tok) => permMeta(tok, t).risk === "high");
+    const sensitive = sensitiveTokens.length > 0;
     return (
         <div role="dialog" aria-modal="true" aria-labelledby="mkt-adopt-title" className="bg-white/95 backdrop-blur-lg rounded-[32px] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 w-full max-w-md p-8 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200" onClick={(ev) => ev.stopPropagation()}>
             <h3 id="mkt-adopt-title" className="font-extrabold text-lg text-slate-900 mb-1">{fill(t(reinstall ? "plugins.marketplace.confirmReinstall" : "plugins.marketplace.confirmAdopt"), { name: entry.name })}</h3>
             <p className="text-xs font-medium text-slate-500 mb-4 leading-relaxed">
                 {fill(t("plugins.marketplace.confirmMeta"), { version: entry.version, size: fmtKB(entry.size) })}
             </p>
+            {entry.installedVersion && (
+                <p className="text-xs font-semibold text-slate-600 mb-4" data-installed-vs-catalog="">
+                    {fill(t("plugins.marketplace.installedVsCatalog"), { installed: entry.installedVersion, version: entry.version })}
+                </p>
+            )}
             {reinstall && (
                 <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900" data-source-change="">
                     <div className="font-black uppercase tracking-widest text-[10px] mb-2">{t("plugins.marketplace.sourceChange")}</div>
@@ -245,7 +253,7 @@ export function AdoptDialogContent({ entry, ticked, keepData, onTick, onKeepData
                         help={t("plugins.marketplace.keepDataHelp")}
                     />
                     {keepData && sensitive && (
-                        <p className="mt-2 text-[11px] text-rose-700 bg-rose-50 border border-rose-100 rounded-xl p-3 leading-relaxed" role="note" data-keep-data-warning="">{t("plugins.marketplace.keepDataSensitive")}</p>
+                        <p className="mt-2 text-[11px] text-rose-700 bg-rose-50 border border-rose-100 rounded-xl p-3 leading-relaxed" role="note" data-keep-data-warning="">{fill(t("plugins.marketplace.keepDataSensitive"), { permissions: sensitiveTokens.join(", ") })}</p>
                     )}
                 </div>
             )}
@@ -270,6 +278,8 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
     const [search, setSearch] = useState(initialSearch);
     const [category, setCategory] = useState<string>("all");
     const [installing, setInstalling] = useState<Record<string, boolean>>({});
+    // Where a background install is (download, install), for the button (QA 150).
+    const [installStep, setInstallStep] = useState<Record<string, string>>({});
     const [confirmEntry, setConfirmEntry] = useState<MarketplaceEntry | null>(null);
     // Adopt / reinstall dialog: the permissions are approved again (one box per token, ticked by default)
     // and, on a source change, keeping the plugin's data is the administrator's explicit choice.
@@ -285,6 +295,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
     const [srcList, setSrcList] = useState<string[]>([]);
     // Optional Ed25519 public key pinned per source (by the URL as listed); '' = none.
     const [srcKeys, setSrcKeys] = useState<Record<string, string>>({});
+    const [effectiveSrc, setEffectiveSrc] = useState<string[] | null>(null);
     const [defaultSrc, setDefaultSrc] = useState("");
     const [newSrc, setNewSrc] = useState("");
     const [savingSrc, setSavingSrc] = useState(false);
@@ -313,6 +324,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
         try {
             const s = await marketplaceApi.getSources();
             setDefaultSrc(s.default);
+            // With nothing saved, the catalog may really come from elsewhere (the legacy single source, a git
+            // checkout's own build): say so instead of letting the DEFAULT row read as the one in use.
+            const eff = s.usingDefault && Array.isArray(s.effective) && !(s.effective.length === 1 && s.effective[0] === s.default)
+                ? s.effective : null;
+            setEffectiveSrc(eff);
             const list = s.usingDefault ? [s.default] : s.configured;
             setSrcList(list);
             setSrcKeys(Object.fromEntries(list.map((u) => [u, marketplaceSourceKey(s.keys, u)])));
@@ -385,9 +401,10 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
         setConfirmEntry(null);
         setInstalling((m) => ({ ...m, [entry.id]: true }));
         const isUpdate = !!(entry.installed && entry.updateAvailable);
+        const onStep = (step: string) => setInstallStep((m) => (m[entry.id] === step ? m : { ...m, [entry.id]: step }));
         try {
             if (isUpdate) {
-                const res = await marketplaceApi.update(entry.id);
+                const res = await marketplaceApi.update(entry.id, onStep);
                 const newPerms = res.newPermissions || [];
                 addToast(
                     fill(t(newPerms.length ? "plugins.marketplace.updatedNewPerms" : "plugins.marketplace.updated"), { name: entry.name, version: entry.version, count: newPerms.length }),
@@ -395,7 +412,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                 );
                 setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, installedVersion: entry.version, updateAvailable: false, updatable: false } : e)));
             } else {
-                await marketplaceApi.install(entry.id, existingData);
+                await marketplaceApi.install(entry.id, existingData, onStep);
                 addToast(fill(t("plugins.marketplace.installed"), { name: entry.name }), "success");
                 setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, installed: true, installedVersion: e.version, updateAvailable: false } : e)));
             }
@@ -406,6 +423,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
             else addToast(e?.message || t(isUpdate ? "plugins.marketplace.updateFailed" : "plugins.marketplace.installFailed"), "error");
         } finally {
             setInstalling((m) => ({ ...m, [entry.id]: false }));
+            setInstallStep((m) => { const { [entry.id]: _done, ...rest } = m; void _done; return rest; });
         }
     };
 
@@ -509,6 +527,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                     <p className="text-[11px] text-slate-500 mb-4 leading-relaxed">
                         {t("plugins.marketplace.sourcesHelp")} {t("plugins.marketplace.publicKeyHelp")}
                     </p>
+                    {effectiveSrc && (
+                        <p role="status" className="mb-4 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                            {fill(t("plugins.marketplace.sourcesEffective"), { source: effectiveSrc.map((u) => (u === "local" ? t("plugins.marketplace.sourcesEffectiveLocal") : u)).join(", ") })}
+                        </p>
+                    )}
                     <div className="space-y-2 mb-4">
                         {srcList.map((u, i) => {
                             const st = sourcesStatus.find((s) => normMarketplaceSource(s.url) === normMarketplaceSource(u));
@@ -618,10 +641,15 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                     // Built for a newer WordJS than this one: no install or update here — it
                                     // would leave a blank screen. Update WordJS first.
                                     <div className="w-full text-amber-800 text-[11px] font-semibold leading-snug bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-center" data-wjs-needs-newer-core={e.id}>
+                                        {e.coreTooNew ? (
+                                            // Above an upper bound: updating WordJS cannot help (QA M3-28).
+                                            <div data-wjs-core-too-new="">{fill(t("plugins.marketplace.coreTooNew"), { range: e.requiresWordjs || "", current: e.currentWordjs || "" })}</div>
+                                        ) : (<>
                                         <div>{fill(t("plugins.marketplace.needsNewerCore"), { version: e.minWordjs || e.requiresWordjs || "" })}</div>
                                         <Link href="/admin/update" className="inline-flex items-center gap-1 mt-1.5 font-bold underline">
                                             <i className="fa-solid fa-cloud-arrow-down text-[10px]" aria-hidden="true" /> {t("plugins.marketplace.goToUpdates")}
                                         </Link>
+                                        </>)}
                                     </div>
                                 ) : e.installed && !e.updateAvailable ? (
                                     <div className="flex items-center gap-2 text-emerald-600 text-xs font-black uppercase tracking-wider bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3 justify-center w-full shadow-sm">
@@ -644,6 +672,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                             >
                                                 {e.applyMode === "reinstall" ? t("plugins.marketplace.reinstallFromSource") : fill(t("plugins.marketplace.updateTo"), { version: e.version })}
                                             </Button>
+                                            {e.installedVersion && (
+                                                <p className="text-[11px] font-semibold text-slate-600 mt-2 text-center" data-installed-vs-catalog="">
+                                                    {fill(t("plugins.marketplace.installedVsCatalog"), { installed: e.installedVersion, version: e.version })}
+                                                </p>
+                                            )}
                                             <p className="text-[11px] text-slate-500 mt-2 text-center leading-snug">
                                                 {t(e.applyMode === "reinstall" ? "plugins.marketplace.reinstallHint" : "plugins.marketplace.adoptHint")}
                                             </p>
@@ -656,7 +689,10 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                 ) : (
                                     <Button onClick={() => setConfirmEntry(e)} disabled={busy} className="w-full justify-center shadow-lg shadow-gray-200/50">
                                         {busy ? (
-                                            <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            <span className="inline-flex items-center gap-2" role="status">
+                                                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                                                {installStep[e.id] ? t(`plugins.marketplace.step.${installStep[e.id]}`) : t("plugins.marketplace.step.queued")}
+                                            </span>
                                         ) : (
                                             <>
                                                 <FaDownload className="mr-2 text-xs" />
