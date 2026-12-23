@@ -403,12 +403,23 @@ function isTlsAgainstCleartext(e: any, overTls: boolean): boolean {
  * The (small) response body is collected — the gateway answers with a per-node delivery report and
  * silently discarding it would hide a cluster that accepted the purge but could not deliver it.
  */
+/** Purge requests on the wire, so flushFrontendPurgeNow can wait for them (each settles on reply, error or timeout). */
+const inflight = new Set<Promise<void>>();
+
 function send(
     options: any,
     body: string,
     onDone: (res: any, text: string) => void,
     onError?: (error: any) => boolean,
 ) {
+    let settle: () => void = () => {};
+    const pending = new Promise<void>((resolve) => { settle = resolve; });
+    inflight.add(pending);
+    pending.then(() => inflight.delete(pending));
+    const done = onDone;
+    onDone = (res: any, text: string) => { settle(); done(res, text); };
+    const failed = onError;
+    onError = (e: any) => { settle(); return failed ? failed(e) : false; };
     try {
         const overTls = options.protocol !== 'http:';
         const mod = overTls ? require('https') : require('http');
@@ -462,7 +473,7 @@ function send(
         });
         req.write(body);
         req.end();
-    } catch { /* never let a purge failure touch the write path */ }
+    } catch { settle(); /* never let a purge failure touch the write path */ }
 }
 
 /**
@@ -632,6 +643,23 @@ function siteQualifiedPurge(tags: string[], paths: string[]): { tags: string[]; 
  */
 const EXPIRE_NOW_PREFIX = 'now:';
 
+/**
+ * Send what is queued NOW and wait (at most `timeoutMs`) for the frontend to answer. For a theme switch:
+ * the debounced flush left a 1.5 s window in which the very next page view still got the previous theme
+ * (QA S1-R2-04). Best-effort like every purge — it never throws and never waits past the timeout.
+ */
+async function flushFrontendPurgeNow(timeoutMs = 2000): Promise<void> {
+    if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    try { flush(); } catch { /* best-effort */ }
+    if (!inflight.size) return;
+    let timer: any;
+    await Promise.race([
+        Promise.allSettled([...inflight]),
+        new Promise<void>((resolve) => { timer = setTimeout(resolve, timeoutMs); if (timer.unref) timer.unref(); }),
+    ]);
+    clearTimeout(timer);
+}
+
 /** Queue tags/paths for the next debounced flush. */
 function purgeFrontend(rawTags: string[] = [], rawPaths: string[] = [], opts: { immediate?: boolean } = {}) {
     const { tags, paths } = siteQualifiedPurge(rawTags, rawPaths);
@@ -761,7 +789,7 @@ function initFrontendPurge() {
 }
 
 module.exports = {
-    initFrontendPurge, purgeFrontend, purgeForPost, siteQualifiedPurge, publicPathsForPost, purgeTransport, gatewayPurgeOptions,
+    initFrontendPurge, purgeFrontend, flushFrontendPurgeNow, purgeForPost, siteQualifiedPurge, publicPathsForPost, purgeTransport, gatewayPurgeOptions,
     // Exported for tests and for a future /health/details counter: a purge channel that is permanently
     // broken must be observable, not inferable from a log line an hour old.
     clusterTlsOptions, frontendServesTls, purgeFailureState, localFrontendPort,
