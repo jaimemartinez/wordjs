@@ -92,6 +92,17 @@ function startApp() {
             console.log('🛑 Supervisor: App stopped gracefully. Exiting.');
             process.exit(0);
         } else {
+            // An update made from Admin → Updates whose new version did not come up (split mode under the
+            // root `npm start`): put the previous version back and start it (scripts/update-rollback.js,
+            // once per update), as monolith.js does.
+            try {
+                const rollback = require('./scripts/update-rollback.js');
+                if (rollback.rollBack({ file: rollback.defaultStateFile(__dirname), root: path.resolve(__dirname, '..') })) {
+                    console.log('↩️  Supervisor: the update did not come up; the previous version is back. Starting it...');
+                    setTimeout(startApp, 250);
+                    return;
+                }
+            } catch (e) { console.error('Supervisor: update rollback check failed:', e && e.message); }
             if (Date.now() - startedAt > STABLE_AFTER_MS) consecutiveCrashes = 0;
             consecutiveCrashes++;
             const delay = backoffMs(consecutiveCrashes);

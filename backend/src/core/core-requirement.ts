@@ -59,6 +59,12 @@ export type CoreCompatibility = {
     /** The lowest version the range admits ("2.10.0"), for "Requires WordJS ≥ X". Null when no range. */
     minimum: string | null;
     current: string;
+    /**
+     * This install is ABOVE the range (a declared upper bound such as `>=2.0.0 <2.5.0`): updating WordJS cannot
+     * help, a version of the plugin built for this WordJS can. The refusal said "needs WordJS 2.0.0 or later;
+     * update WordJS first" to a site already on 2.11 (QA M3-28).
+     */
+    tooNew: boolean;
 };
 
 /** Does this install (or `current`) satisfy what `source` (a manifest or catalog entry) requires? */
@@ -67,23 +73,32 @@ function coreCompatibility(source: any, current: string = currentCoreVersion()):
     if (!range || !semver.validRange(range)) {
         // No requirement — or one this core cannot read: manifest validation refuses a malformed range at
         // install, and a catalog entry carrying one is not ours to block on a guess.
-        return { compatible: true, requires: range, minimum: null, current };
+        return { compatible: true, requires: range, minimum: null, current, tooNew: false };
     }
     let minimum: string | null;
     try { const m = semver.minVersion(range); minimum = m ? m.version : null; } catch { minimum = null; }
     const known = semver.valid(semver.coerce(current)) && current !== '0.0.0';
     const compatible = !known || semver.satisfies(semver.coerce(current).version, range, { includePrerelease: true });
-    return { compatible, requires: range, minimum, current };
+    let tooNew = false;
+    if (!compatible) { try { tooNew = semver.gtr(semver.coerce(current).version, range, { includePrerelease: true }); } catch { tooNew = false; } }
+    return { compatible, requires: range, minimum, current, tooNew };
 }
 
 /**
- * Throw the refusal an incompatible install/update gets: 409 `core_version_too_old`, with the required
+ * Throw the refusal an incompatible install/update gets: 409 `core_version_too_old` (or `core_version_too_new`
+ * when this install is above a range with an upper bound), with the required
  * range, the minimum and this install's version, in an Error carrying `.status` and `.body` (the shape
  * the plugin routes already relay).
  */
 function assertCoreCompatible(source: any, slug: string, current?: string): void {
     const c = coreCompatibility(source, current);
     if (c.compatible) return;
+    if (c.tooNew) {
+        const e: any = new Error(`'${slug}' supports WordJS ${c.requires} only; this site runs WordJS ${c.current}, which is newer. Install a version of the plugin built for this WordJS (or ask its author for one).`);
+        e.status = 409;
+        e.body = { error: e.message, code: 'core_version_too_new', requires: c.requires, minimum: c.minimum, current: c.current };
+        throw e;
+    }
     const need = c.minimum ? `WordJS ${c.minimum} or later` : `WordJS ${c.requires}`;
     const e: any = new Error(`'${slug}' needs ${need}; this site runs WordJS ${c.current}. Update WordJS first (Admin → Updates), then install or update the plugin.`);
     e.status = 409;
