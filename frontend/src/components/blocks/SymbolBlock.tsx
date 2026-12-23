@@ -44,6 +44,7 @@ function SymbolPicker({ value, onChange }: { value: number; onChange: (v: number
     return (
         <div className="space-y-1">
             <select
+                aria-label={tr("Símbolo")}
                 value={String(value || 0)}
                 onChange={(e) => onChange(Number(e.target.value))}
                 className="w-full px-2 py-1.5 bg-[var(--ed-surface-container-lowest,#fff)] border border-[var(--ed-outline-variant)] rounded text-[13px] text-[var(--ed-on-surface)] focus:outline-none focus:border-[var(--ed-primary)] focus:ring-1 focus:ring-[var(--ed-primary)]"
