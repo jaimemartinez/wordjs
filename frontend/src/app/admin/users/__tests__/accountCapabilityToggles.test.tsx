@@ -32,6 +32,10 @@ describe("AccountCapabilityToggles", () => {
         expect(html).toMatch(/role="switch" aria-checked="true" data-account-capability="probe_a"/);
         expect(html).toMatch(/role="switch" aria-checked="false" data-account-capability="probe_b"/);
         expect(html).toContain('for="account-capability-probe_a"');
+        // Named and described explicitly (QA M1-33).
+        expect(html).toMatch(/data-account-capability="probe_a" aria-labelledby="account-capability-probe_a-label" aria-describedby="account-capability-probe_a-help"/);
+        expect(html).toContain('id="account-capability-probe_a-label"');
+        expect(html).toContain('id="account-capability-probe_a-help"');
     });
 
     it("renders nothing when no active plugin declares one (or the viewer may not grant them)", () => {

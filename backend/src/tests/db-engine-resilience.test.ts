@@ -233,6 +233,31 @@ test('LIKE search: % and _ are literal, and case does not matter', async (t: any
     db.close();
 });
 
+test('sqlite-legacy LIKE search: an accented capital in the column matches the term (M3-25)', async (t: any) => {
+    const { containsPattern, containsSql, searchWords } = require('../core/sql-like');
+    const db = nativeDb();
+    if (!db) return t.skip('better-sqlite3 unavailable');
+    // No user functions on this path: plain SQL only, as sql.js runs it.
+    db.exec("CREATE TABLE p (t TEXT); INSERT INTO p VALUES ('[M3]r2 Ünïcödé ñ'), ('ÉCOLE Ça'), ('lorem ipsum sit dolor'), ('100% real');");
+    const q = (term: string) => db.prepare(`SELECT t FROM p WHERE ${containsSql('t', 'sqlite-legacy')}`).all(containsPattern(term)).map((r: any) => r.t);
+    assert.deepStrictEqual(q('Ünïcödé'), ['[M3]r2 Ünïcödé ñ']);
+    assert.deepStrictEqual(q('ünïcödé'), ['[M3]r2 Ünïcödé ñ']);
+    assert.deepStrictEqual(q('nïc'), ['[M3]r2 Ünïcödé ñ']);
+    assert.deepStrictEqual(q('école ça'), ['ÉCOLE Ça']);
+    assert.deepStrictEqual(q('%'), ['100% real']);
+    // Words, not a literal phrase, and bounded.
+    assert.deepStrictEqual(searchWords('  ipsum   dolor '), ['ipsum', 'dolor']);
+    assert.strictEqual(searchWords('a b c d e f g h i j').length, 8);
+    db.close();
+});
+
+test('the LIKE fallback of post search requires every word', () => {
+    const Post = require('../models/Post');
+    const { conditions, params } = Post.buildWhere({ search: 'ipsum dolor', _searchEngine: null });
+    assert.strictEqual(conditions.filter((c: string) => /post_title.*ESCAPE '!'/.test(c)).length, 2);
+    assert.ok(params.includes('%ipsum%') && params.includes('%dolor%'));
+});
+
 test('postgres search: the query uses the column\'s own configuration and a prefix on the last word', () => {
     const Post = require('../models/Post');
     assert.strictEqual(Post._pgConfigFromExpression("to_tsvector('wordjs_search'::regconfig, ((COALESCE(post_title, ''::text)"), 'wordjs_search');
@@ -671,6 +696,9 @@ test('installer: a failed "Test connection" says which field to check', () => {
     assert.match(explainDbConnectError({ code: 'ER_BAD_DB_ERROR', message: "Unknown database 'w'" }, 'mysql', conn), /Database field/);
     assert.match(explainDbConnectError({ message: 'Received unexpected copyData message from backend.' }, 'postgres', { host: 'h', port: 3306 }), /other engine/);
     assert.strictEqual(explainDbConnectError({ message: 'something else' }, 'postgres', conn), 'something else');
+    // QA M3-33: a timeout on a port that accepts connections names the port, not a firewall.
+    assert.match(explainDbConnectError({ message: 'connect ETIMEDOUT', code: 'ETIMEDOUT' }, 'mysql', { host: 'h', port: 5432 }, { listening: true }), /Something accepts connections on h:5432 but never answered as MySQL\/MariaDB.*5432/);
+    assert.match(explainDbConnectError({ message: 'connect ETIMEDOUT', code: 'ETIMEDOUT' }, 'mysql', { host: 'h', port: 5432 }, { listening: false }), /firewall/);
 });
 
 test('sqlite files: the database and its companions are made owner-only', (t: any) => {

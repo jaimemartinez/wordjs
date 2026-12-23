@@ -122,7 +122,8 @@ export function ReadingExtras({ values, onChange, pages, homepageId }: Props) {
                 <div className="space-y-2">
                     <ModernSelect
                         label={t("settings.postsPage")}
-                        value={values.page_for_posts}
+                        // "0" is how the server stores «none»: show the None option, not the empty placeholder (QA M2-38).
+                        value={values.page_for_posts === "0" ? "" : values.page_for_posts}
                         onChange={(e) => set({ page_for_posts: e.target.value })}
                         options={[
                             { value: "", label: t("settings.postsPage.none") },
