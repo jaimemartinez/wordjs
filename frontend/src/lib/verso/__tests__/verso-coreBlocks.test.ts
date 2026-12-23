@@ -183,8 +183,8 @@ describe("coreBlocks — resolución de slots", () => {
     expect(isSlot("Section", "loQueSea")).toBeUndefined();
   });
 
-  it("el registry queda con exactamente 39 definiciones", () => {
-    expect(registry.list()).toHaveLength(39);
+  it("el registry queda con exactamente 44 definiciones", () => {
+    expect(registry.list()).toHaveLength(44);
   });
 });
 
@@ -209,7 +209,7 @@ describe("coreBlocks — edición inline declarada", () => {
 
   it("nadie más declara inline", () => {
     const withInline = coreBlockDefinitions.filter((d) => d.inline).map((d) => d.type).sort();
-    expect(withInline).toEqual(["Button", "CTABanner", "Card", "Heading", "Quote", "Text"].sort());
+    expect(withInline).toEqual(["Button", "CTABanner", "Card", "Heading", "Notice", "Quote", "Text"].sort());
   });
 });
 

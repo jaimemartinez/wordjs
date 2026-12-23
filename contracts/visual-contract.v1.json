@@ -240,7 +240,12 @@
       { "type": "Breadcrumbs", "category": "layout", "renderer": "Breadcrumbs", "slots": [] },
       { "type": "LangSwitcher", "category": "layout", "renderer": "LangSwitcher", "slots": [] },
       { "type": "TableOfContents", "category": "layout", "renderer": "TableOfContents", "slots": [] },
-      { "type": "MegaMenu", "category": "layout", "renderer": "MegaMenu", "slots": ["panel0", "panel1", "panel2", "panel3", "panel4", "panel5"] }
+      { "type": "MegaMenu", "category": "layout", "renderer": "MegaMenu", "slots": ["panel0", "panel1", "panel2", "panel3", "panel4", "panel5"] },
+      { "type": "Notice", "category": "content", "renderer": "Notice", "slots": [] },
+      { "type": "Code", "category": "content", "renderer": "Code", "slots": [] },
+      { "type": "ProgressBars", "category": "content", "renderer": "ProgressBars", "slots": [] },
+      { "type": "Countdown", "category": "content", "renderer": "Countdown", "slots": [] },
+      { "type": "Gallery", "category": "content", "renderer": "Gallery", "slots": [] }
     ]
   },
   "security": {
