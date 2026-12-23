@@ -52,7 +52,7 @@ after(async () => {
 describe('rendering', () => {
     it('every core message renders in en, es and pt inside the layout, with a text part', async () => {
         const ids = et.listTemplates().filter((t: any) => !t.source).map((t: any) => t.id).sort();
-        assert.deepStrictEqual(ids, ['account.mail_test', 'account.password_reset', 'account.signup_attempt', 'account.verify_email', 'comments.moderation', 'comments.new', 'site.address_changed']);
+        assert.deepStrictEqual(ids, ['account.email_change', 'account.email_change_notice', 'account.mail_test', 'account.password_reset', 'account.signup_attempt', 'account.verify_email', 'comments.moderation', 'comments.new', 'site.address_changed']);
         for (const id of ids) {
             for (const lang of ['en', 'es', 'pt']) {
                 const m = await et.renderSample(id, lang);
