@@ -197,13 +197,21 @@ export function AdoptDialogContent({ entry, ticked, keepData, onTick, onKeepData
 }) {
     const reinstall = entry.applyMode === "reinstall";
     const perms = entry.permissions || [];
-    const sensitive = perms.some((p) => permMeta(permToken(p), t).risk === "high");
+    // The tokens that make the kept data worth a warning, named in it: a fixed "keys, messages,
+    // credentials" read wrong for a polls plugin whose only broad permission is browser:script (QA S4-R2-04).
+    const sensitiveTokens = perms.map(permToken).filter((tok) => permMeta(tok, t).risk === "high");
+    const sensitive = sensitiveTokens.length > 0;
     return (
         <div role="dialog" aria-modal="true" aria-labelledby="mkt-adopt-title" className="bg-white/95 backdrop-blur-lg rounded-[32px] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 w-full max-w-md p-8 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200" onClick={(ev) => ev.stopPropagation()}>
             <h3 id="mkt-adopt-title" className="font-extrabold text-lg text-slate-900 mb-1">{fill(t(reinstall ? "plugins.marketplace.confirmReinstall" : "plugins.marketplace.confirmAdopt"), { name: entry.name })}</h3>
             <p className="text-xs font-medium text-slate-500 mb-4 leading-relaxed">
                 {fill(t("plugins.marketplace.confirmMeta"), { version: entry.version, size: fmtKB(entry.size) })}
             </p>
+            {entry.installedVersion && (
+                <p className="text-xs font-semibold text-slate-600 mb-4" data-installed-vs-catalog="">
+                    {fill(t("plugins.marketplace.installedVsCatalog"), { installed: entry.installedVersion, version: entry.version })}
+                </p>
+            )}
             {reinstall && (
                 <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900" data-source-change="">
                     <div className="font-black uppercase tracking-widest text-[10px] mb-2">{t("plugins.marketplace.sourceChange")}</div>
@@ -245,7 +253,7 @@ export function AdoptDialogContent({ entry, ticked, keepData, onTick, onKeepData
                         help={t("plugins.marketplace.keepDataHelp")}
                     />
                     {keepData && sensitive && (
-                        <p className="mt-2 text-[11px] text-rose-700 bg-rose-50 border border-rose-100 rounded-xl p-3 leading-relaxed" role="note" data-keep-data-warning="">{t("plugins.marketplace.keepDataSensitive")}</p>
+                        <p className="mt-2 text-[11px] text-rose-700 bg-rose-50 border border-rose-100 rounded-xl p-3 leading-relaxed" role="note" data-keep-data-warning="">{fill(t("plugins.marketplace.keepDataSensitive"), { permissions: sensitiveTokens.join(", ") })}</p>
                     )}
                 </div>
             )}
@@ -664,6 +672,11 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                             >
                                                 {e.applyMode === "reinstall" ? t("plugins.marketplace.reinstallFromSource") : fill(t("plugins.marketplace.updateTo"), { version: e.version })}
                                             </Button>
+                                            {e.installedVersion && (
+                                                <p className="text-[11px] font-semibold text-slate-600 mt-2 text-center" data-installed-vs-catalog="">
+                                                    {fill(t("plugins.marketplace.installedVsCatalog"), { installed: e.installedVersion, version: e.version })}
+                                                </p>
+                                            )}
                                             <p className="text-[11px] text-slate-500 mt-2 text-center leading-snug">
                                                 {t(e.applyMode === "reinstall" ? "plugins.marketplace.reinstallHint" : "plugins.marketplace.adoptHint")}
                                             </p>
