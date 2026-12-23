@@ -112,7 +112,7 @@ WordJS includes a **Zero Data Loss** migration tool for switching drivers withou
 > **This is core infrastructure, not a plugin.** Database migration manages the DB lifecycle — work that must happen in the host process and cannot run in an isolated plugin. (Isolated plugins run in a separate OS process via `child_process.fork` with no host-heap access and a scoped bridge, so they have neither the DB handle nor the privileges this needs.) It was formerly the `db-migration` *plugin*; it now lives in core at `backend/src/core/db-admin/` and is wired in at boot.
 
 1. Go to the **DB Migration** entry in the admin sidebar (route `/admin/db-migration`). It is a native admin route, always available — it is not tied to plugin activation.
-2. Select your target engine (e.g., switch from SQLite to Postgres).
+2. Select your target engine (e.g., switch from SQLite to Postgres). A single site already on Postgres or MySQL is also offered **Move to another PostgreSQL / MySQL database** — the same copy into another database of that engine (a UTF8 one, another server); the database the site runs on is refused as a target (`409 db_migration_target_is_active`). A network of sites moves only onto another engine.
 3. The system will:
     - **Stream** data per table to the new driver (preventing RAM spikes).
     - **Reconcile** each table's row count against the source immediately after copying it. A mismatch **throws on the first offending table** and aborts the migration — the original database is left untouched. (This is a fail-closed check *after* each copy, not a pre-flight scan; it used to be a mere warning that still switched the live DB.)
@@ -175,7 +175,8 @@ To change the driver, edit `backend/wordjs-config.json`. The flat `db*` keys (`d
 > TEMPLATE template0;`. A `SQL_ASCII` database (what a server initialised under the `C` locale gives by
 > default) stores bytes, not text: search drops every non-ASCII word and `lower()`/`upper()` work byte by
 > byte. The installer's *Test connection* and the install itself refuse such a database with that
-> instruction, the engine switch refuses it as a target, and Site Health warns about an existing one.
+> instruction, the engine switch refuses it as a target, and Site Health warns about an existing one —
+> fix one by creating a UTF8 database and using **Database migration → Move to another PostgreSQL database**.
 
 > **A dropped connection is not a crash.** When the server closes a pooled connection — a restart or
 > failover of the database, pgbouncer or a firewall recycling idle connections, `pg_terminate_backend`,

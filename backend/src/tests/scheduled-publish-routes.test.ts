@@ -222,4 +222,21 @@ describe('scheduled posts through the posts router', () => {
         assert.strictEqual(res.body.status, 'pending', "explicit 'future' must clear the same publish bar");
         assert.strictEqual(await eventCountFor(res.body.id), 0);
     });
+    it('?context=list answers each row without its body and editor tree; the default list keeps them', async () => {
+        const made = await as(adminToken)(request(app).post('/api/v1/posts'))
+            .send({ title: 'Heavy row', status: 'publish', type: 'post', content: '<p>' + 'x'.repeat(5000) + '</p>', meta: { _puck_data: JSON.stringify({ content: [], root: { props: {} } }) } });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const full = await as(adminToken)(request(app).get('/api/v1/posts?status=any&per_page=50'));
+        const fullRow = full.body.find((p: any) => p.id === made.body.id);
+        assert.ok(fullRow && typeof fullRow.content === 'string' && fullRow.content.length > 5000, 'the default list still carries the body');
+        const list = await as(adminToken)(request(app).get('/api/v1/posts?status=any&per_page=50&context=list'));
+        assert.strictEqual(list.status, 200);
+        const row = list.body.find((p: any) => p.id === made.body.id);
+        assert.ok(row, 'the row is listed');
+        assert.strictEqual(row.content, undefined, 'no rendered body');
+        assert.ok(!row.meta || row.meta._puck_data === undefined, 'no editor tree');
+        assert.strictEqual(row.title, 'Heavy row');
+        assert.ok(row.dateGmt && row.status, 'the table columns are all there');
+        assert.ok(list.headers['x-wp-total'] === full.headers['x-wp-total'], 'same rows, same total');
+    });
 });
