@@ -845,7 +845,7 @@ Without access to GitHub (or to pin the exact bundle), download `wordjs-<tag>.zi
 npx create-wordjs@latest upgrade /srv/wordjs --zip ./wordjs-v2.12.0.zip --sha256 <hex> --yes --force
 ```
 
-`--force` is needed only when the site already reports that version (re-applying a release). Run it with `sudo` when the site belongs to the service account: the upgraded files are given back to the site's owner. Then `sudo systemctl restart wordjs`.
+`--force` is needed only when the site already reports that version (re-applying a release). Run it with `sudo` when the site belongs to the service account: the upgraded files are given back to the site's owner. Then `sudo systemctl restart wordjs`. On a separate-mode cluster, upgrade each machine, the gateway first ([separate-mode.md](separate-mode.md#upgrading-the-nodes)).
 
 **A source checkout:**
 

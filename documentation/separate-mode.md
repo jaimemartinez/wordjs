@@ -313,6 +313,15 @@ which is shorter and already instant.
 > `gateway/gateway-config.json` into the frontend's `wordjs-config.json`, or re-enroll the node per
 > [Rotating / re-issuing](#rotating--re-issuing).
 
+## Upgrading the nodes
+
+Run `npx create-wordjs@latest upgrade [dir]` on each machine, in the directory `create-wordjs` set up
+there. Upgrade the gateway first, then the backend, then the frontend, and keep every node on the same
+release. The command recognises each kind of node by its own config file (`gateway/gateway-config.json`,
+`backend/wordjs-config.json` or `frontend/wordjs-config.json`) and keeps it, with the node's `certs/`
+(and the gateway's `ssl/`), untouched. It never writes a gateway config on a backend or frontend node.
+Then restart that node's service the way it was started.
+
 ## What must match across nodes
 
 | Thing | Where | Notes |
