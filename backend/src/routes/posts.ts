@@ -1261,7 +1261,7 @@ router.get('/:id', optionalAuth, asyncHandler(async (req: MaybeAuthenticatedRequ
 }));
 
 // Ten tries per address per entry every 15 minutes: enough for a reader who mistypes, too few to guess.
-const unlockLimiter = require('express-rate-limit')({
+const unlockLimiter = require('express-rate-limit').rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
     standardHeaders: true,

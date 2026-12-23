@@ -71,6 +71,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - Mail Server 3.3.12: a domain that does not exist fails at once instead of retrying for hours, and the DNS tab asks
   for a real domain.
 - The setup's database test that times out on a listening port names the port.
+- The server no longer logs express-rate-limit's deprecation warning as an error line on every start: every
+  limiter is built from the library's named export.
 - Accessibility, phones and wording across the panel: the collapsed sidebar's links, the Roles screen from the
   keyboard, capability switches, the search block and the logo buttons have names; the media picker has its styles
   outside the editor; the install database step, certificate form, alt-text field and several plugin tabs fit a phone;

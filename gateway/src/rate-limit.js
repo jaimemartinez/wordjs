@@ -16,7 +16,7 @@
  * without it every visitor behind that proxy shares its bucket.
  */
 
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 /**
  * Build a shared store when a Redis endpoint is configured, else undefined (per-process MemoryStore).
