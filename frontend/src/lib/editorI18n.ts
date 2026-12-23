@@ -585,6 +585,9 @@ const CHROME_STRINGS: Tri[] = [
     // Symbols (save-block-as-symbol action + toasts)
     { es: "Guardar bloque como símbolo", en: "Save block as symbol", pt: "Salvar bloco como símbolo" },
     { es: "Símbolo guardado", en: "Symbol saved", pt: "Símbolo salvo" },
+    { es: "Nombre del símbolo", en: "Symbol name", pt: "Nome do símbolo" },
+    { es: "Guardar como símbolo", en: "Save as symbol", pt: "Salvar como símbolo" },
+    { es: "Así lo encontrarás en la biblioteca de símbolos.", en: "This is how you will find it in the symbol library.", pt: "É assim que você o encontrará na biblioteca de símbolos." },
     { es: "No se pudo guardar el símbolo", en: "Could not save the symbol", pt: "Não foi possível salvar o símbolo" },
     // Editor panels / rail (review comments, a11y audit, guides, notes)
     { es: "Comentarios de revisión", en: "Review comments", pt: "Comentários de revisão" },
