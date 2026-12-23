@@ -66,6 +66,7 @@ import { usePerms, ReadOnlyNotice } from "./perms";
 import MealTurnsTab from "./MealTurnsTab";
 import MealCallsTab from "./MealCallsTab";
 import { DateField } from "../lib/DateField";
+import { TimeField } from "../lib/TimeField";
 import { Select } from "../lib/Select";
 
 type Tab = 'plan' | 'people' | 'turns' | 'calls' | 'delivery' | 'report';
@@ -561,6 +562,8 @@ function EditServiceDialog({ service, onClose, onDone }: any) {
     const { addToast } = useToast();
     const [def0, def1] = serviceWindow({ meal: service.meal, start_time: null, end_time: null });
     const [form, setForm] = useState({ label: service.label || '', start_time: service.start_time || '', end_time: service.end_time || '', notes: service.notes || '' });
+    // The times that apply while a side is left empty (one time set outside the meal's default moves the other).
+    const [from, to] = serviceWindow({ meal: service.meal, start_time: form.start_time || null, end_time: form.end_time || null });
     const [busy, setBusy] = useState(false);
     const save = async () => {
         setBusy(true);
@@ -579,11 +582,11 @@ function EditServiceDialog({ service, onClose, onDone }: any) {
             </>}>
             <div className="space-y-1.5"><label htmlFor="ms-label" className={labelCls}>{tx('meals.label', 'Nombre (opcional)')}</label>
                 <input id="ms-label" className={inputCls} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder={tx('meals.label.placeholder', 'Ej.: Almuerzo campestre')} /></div>
-            <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5"><label htmlFor="ms-start" className={labelCls}>{tx('meals.start', 'Desde')}</label><input id="ms-start" type="time" className={inputCls} value={form.start_time} placeholder={def0} onChange={(e) => setForm({ ...form, start_time: e.target.value })} /></div>
-                <div className="space-y-1.5"><label htmlFor="ms-end" className={labelCls}>{tx('meals.end', 'Hasta')}</label><input id="ms-end" type="time" className={inputCls} value={form.end_time} placeholder={def1} onChange={(e) => setForm({ ...form, end_time: e.target.value })} /></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <TimeField id="ms-start" label={tx('meals.start', 'Desde')} labelClassName={labelCls} inputClassName={inputCls} hoursLabel={tx('meals.time.hours', 'Horas')} minutesLabel={tx('meals.time.minutes', 'Minutos')} lang={language} value={form.start_time} fallback={from} onChange={(v) => setForm({ ...form, start_time: v })} defaultLabel={tx('meals.time.default', 'Por defecto')} resetLabel={tx('meals.time.reset', 'Usar la hora por defecto')} />
+                <TimeField id="ms-end" label={tx('meals.end', 'Hasta')} labelClassName={labelCls} inputClassName={inputCls} hoursLabel={tx('meals.time.hours', 'Horas')} minutesLabel={tx('meals.time.minutes', 'Minutos')} lang={language} value={form.end_time} fallback={to} onChange={(v) => setForm({ ...form, end_time: v })} defaultLabel={tx('meals.time.default', 'Por defecto')} resetLabel={tx('meals.time.reset', 'Usar la hora por defecto')} />
             </div>
-            <p className="text-[11px] text-gray-400">{tx('meals.window.hint', 'Vacío = horario por defecto ({from}–{to}). Solo sirve para preseleccionar el servicio en «Entrega».', { from: def0, to: def1 })}</p>
+            <p className="text-[11px] text-gray-400">{tx('meals.window.hint', 'Sin cambiarlo = horario por defecto ({from}–{to}). Solo sirve para preseleccionar el servicio en «Entrega».', { from: def0, to: def1 })}</p>
             <div className="space-y-1.5"><label htmlFor="ms-notes" className={labelCls}>{tx('meals.notes', 'Notas')}</label>
                 <textarea id="ms-notes" rows={3} className={inputCls} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
         </Modal>

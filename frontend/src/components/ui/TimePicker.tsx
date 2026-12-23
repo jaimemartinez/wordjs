@@ -39,7 +39,7 @@ export function TimePicker({ value, onChange, disabled }: TimePickerProps) {
 
     return (
         <div className="flex items-center gap-2">
-            <div className="w-20">
+            <div className="w-24">
                 <Select
                     value={hours}
                     onChange={handleHourChange}
@@ -50,7 +50,7 @@ export function TimePicker({ value, onChange, disabled }: TimePickerProps) {
                 />
             </div>
             <span className="text-gray-400 font-bold" aria-hidden="true">:</span>
-            <div className="w-20">
+            <div className="w-24">
                 <Select
                     value={minutes}
                     onChange={handleMinuteChange}

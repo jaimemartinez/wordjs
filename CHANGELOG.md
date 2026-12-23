@@ -7,6 +7,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
+  are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows
+  the default time that applies, marked «Por defecto», and a chosen time can go back to it. Stored times do not change.
 - **The install wizard uses the admin's form kit.** Its fields, checkboxes and buttons come from `@/components/ui`:
   the address, the email and the password confirmation announce their errors on the field itself
   (`aria-invalid`, tied message), help is tied to each field, and the busy steps show the kit's pending state.
@@ -37,6 +40,7 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.
   It now recognises a node by its own role's config, keeps that config and the node's certificates, and no longer
