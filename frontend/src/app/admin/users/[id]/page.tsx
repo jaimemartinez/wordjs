@@ -13,6 +13,7 @@ import UserSessionsRevoke from "../UserSessionsRevoke";
 import AccountCapabilityToggles, { grantedMap } from "../AccountCapabilityToggles";
 import { useRoleOptions } from "@/lib/useRoleOptions";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
+import { Button, Input, UnstyledButton } from "@/components/ui";
 
 export default function UserEditorPage() {
     const { t } = useI18n();
@@ -124,7 +125,8 @@ export default function UserEditorPage() {
     // email — the personal address below is a different thing and is never copied into it. An existing account
     // that already has one keeps the field, and emptying it removes the address (withEmailRemoval).
     const emailInputProps = pluginHooks.applyFilters('user_form_email_input_props', {
-        className: "w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium",
+        // The kit Input styles the field; a className a plugin returns is added to the kit's own.
+        className: "",
         required: false,
         readOnly: false,
         hidden: isNew || !loaded.email,
@@ -136,13 +138,13 @@ export default function UserEditorPage() {
             {/* Premium Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 flex-shrink-0">
                 <div>
-                    <button
+                    <UnstyledButton
                         onClick={() => router.back()}
-                        className="flex items-center gap-2 text-gray-500 hover:text-gray-700 transition-colors mb-4 group" data-user-edit-back=""
+                        className="flex items-center gap-2 text-gray-500 hover:text-gray-700 transition-colors mb-4 group min-h-11" data-user-edit-back=""
                     >
-                        <i className="fa-solid fa-arrow-left group-hover:-translate-x-1 transition-transform"></i>
+                        <i className="fa-solid fa-arrow-left group-hover:-translate-x-1 transition-transform" aria-hidden="true"></i>
                         <span className="text-sm font-medium">{t('user.edit.back')}</span>
-                    </button>
+                    </UnstyledButton>
                     <h1 className="text-4xl md:text-5xl font-black text-gray-900 italic tracking-tighter">
                         {isNew ? t('user.edit.titleNew') : t('user.edit.titleEdit')}
                     </h1>
@@ -154,85 +156,76 @@ export default function UserEditorPage() {
 
             <form onSubmit={handleSubmit} className="bg-white rounded-3xl md:rounded-[40px] border-2 border-gray-50 shadow-xl shadow-gray-100/50 p-5 sm:p-8 max-w-2xl">
                 <div className="space-y-6">
-                    <div>
-                        <label htmlFor="user-edit-1" className="block text-[11px] font-black uppercase tracking-widest text-gray-500 mb-2">{t('user.edit.username')}</label>
-                        <input id="user-edit-1"
-                            autoComplete="username"
-                            type="text"
-                            value={formData.username}
-                            onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                            disabled={!isNew}
-                            className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium disabled:opacity-50"
-                            required
-                        />
-                    </div>
+                    <Input
+                        id="user-edit-1"
+                        label={t('user.edit.username')}
+                        autoComplete="username"
+                        type="text"
+                        value={formData.username}
+                        onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                        disabled={!isNew}
+                        required
+                    />
                     <AccountCapabilityToggles
                         value={formData.accountCapabilities}
                         onChange={(next) => setFormData((prev) => ({ ...prev, accountCapabilities: next }))}
                         isNew={isNew}
                     />
                     <PluginHook name="user_form_before_email" data={{ formData, setFormData, isNew }} />
-                    {!emailHidden && (<div>
-                        <label htmlFor="user-edit-2" className="block text-[11px] font-black uppercase tracking-widest text-gray-500 mb-2">{t('user.edit.email')}</label>
-                        <input id="user-edit-2"
+                    {!emailHidden && (
+                        <Input
+                            id="user-edit-2"
+                            label={t('user.edit.email')}
                             type="email"
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             {...emailInputAttrs}
                         />
-                    </div>)}
-                    <div>
-                        <label htmlFor="user-edit-3" className="block text-[11px] font-black uppercase tracking-widest text-gray-500 mb-2">{t('user.edit.personalEmail') || 'Personal / Recovery Email'}</label>
-                        <input id="user-edit-3"
-                            type="email"
-                            value={formData.personalEmail}
-                            onChange={(e) => setFormData({ ...formData, personalEmail: e.target.value })}
-                            placeholder="name@gmail.com"
-                            className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
-                        />
-                        <p className="text-[11px] text-gray-600 mt-2 leading-relaxed">{t('user.edit.personalEmail.help') || 'External address for password recovery & notifications — independent of the primary account email.'}</p>
-                    </div>
-                    <div>
-                        <label htmlFor="user-edit-4" className="block text-[11px] font-black uppercase tracking-widest text-gray-500 mb-2">{t('user.edit.displayName')}</label>
-                        <input id="user-edit-4"
-                            autoComplete="off"
-                            type="text"
-                            value={formData.displayName}
-                            onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-                            className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
-                        />
-                    </div>
+                    )}
+                    <Input
+                        id="user-edit-3"
+                        label={t('user.edit.personalEmail') || 'Personal / Recovery Email'}
+                        help={t('user.edit.personalEmail.help') || 'External address for password recovery & notifications — independent of the primary account email.'}
+                        type="email"
+                        value={formData.personalEmail}
+                        onChange={(e) => setFormData({ ...formData, personalEmail: e.target.value })}
+                        placeholder="name@gmail.com"
+                    />
+                    <Input
+                        id="user-edit-4"
+                        label={t('user.edit.displayName')}
+                        autoComplete="off"
+                        type="text"
+                        value={formData.displayName}
+                        onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+                    />
                     <ModernSelect
                         label={t('user.edit.role')}
                         value={formData.role}
                         onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                         options={roleOptions}
                     />
-                    <div>
-                        <label htmlFor="user-edit-5" className="block text-[11px] font-black uppercase tracking-widest text-gray-500 mb-2">
-                            {isNew ? t('user.edit.password') : t('user.edit.newPassword')}
-                        </label>
-                        <input id="user-edit-5"
-                            autoComplete="new-password"
-                            type="password"
-                            value={formData.password}
-                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                            className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
-                            required={isNew}
-                        />
-                    </div>
+                    <Input
+                        id="user-edit-5"
+                        label={isNew ? t('user.edit.password') : t('user.edit.newPassword')}
+                        autoComplete="new-password"
+                        type="password"
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        required={isNew}
+                    />
                     {/* Only for your OWN record, and only once a sudo-gated field actually changed —
                         the backend asks for the password exactly then. */}
                     {needsCurrentPassword && (
                         <div data-testid="self-current-password">
-                            <label htmlFor="user-edit-6" className="block text-[11px] font-black uppercase tracking-widest text-gray-500 mb-2">{t('account.currentPassword')}</label>
-                            <input id="user-edit-6"
+                            <Input
+                                id="user-edit-6"
+                                label={t('account.currentPassword')}
                                 type="password"
                                 value={currentPassword}
                                 onChange={(e) => setCurrentPassword(e.target.value)}
                                 autoComplete="current-password"
                                 required
-                                className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
                             />
                         </div>
                     )}
@@ -240,20 +233,10 @@ export default function UserEditorPage() {
                 </div>
 
                 <div className="mt-8 flex justify-end gap-4">
-                    <button
-                        type="button"
-                        onClick={() => router.back()}
-                        className="px-6 py-3 border-2 border-gray-100 rounded-2xl hover:bg-gray-50 text-gray-600 font-bold text-xs uppercase tracking-widest transition-all"
-                    >
-                        {t('user.edit.cancel')}
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={saving}
-                        className="px-8 py-4 bg-gray-900 hover:bg-blue-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-gray-200 hover:shadow-blue-500/30 transform hover:-translate-y-1 transition-all disabled:opacity-50"
-                    >
+                    <Button variant="secondary" onClick={() => router.back()}>{t('user.edit.cancel')}</Button>
+                    <Button type="submit" pending={saving} disabled={saving}>
                         {saving ? t('user.edit.saving') : t('user.edit.save')}
-                    </button>
+                    </Button>
                 </div>
             </form>
 

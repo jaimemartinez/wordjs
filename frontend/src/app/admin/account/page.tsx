@@ -7,7 +7,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { usersApi, selfEditNeedsCurrentPassword, withSudoProof, isBadCurrentPassword, type PendingEmailChange } from "@/lib/api";
 import MfaSetup from "@/components/MfaSetup";
-import { UnstyledButton } from "@/components/ui";
+import { Button, Checkbox, FileButton, Input, UnstyledButton } from "@/components/ui";
 import { avatarInitial } from "@/lib/avatarInitial";
 import { roleDisplayName } from "@/lib/roleOptions";
 import { registerTranslations } from "@/lib/i18n";
@@ -245,9 +245,7 @@ export default function AccountPage() {
         }
     };
 
-    const inputCls = "w-full px-4 py-3 bg-gray-50/60 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium";
     const labelCls = "block text-[11px] font-black uppercase tracking-widest text-gray-400 mb-2";
-    const btnCls = "px-6 py-3 bg-gray-900 hover:bg-blue-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg shadow-gray-200 hover:shadow-blue-500/30 transition-all disabled:opacity-50";
     const cardCls = "bg-white rounded-3xl border border-gray-100 shadow-xl shadow-gray-200/40 p-6 sm:p-8";
 
     const initials = avatarInitial(user?.displayName, user?.username);
@@ -279,16 +277,14 @@ export default function AccountPage() {
                                 </div>
                             )}
                             <div className="mt-3 flex flex-wrap justify-center gap-2" data-testid="account-avatar-controls">
-                                <label className={"min-h-11 inline-flex items-center px-3 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 cursor-pointer " + (avatarBusy ? "opacity-50 pointer-events-none" : "")}>
-                                    <i className="fa-solid fa-camera mr-1.5" aria-hidden="true"></i>{t('account.avatar.change')}
-                                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" className="sr-only" disabled={avatarBusy}
-                                        onChange={(e) => { changeAvatar(e.target.files?.[0]); e.target.value = ""; }} />
-                                </label>
+                                <FileButton size="sm" variant="secondary" icon="fa-camera" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={avatarBusy}
+                                    onFiles={(files) => changeAvatar(files[0])}>
+                                    {t('account.avatar.change')}
+                                </FileButton>
                                 {user?.avatarUrl && (
-                                    <button type="button" onClick={removeAvatar} disabled={avatarBusy}
-                                        className="min-h-11 px-3 rounded-xl text-xs font-bold text-gray-500 hover:text-red-600 disabled:opacity-50">
+                                    <Button size="sm" variant="ghost" onClick={removeAvatar} disabled={avatarBusy}>
                                         {t('account.avatar.remove')}
-                                    </button>
+                                    </Button>
                                 )}
                             </div>
                             <h2 className="mt-4 text-lg font-black text-gray-900 tracking-tight break-words">{user?.displayName || user?.username}</h2>
@@ -318,13 +314,14 @@ export default function AccountPage() {
                             {/* Profile */}
                             <form onSubmit={saveProfile} className={`${cardCls} space-y-5`}>
                                 <h2 className="font-bold text-gray-800">{t('account.profile')}</h2>
+                                <Input
+                                    id="account-field-1"
+                                    size="md"
+                                    label={t('account.displayName')}
+                                    type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)}
+                                />
                                 <div>
-                                    <label htmlFor="account-field-1" className={labelCls}>{t('account.displayName')}</label>
-                                    <input id="account-field-1" type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputCls} />
-                                </div>
-                                <div>
-                                    <label htmlFor="account-field-email" className={labelCls}>{t('account.email')}</label>
-                                    <input id="account-field-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className={inputCls} />
+                                    <Input id="account-field-email" size="md" type="email" label={t('account.email')} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
                                     {pendingEmail && (
                                         <div role="status" data-pending-email="" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 leading-relaxed">
                                             <p className="break-words">{t('account.emailChange.pending').replace('{email}', pendingEmail.email)}</p>
@@ -332,43 +329,55 @@ export default function AccountPage() {
                                         </div>
                                     )}
                                 </div>
-                                <div>
-                                    <label htmlFor="account-field-2" className={labelCls}>{t('account.personalEmail')}</label>
-                                    <input id="account-field-2" type="email" value={personalEmail} onChange={(e) => setPersonalEmail(e.target.value)} placeholder="name@gmail.com" className={inputCls} />
-                                    <p className="text-[11px] text-gray-400 mt-2 leading-relaxed">{t('account.personalEmail.help')}</p>
-                                </div>
+                                <Input
+                                    id="account-field-2"
+                                    size="md"
+                                    label={t('account.personalEmail')}
+                                    help={t('account.personalEmail.help')}
+                                    type="email" value={personalEmail} onChange={(e) => setPersonalEmail(e.target.value)} placeholder="name@gmail.com"
+                                />
                                 {/* Appears only once the recovery address actually differs from the stored
                                     one — the backend asks for sudo exactly then, and asking earlier would
                                     demand a password to rename yourself. */}
                                 {profileNeedsPassword && (
                                     <div data-testid="profile-current-password">
-                                        <label htmlFor="account-field-3" className={labelCls}>{t('account.currentPassword')}</label>
-                                        <input id="account-field-3" type="password" value={profilePassword} onChange={(e) => setProfilePassword(e.target.value)} autoComplete="current-password" required className={inputCls} />
+                                        <Input
+                                            id="account-field-3"
+                                            size="md"
+                                            label={t('account.currentPassword')}
+                                            type="password" value={profilePassword} onChange={(e) => setProfilePassword(e.target.value)} autoComplete="current-password" required
+                                        />
                                     </div>
                                 )}
                                 <div className="flex justify-end">
-                                    <button type="submit" disabled={savingProfile} className={btnCls}>{savingProfile ? t('account.saving') : t('account.saveProfile')}</button>
+                                    <Button type="submit" pending={savingProfile} disabled={savingProfile}>{savingProfile ? t('account.saving') : t('account.saveProfile')}</Button>
                                 </div>
                             </form>
 
                             {/* Change password */}
                             <form onSubmit={changePassword} className={`${cardCls} space-y-5`}>
                                 <h2 className="font-bold text-gray-800">{t('account.changePassword')}</h2>
-                                <div>
-                                    <label htmlFor="account-field-4" className={labelCls}>{t('account.currentPassword')}</label>
-                                    <input id="account-field-4" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" required className={inputCls} />
-                                </div>
-                                <div>
-                                    <label htmlFor="account-field-5" className={labelCls}>{t('account.newPassword')}</label>
-                                    <input id="account-field-5" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required className={inputCls} />
-                                    <p className="text-[11px] text-gray-400 mt-2">{t('account.newPassword.help')}</p>
-                                </div>
-                                <div>
-                                    <label htmlFor="account-field-6" className={labelCls}>{t('account.confirmPassword')}</label>
-                                    <input id="account-field-6" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required className={inputCls} />
-                                </div>
+                                <Input
+                                    id="account-field-4"
+                                    size="md"
+                                    label={t('account.currentPassword')}
+                                    type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" required
+                                />
+                                <Input
+                                    id="account-field-5"
+                                    size="md"
+                                    label={t('account.newPassword')}
+                                    help={t('account.newPassword.help')}
+                                    type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required
+                                />
+                                <Input
+                                    id="account-field-6"
+                                    size="md"
+                                    label={t('account.confirmPassword')}
+                                    type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required
+                                />
                                 <div className="flex justify-end">
-                                    <button type="submit" disabled={changingPw} className={btnCls}>{changingPw ? t('account.changing') : t('account.changePassword')}</button>
+                                    <Button type="submit" pending={changingPw} disabled={changingPw}>{changingPw ? t('account.changing') : t('account.changePassword')}</Button>
                                 </div>
                             </form>
                         </div>
@@ -383,13 +392,17 @@ export default function AccountPage() {
                                 <p className="text-sm text-gray-500 mt-2 leading-relaxed">{t('account.sessions.help')}</p>
                             </div>
                             <div className="max-w-md">
-                                <label htmlFor="account-field-7" className={labelCls}>{t('account.currentPassword')}</label>
-                                <input id="account-field-7" type="password" value={sessionsPassword} onChange={(e) => setSessionsPassword(e.target.value)} autoComplete="current-password" required className={inputCls} />
+                                <Input
+                                    id="account-field-7"
+                                    size="md"
+                                    label={t('account.currentPassword')}
+                                    type="password" value={sessionsPassword} onChange={(e) => setSessionsPassword(e.target.value)} autoComplete="current-password" required
+                                />
                             </div>
                             <div className="flex justify-end">
-                                <button type="submit" disabled={endingSessions || !sessionsPassword} className={btnCls}>
+                                <Button type="submit" pending={endingSessions} disabled={endingSessions || !sessionsPassword}>
                                     {endingSessions ? t('account.saving') : t('account.sessions.action')}
-                                </button>
+                                </Button>
                             </div>
                         </form>
 
@@ -399,9 +412,9 @@ export default function AccountPage() {
                                 <h2 className="font-bold text-gray-800">{t('account.data.title')}</h2>
                                 <p className="text-sm text-gray-500 mt-2 leading-relaxed">{t('account.export.help')}</p>
                                 <div className="mt-4">
-                                    <button type="button" onClick={exportData} disabled={exporting} className={btnCls}>
-                                        <i className="fa-solid fa-download mr-2" aria-hidden="true"></i>{exporting ? t('account.saving') : t('account.export.action')}
-                                    </button>
+                                    <Button icon="fa-download" onClick={exportData} pending={exporting} disabled={exporting}>
+                                        {exporting ? t('account.saving') : t('account.export.action')}
+                                    </Button>
                                 </div>
                             </div>
                             <form onSubmit={deleteAccount} className="pt-6 border-t border-gray-100 space-y-4">
@@ -413,18 +426,18 @@ export default function AccountPage() {
                                     <p role="note" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3" data-testid="account-delete-last-admin">{t('account.delete.lastAdmin')}</p>
                                 ) : (<>
                                 <div className="max-w-md">
-                                    <label htmlFor="account-field-delete" className={labelCls}>{t('account.currentPassword')}</label>
-                                    <input id="account-field-delete" type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" required className={inputCls} />
+                                    <Input
+                                        id="account-field-delete"
+                                        size="md"
+                                        label={t('account.currentPassword')}
+                                        type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" required
+                                    />
                                 </div>
-                                <label className="flex items-start gap-2 text-sm text-gray-700 min-h-11">
-                                    <input type="checkbox" checked={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.checked)} className="mt-1" />
-                                    <span>{t('account.delete.confirm')}</span>
-                                </label>
+                                <Checkbox label={t('account.delete.confirm')} checked={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.checked)} />
                                 <div className="flex justify-end">
-                                    <button type="submit" disabled={deleting || !deletePassword || !deleteConfirm}
-                                        className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest disabled:opacity-50">
+                                    <Button type="submit" variant="danger" pending={deleting} disabled={deleting || !deletePassword || !deleteConfirm}>
                                         {deleting ? t('account.saving') : t('account.delete.action')}
-                                    </button>
+                                    </Button>
                                 </div>
                                 </>)}
                             </form>
