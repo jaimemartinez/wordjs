@@ -97,3 +97,16 @@ export function parentCandidates<T extends TreeItem>(items: T[], item: T): T[] {
     }
     return items.filter((i) => !banned.has(i.id));
 }
+
+/**
+ * What a menu item points at, for its badge in the menu editor. Every category and tag read "LINK" and a
+ * post read "PAGE" (QA S1-R2-07): the stored `type` is `post` / `taxonomy` / `custom`, and which kind of
+ * post or term it is shows in the URL the editor wrote for it.
+ */
+export type MenuItemKind = "page" | "post" | "category" | "tag" | "link";
+export function menuItemKind(item: { type?: string | null; url?: string | null }): MenuItemKind {
+    const url = String(item.url || "");
+    if (item.type === "post") return url.startsWith("/pages/") ? "page" : "post";
+    if (item.type === "taxonomy") return url.startsWith("/tag/") ? "tag" : "category";
+    return "link";
+}
