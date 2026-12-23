@@ -79,7 +79,7 @@ const THEMES_INDEX_FILE = 'marketplace-themes-index.json';
 // MUST stay in sync with backend/src/routes/marketplace.ts — an entry that fails either of these is
 // rejected by the installer, so publishing it produces a catalog row that can never be installed.
 const SAFE_FILE_RE = /^[A-Za-z0-9_-]+-[A-Za-z0-9][A-Za-z0-9.-]*\.zip$/;
-const MAX_ZIP_BYTES = 10 * 1024 * 1024;
+const MAX_ZIP_BYTES = 50 * 1024 * 1024; // = core/zip-guard PLUGIN_PACKAGE_MAX_BYTES (pinned by src/tests/plugin-package-ceiling.test.ts)
 
 // Mirrors build-marketplace.js: junk that must never ship inside a package.
 const JUNK_RE = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|__MACOSX|\.git|node_modules)(\/|$)/i;
