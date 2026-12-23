@@ -115,13 +115,13 @@ export default function SecurityPage() {
 
                     {/* Recent log: the backend's last lines, for an administrator without a shell */}
                     <div className="glass-panel rounded-[40px] shadow-2xl overflow-hidden border-t-4 border-slate-500 transition-all hover:shadow-slate-900/10">
-                        <div className="px-8 py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
+                        <div className="px-4 sm:px-8 py-5 sm:py-6 border-b border-gray-100/50 bg-white/40 backdrop-blur-md">
                             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-3">
                                 <i className="fa-solid fa-scroll text-slate-500 text-xl"></i>
                                 {t('server.logs.title')}
                             </h2>
                         </div>
-                        <div className="p-8 md:p-10 bg-white/40">
+                        <div className="p-4 sm:p-8 md:p-10 bg-white/40">
                             <RecentLogsPanel />
                         </div>
                     </div>
