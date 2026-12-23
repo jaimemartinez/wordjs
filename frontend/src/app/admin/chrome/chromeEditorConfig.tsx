@@ -546,7 +546,8 @@ function RootFrame({ part, children }: { part: ChromePart; children: React.React
 }
 
 // The widget-area picker: the areas registered on this site (core + plugins), loaded on demand.
-function WidgetAreaField({ value, onChange, id }: { value: unknown; onChange: (v: unknown) => void; id: string }) {
+// A custom field draws no label of its own, so the field's label is the select's (it had no name before).
+function WidgetAreaField({ field, value, onChange, id }: { field?: { label?: React.ReactNode }; value: unknown; onChange: (v: unknown) => void; id: string }) {
     const [areas, setAreas] = useState<{ id: string; name: string }[]>([]);
     useEffect(() => {
         let alive = true;
@@ -556,7 +557,7 @@ function WidgetAreaField({ value, onChange, id }: { value: unknown; onChange: (v
     const current = typeof value === "string" ? value : "";
     const options = areas.some((a) => a.id === current) || !current ? areas : [{ id: current, name: current }, ...areas];
     return (
-        <Select id={id} value={current} onChange={onChange}
+        <Select id={id} label={field?.label} value={current} onChange={onChange}
             options={options.map((a) => ({ value: a.id, label: `${a.name} (${a.id})` }))} />
     );
 }
