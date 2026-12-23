@@ -24,7 +24,7 @@
 import React from "react";
 import type { EditorHandle } from "@/lib/verso/store";
 import type { BlockRegistry } from "@/lib/verso/registry";
-import { duplicateSelected, removeSelected, selectParent } from "../overlay/actionBarCommands";
+import { duplicateSelected, groupSelected, removeSelected, selectParent, ungroupSelected } from "../overlay/actionBarCommands";
 import { copySelectedSubtree, pasteFromClipboard } from "./blockClipboard";
 import { bypassesTypingGuard, hotkeyActionOf, INLINE_EDITABLE_SELECTOR, TYPING_TARGET_SELECTOR, yieldsToInlineText } from "./hotkeyMap";
 
@@ -38,17 +38,21 @@ export interface VersoEditorHotkeysProps {
     onCommandPalette?: () => void;
     /** «?» — abre la ayuda de atajos. */
     onShortcuts?: () => void;
+    /** Ctrl/⌘+H — abre «Buscar y reemplazar». */
+    onFindReplace?: () => void;
 }
 
-export default function EditorHotkeys({ handle, registry, frameDocument, onSave, onCommandPalette, onShortcuts }: VersoEditorHotkeysProps) {
+export default function EditorHotkeys({ handle, registry, frameDocument, onSave, onCommandPalette, onShortcuts, onFindReplace }: VersoEditorHotkeysProps) {
     // Refs para callbacks inline sin re-enganchar los listeners.
     const onSaveRef = React.useRef(onSave);
     const onPaletteRef = React.useRef(onCommandPalette);
     const onShortcutsRef = React.useRef(onShortcuts);
+    const onFindReplaceRef = React.useRef(onFindReplace);
     React.useEffect(() => {
         onSaveRef.current = onSave;
         onPaletteRef.current = onCommandPalette;
         onShortcutsRef.current = onShortcuts;
+        onFindReplaceRef.current = onFindReplace;
     });
 
     React.useEffect(() => {
@@ -122,6 +126,22 @@ export default function EditorHotkeys({ handle, registry, frameDocument, onSave,
                     copySelectedSubtree(handle);
                     return;
                 }
+                case "group":
+                case "ungroup": {
+                    const id = handle.getState().selection.nodeId;
+                    if (!id) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (action === "group") groupSelected(handle, registry, id);
+                    else ungroupSelected(handle, id);
+                    return;
+                }
+                case "findReplace":
+                    if (!onFindReplaceRef.current) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onFindReplaceRef.current();
+                    return;
                 case "paste": {
                     e.preventDefault();
                     e.stopPropagation();

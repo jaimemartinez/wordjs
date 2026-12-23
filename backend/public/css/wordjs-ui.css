@@ -3138,6 +3138,15 @@ html:has(#wjs-motion-pause:checked) { --wjs-ix-play: paused; }
   position: relative;
   z-index: 1;
 }
+/* A field placed at the TOP LEVEL of a page has no container to fill: out of flow it measured
+   against the next positioned ancestor and painted over every block after it while taking no room.
+   There it is a band of its own — in flow, its min-height (420px by default) gives it its size. The
+   editor and the public page wrap a block in up to two elements (block shell, entrance animation). */
+:is(.puck-content, [data-wjs-slot="verso:root:content"]) > .wjs-block-particle-field,
+:is(.puck-content, [data-wjs-slot="verso:root:content"]) > * > .wjs-block-particle-field,
+:is(.puck-content, [data-wjs-slot="verso:root:content"]) > * > * > .wjs-block-particle-field {
+  position: relative !important;
+}
 
 /* ── Navigation content blocks: Breadcrumbs / Language switcher / Table of contents ──────────────────
    Placed in PAGE CONTENT (not the masthead), so they paint from the main-text token set with hard-coded

@@ -201,3 +201,21 @@ function localize(value: unknown, lang: Language): unknown {
 export function localizedDefaults(defaultProps: Record<string, unknown> | undefined, lang: Language): Record<string, unknown> {
     return localize(defaultProps ?? {}, lang) as Record<string, unknown>;
 }
+
+/**
+ * The props of a block about to be inserted: its localized defaults, the given id, and an empty list
+ * for every slot the block declares that its defaults leave out. Without that list a container has no
+ * zone on the canvas, so nothing can be dropped into it. Every insert path (palette click, drag from
+ * the palette, patterns) builds new blocks through here so they come out the same.
+ */
+export function newBlockProps(
+    def: { fields: Record<string, { type?: unknown }>; defaultProps?: Record<string, unknown> },
+    lang: Language,
+    id: string,
+): { id: string } & Record<string, unknown> {
+    const props: { id: string } & Record<string, unknown> = { ...localizedDefaults(def.defaultProps, lang), id };
+    for (const [key, field] of Object.entries(def.fields)) {
+        if (field?.type === "slot" && !(key in props)) props[key] = [];
+    }
+    return props;
+}

@@ -8,6 +8,7 @@ import { bc, blockVars, safeCss, unit } from "@/components/blocks/blockVars";
 
 export default function SearchBarBlock({ placeholder, buttonText, searchPage, align, width, inputBg, inputBorderColor, inputRadius, buttonBg, buttonColor, buttonRadius, css }: any) {
     const [query, setQuery] = React.useState("");
+    const label = String(placeholder || buttonText || "").trim() || "Search";
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -44,15 +45,17 @@ export default function SearchBarBlock({ placeholder, buttonText, searchPage, al
                 ...safeCss(css),
             }}
         >
-            <form className={bc('search')} onSubmit={handleSubmit}>
+            <form className={bc('search')} onSubmit={handleSubmit} role="search">
                 <input
                     type="search"
                     className={bc('search__input')}
+                    // A placeholder is not a label: the field and an icon-only button get a name (QA M1-37).
+                    aria-label={label}
                     placeholder={placeholder}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                 />
-                <button type="submit" className={bc('search__button')}>
+                <button type="submit" className={bc('search__button')} aria-label={buttonText ? undefined : label}>
                     <i className="fa-solid fa-search" aria-hidden="true"></i>
                     {buttonText && <span>{buttonText}</span>}
                 </button>
