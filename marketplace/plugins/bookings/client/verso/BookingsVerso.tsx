@@ -14,7 +14,7 @@
  * endpoints with res.ok guards — an inactive plugin degrades to a quiet Spanish placeholder.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 const API = "/api/v1/plugin/bookings";
 
@@ -184,6 +184,8 @@ export default function BookingsVerso({ serviceId, accentColor, elementId }) {
     const [slots, setSlots] = useState(null);       // null = not loaded yet
     const [time, setTime] = useState("");
     const [form, setForm] = useState({ name: "", email: "", phone: "", notes: "", hp: "" });
+    // Labels tied to their fields, so screen readers name them and the browser can autofill (QA X4R2-10).
+    const fid = useId();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [done, setDone] = useState(null);         // { token, emailSent, message }
@@ -451,8 +453,9 @@ export default function BookingsVerso({ serviceId, accentColor, elementId }) {
                                     <p className="wjbk-title" style={{ marginTop: "1rem" }}>{preselected ? "1" : "2"}. Elige el día</p>
                                     <DayStrip days={days} selected={date} onPick={(ds) => { setDate(ds); setTime(""); }} />
                                     <div style={{ marginTop: "0.35rem" }}>
-                                        <label className="wjbk-label" style={{ display: "inline-block", marginRight: "0.5rem" }}>Otra fecha:</label>
+                                        <label className="wjbk-label" htmlFor={`${fid}-date`} style={{ display: "inline-block", marginRight: "0.5rem" }}>Otra fecha:</label>
                                         <input
+                                            id={`${fid}-date`}
                                             type="date"
                                             className="wjbk-input"
                                             style={{ width: "auto", display: "inline-block" }}
@@ -494,20 +497,20 @@ export default function BookingsVerso({ serviceId, accentColor, elementId }) {
                                         {Number(service.price_cents) > 0 ? ` · ${fmtPrice(service.price_cents)}` : ""}
                                     </div>
                                     <div>
-                                        <label className="wjbk-label">Nombre *</label>
-                                        <input className="wjbk-input" type="text" value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+                                        <label className="wjbk-label" htmlFor={`${fid}-name`}>Nombre *</label>
+                                        <input id={`${fid}-name`} name="name" autoComplete="name" className="wjbk-input" type="text" value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
                                     </div>
                                     <div>
-                                        <label className="wjbk-label">Email *</label>
-                                        <input className="wjbk-input" type="email" value={form.email} maxLength={200} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+                                        <label className="wjbk-label" htmlFor={`${fid}-email`}>Email *</label>
+                                        <input id={`${fid}-email`} name="email" autoComplete="email" className="wjbk-input" type="email" value={form.email} maxLength={200} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
                                     </div>
                                     <div>
-                                        <label className="wjbk-label">Teléfono</label>
-                                        <input className="wjbk-input" type="tel" value={form.phone} maxLength={40} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                                        <label className="wjbk-label" htmlFor={`${fid}-phone`}>Teléfono</label>
+                                        <input id={`${fid}-phone`} name="phone" autoComplete="tel" className="wjbk-input" type="tel" value={form.phone} maxLength={40} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                                     </div>
                                     <div>
-                                        <label className="wjbk-label">Notas</label>
-                                        <textarea className="wjbk-textarea" rows={3} value={form.notes} maxLength={1000} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+                                        <label className="wjbk-label" htmlFor={`${fid}-notes`}>Notas</label>
+                                        <textarea id={`${fid}-notes`} name="notes" className="wjbk-textarea" rows={3} value={form.notes} maxLength={1000} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                                     </div>
                                     {/* Honeypot — invisible to humans, tempting to bots */}
                                     <div className="wjbk-hp" aria-hidden="true">
@@ -533,9 +536,10 @@ export default function BookingsVerso({ serviceId, accentColor, elementId }) {
                             </button>
                         ) : (
                             <div>
-                                <label className="wjbk-label">Código de reserva</label>
+                                <label className="wjbk-label" htmlFor={`${fid}-code`}>Código de reserva</label>
                                 <div className="wjbk-row">
                                     <input
+                                        id={`${fid}-code`}
                                         className="wjbk-input"
                                         style={{ flex: 1, minWidth: "200px" }}
                                         type="text"

@@ -371,20 +371,22 @@ export default function InstallPage() {
                             {/* STEP 2 — DATABASE */}
                             {step === 2 && (
                                 <div className="space-y-5 animate-in fade-in slide-in-from-right-8 duration-500">
-                                    <div className="grid grid-cols-1 gap-3">
+                                    <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Database engine">
                                         {([
                                             { id: 'sqlite-native', title: 'SQLite (recommended)', desc: 'Zero-config, fast, file-based. Perfect for a single host.' },
                                             { id: 'postgres', title: 'PostgreSQL', desc: 'For higher concurrency or multi-node. Needs a running server.' },
                                             { id: 'mysql', title: 'MySQL / MariaDB', desc: 'For MySQL 8.0+ or MariaDB. Needs a running server.' },
                                             { id: 'sqlite-legacy', title: 'SQLite (legacy / WASM)', desc: 'Only if the recommended SQLite cannot load on this server. Slower, keeps the whole database in memory, has no full-text search and cannot run a network of sites. You can move to the recommended engine later from Database migration.' }
                                         ] as { id: DbDriver; title: string; desc: string }[]).map(opt => (
-                                            <button key={opt.id} type="button" onClick={() => { setDbDriver(opt.id); if (opt.id === 'mysql') setDbPort('3306'); else if (opt.id === 'postgres') setDbPort('5432'); setDbTest({ status: 'idle', message: '' }); }}
+                                            <button key={opt.id} type="button" role="radio" aria-checked={dbDriver === opt.id}
+                                                aria-labelledby={`install-engine-${opt.id}`} aria-describedby={`install-engine-${opt.id}-desc`}
+                                                data-engine={opt.id} onClick={() => { setDbDriver(opt.id); if (opt.id === 'mysql') setDbPort('3306'); else if (opt.id === 'postgres') setDbPort('5432'); setDbTest({ status: 'idle', message: '' }); }}
                                                 className={`text-left p-4 rounded-lg border-2 transition-all ${dbDriver === opt.id ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-200' : 'border-gray-200 hover:border-gray-300 bg-white/40'}`}>
                                                 <div className="flex items-center justify-between">
-                                                    <span className="font-semibold text-gray-900">{opt.title}</span>
+                                                    <span id={`install-engine-${opt.id}`} className="font-semibold text-gray-900">{opt.title}</span>
                                                     {dbDriver === opt.id && <FaCheckCircle className="text-blue-600" aria-hidden="true" />}
                                                 </div>
-                                                <p className="text-sm text-gray-500 mt-1">{opt.desc}</p>
+                                                <p id={`install-engine-${opt.id}-desc`} className="text-sm text-gray-500 mt-1">{opt.desc}</p>
                                             </button>
                                         ))}
                                     </div>
@@ -421,13 +423,17 @@ export default function InstallPage() {
                                                     )}
                                                 </div>
                                             )}
-                                            <div className="flex items-center gap-3">
+                                            {/* On a phone the result goes under the button, full width: beside it, a long error
+                                                (SQL_ASCII, a refused login) was squeezed into a column a few words wide (QA S3R-09). */}
+                                            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3" data-install-test-row>
                                                 <button type="button" onClick={testConnection} disabled={!pgFilled || dbTest.status === 'testing'}
-                                                    className="px-4 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 disabled:opacity-50 text-sm">
+                                                    className="shrink-0 px-4 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 disabled:opacity-50 text-sm">
                                                     {dbTest.status === 'testing' ? 'Testing…' : 'Test connection'}
                                                 </button>
-                                                {dbTest.status === 'ok' && <span className="text-sm text-green-600 font-medium">✓ {dbTest.message}</span>}
-                                                {dbTest.status === 'fail' && <span className="text-sm text-red-600 font-medium">✕ {dbTest.message}</span>}
+                                                <div role="status" className="min-w-0 w-full sm:w-auto sm:flex-1 wrap-anywhere">
+                                                    {dbTest.status === 'ok' && <span className="text-sm text-green-600 font-medium">✓ {dbTest.message}</span>}
+                                                    {dbTest.status === 'fail' && <span className="text-sm text-red-600 font-medium">✕ {dbTest.message}</span>}
+                                                </div>
                                             </div>
                                         </div>
                                     )}

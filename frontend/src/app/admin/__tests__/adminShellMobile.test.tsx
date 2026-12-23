@@ -206,6 +206,16 @@ describe("Phones: focusing a field never zooms the page", () => {
         expect(rule![2]).toContain(".text-3xl");
     });
 
+    it("a rich-text field (the email body editor) is 16px below md too, but not the Verso canvas (QA M2-35)", () => {
+        const media = css.slice(css.indexOf(rule![0]));
+        const block = media.slice(0, media.indexOf("\n}\n") + 2);
+        expect(block).toMatch(/\[role="textbox"\]:where\(\[contenteditable\]:not\(\[contenteditable="false"\]\)\),\s*\[role="textbox"\] :where\(\[contenteditable\]:not\(\[contenteditable="false"\]\)\) \{\s*font-size: 16px;/);
+        // A bare [contenteditable] would shrink every heading being edited on the canvas.
+        expect(block).not.toMatch(/(^|[\s,])\[contenteditable\][^\n]*\{\s*font-size: 16px/m);
+        const editor = fs.readFileSync(path.resolve(__dirname, "../settings/email-templates/EmailBodyEditor.tsx"), "utf8");
+        expect(editor).toMatch(/role="textbox"/);
+    });
+
     it("pinch zoom is never locked", () => {
         const layout = fs.readFileSync(path.resolve(__dirname, "../layout.tsx"), "utf8");
         const root = fs.readFileSync(path.resolve(__dirname, "../../_root/RootDocument.tsx"), "utf8");
