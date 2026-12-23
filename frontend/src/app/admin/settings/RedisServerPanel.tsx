@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiGet, apiPost, apiPut } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
+import { Button, Checkbox, Input } from "@/components/ui";
 
 /**
  * Settings → Performance: the Redis server the object cache and the cluster bus use (QA M2-09). It used to
@@ -113,8 +114,6 @@ export default function RedisServerPanel({ cacheOn }: { cacheOn: boolean }) {
             ? { tone: "bg-amber-50 border-amber-100 text-amber-800", icon: "fa-triangle-exclamation text-amber-500", text: t("settings.redisServer.down").replace("{where}", where) }
             : { tone: "bg-gray-50 border-gray-200 text-gray-700", icon: "fa-circle-info text-gray-400", text: t(cacheOn ? "settings.redisServer.noneCacheOn" : "settings.redisServer.none") };
 
-    const input = "w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none text-gray-800 disabled:opacity-60";
-    const label = "text-xs font-bold text-gray-600 uppercase tracking-wide block mb-1.5";
 
     return (
         <div className="space-y-5" data-testid="redis-server">
@@ -124,59 +123,42 @@ export default function RedisServerPanel({ cacheOn }: { cacheOn: boolean }) {
             </div>
             {data.fromEnvironment && <p className="text-xs text-amber-700">{t("settings.redisServer.env")}</p>}
 
-            <label className="flex items-start gap-3 cursor-pointer min-h-11">
-                <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-                <span>
-                    <span className="text-sm font-bold text-gray-800">{t("settings.redisServer.use")}</span>
-                    <span className="block text-xs text-gray-500 mt-0.5">{t("settings.redisServer.useHelp")}</span>
-                </span>
-            </label>
+            <Checkbox label={t("settings.redisServer.use")} help={t("settings.redisServer.useHelp")} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input id="redis-host" size="md" containerClassName="sm:col-span-2" className="font-mono" label={t("settings.redisServer.host")}
+                    value={host} disabled={!enabled} onChange={(e) => setHost(e.target.value)} placeholder="127.0.0.1" />
+                <Input id="redis-port" size="md" type="number" min={1} max={65535} inputMode="numeric" label={t("settings.redisServer.port")}
+                    value={port} disabled={!enabled} onChange={(e) => setPort(e.target.value)} />
+                <Input id="redis-db" size="md" type="number" min={0} max={255} inputMode="numeric" label={t("settings.redisServer.db")}
+                    value={db} disabled={!enabled} onChange={(e) => setDb(e.target.value)} />
                 <div className="sm:col-span-2">
-                    <label htmlFor="redis-host" className={label}>{t("settings.redisServer.host")}</label>
-                    <input id="redis-host" className={`${input} font-mono`} value={host} disabled={!enabled} onChange={(e) => setHost(e.target.value)} placeholder="127.0.0.1" />
-                </div>
-                <div>
-                    <label htmlFor="redis-port" className={label}>{t("settings.redisServer.port")}</label>
-                    <input id="redis-port" type="number" min={1} max={65535} inputMode="numeric" className={input} value={port} disabled={!enabled} onChange={(e) => setPort(e.target.value)} />
-                </div>
-                <div>
-                    <label htmlFor="redis-db" className={label}>{t("settings.redisServer.db")}</label>
-                    <input id="redis-db" type="number" min={0} max={255} inputMode="numeric" className={input} value={db} disabled={!enabled} onChange={(e) => setDb(e.target.value)} />
-                </div>
-                <div className="sm:col-span-2">
-                    <label htmlFor="redis-password" className={label}>{t("settings.redisServer.password")}</label>
-                    <input
+                    <Input
                         id="redis-password"
+                        size="md"
                         type="password"
                         autoComplete="new-password"
-                        className={input}
+                        label={t("settings.redisServer.password")}
                         value={password}
                         disabled={!enabled || removePassword}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={data.passwordSet ? t("settings.redisServer.passwordKept") : t("settings.redisServer.passwordNone")}
                     />
                     {data.passwordSet && (
-                        <label className="mt-2 flex items-center gap-2 text-xs text-gray-600 min-h-8">
-                            <input type="checkbox" checked={removePassword} disabled={!enabled} onChange={(e) => setRemovePassword(e.target.checked)} />
-                            {t("settings.redisServer.removePassword")}
-                        </label>
+                        <Checkbox containerClassName="mt-2" label={t("settings.redisServer.removePassword")} checked={removePassword} disabled={!enabled} onChange={(e) => setRemovePassword(e.target.checked)} />
                     )}
                 </div>
             </div>
 
             <div className="flex flex-wrap items-end gap-4">
-                <button type="button" onClick={test} disabled={!enabled || !!busy || !host.trim()} className="min-h-11 px-5 rounded-xl border border-gray-200 bg-white font-bold text-sm text-gray-800 hover:bg-gray-50 disabled:opacity-50">
-                    {busy === "test" ? <i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> : t("settings.redisServer.test")}
-                </button>
-                <div className="flex-1 min-w-[12rem] max-w-xs">
-                    <label htmlFor="redis-current-password" className={label}>{t("network.currentPassword")}</label>
-                    <input id="redis-current-password" type="password" autoComplete="current-password" className={input} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
-                </div>
-                <button type="button" onClick={save} disabled={!!busy || !currentPassword} className="min-h-11 px-5 rounded-xl bg-gray-900 text-white font-bold text-sm disabled:opacity-50">
-                    {busy === "save" ? <i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> : t("settings.redisServer.save")}
-                </button>
+                <Button variant="secondary" size="md" onClick={test} disabled={!enabled || !!busy || !host.trim()} pending={busy === "test"}>
+                    {t("settings.redisServer.test")}
+                </Button>
+                <Input id="redis-current-password" size="md" type="password" autoComplete="current-password" containerClassName="flex-1 min-w-[12rem] max-w-xs"
+                    label={t("network.currentPassword")} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+                <Button size="md" onClick={save} disabled={!!busy || !currentPassword} pending={busy === "save"}>
+                    {t("settings.redisServer.save")}
+                </Button>
             </div>
             {message && (
                 <p role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-red-600" : message.kind === "ok" ? "text-emerald-700" : "text-gray-600"}`}>{message.text}</p>

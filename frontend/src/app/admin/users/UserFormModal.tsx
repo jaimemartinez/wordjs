@@ -15,6 +15,7 @@ import { useRoleOptions } from "@/lib/useRoleOptions";
 import { useI18n } from "@/contexts/I18nContext";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
 import { passwordTooLong } from "@/lib/passwordRules";
+import { Button, IconButton, Input } from "@/components/ui";
 
 /**
  * A field label of this dialog. gray-500 (4.8:1 on white): the labels and the helper text were gray-400,
@@ -141,7 +142,8 @@ export default function UserFormModal({ user, onClose, onSuccess }: UserFormModa
     // email — the personal address below is a different thing and is never copied into it. An existing account
     // that already has one keeps the field, and emptying it removes the address (withEmailRemoval).
     const emailInputProps = pluginHooks.applyFilters('user_form_email_input_props', {
-        className: "w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium",
+        // The kit Input styles the field; a className a plugin returns is added to the kit's own.
+        className: "",
         required: false,
         readOnly: false,
         hidden: isNew || !loaded.email,
@@ -164,14 +166,7 @@ export default function UserFormModal({ user, onClose, onSuccess }: UserFormModa
                             {isNew ? t('user.edit.subtitleNew') : t('user.edit.subtitleEditing').replace('{username}', (user as User).username)}
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label={t('common.close')}
-                        className="w-10 h-10 shrink-0 rounded-full bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-600 flex items-center justify-center transition-colors"
-                    >
-                        <i className="fa-solid fa-xmark text-xl"></i>
-                    </button>
+                    <IconButton icon="fa-xmark" label={t('common.close')} onClick={onClose} className="!rounded-full bg-gray-50" />
                 </div>
 
                 <div className="p-8 overflow-y-auto">
@@ -186,85 +181,76 @@ export default function UserFormModal({ user, onClose, onSuccess }: UserFormModa
                         onInputCapture={(e) => (e.target as HTMLInputElement).setCustomValidity?.("")}
                         className="space-y-6"
                     >
-                        <div>
-                            <label htmlFor="user-form-field-1" className={FIELD_LABEL}>{t('user.edit.username')}</label>
-                            <input id="user-form-field-1"
-                                autoComplete="username"
-                                type="text"
-                                value={formData.username}
-                                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                                disabled={!isNew}
-                                className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium disabled:opacity-50"
-                                required
-                            />
-                        </div>
+                        <Input
+                            id="user-form-field-1"
+                            label={t('user.edit.username')}
+                            autoComplete="username"
+                            type="text"
+                            value={formData.username}
+                            onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                            disabled={!isNew}
+                            required
+                        />
                         <AccountCapabilityToggles
                             value={formData.accountCapabilities}
                             onChange={(next) => setFormData((prev) => ({ ...prev, accountCapabilities: next }))}
                             isNew={isNew}
                         />
                         <PluginHook name="user_form_before_email" data={{ formData, setFormData, isNew }} />
-                        {!emailHidden && (<div>
-                            <label htmlFor="user-form-field-2" className={FIELD_LABEL}>{t('user.edit.email')}</label>
-                            <input id="user-form-field-2"
+                        {!emailHidden && (
+                            <Input
+                                id="user-form-field-2"
+                                label={t('user.edit.email')}
                                 type="email"
                                 value={formData.email}
                                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                                 {...emailInputAttrs}
                             />
-                        </div>)}
-                        <div>
-                            <label htmlFor="user-form-field-3" className={FIELD_LABEL}>{t('user.edit.personalEmail')}</label>
-                            <input id="user-form-field-3"
-                                type="email"
-                                value={formData.personalEmail}
-                                onChange={(e) => setFormData({ ...formData, personalEmail: e.target.value })}
-                                placeholder="name@gmail.com"
-                                className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
-                            />
-                            <p className={HELP_TEXT}>{t('user.edit.personalEmail.help')}</p>
-                        </div>
-                        <div>
-                            <label htmlFor="user-form-field-4" className={FIELD_LABEL}>{t('user.edit.displayName')}</label>
-                            <input id="user-form-field-4"
-                                autoComplete="off"
-                                type="text"
-                                value={formData.displayName}
-                                onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-                                className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
-                            />
-                        </div>
+                        )}
+                        <Input
+                            id="user-form-field-3"
+                            label={t('user.edit.personalEmail')}
+                            help={t('user.edit.personalEmail.help')}
+                            type="email"
+                            value={formData.personalEmail}
+                            onChange={(e) => setFormData({ ...formData, personalEmail: e.target.value })}
+                            placeholder="name@gmail.com"
+                        />
+                        <Input
+                            id="user-form-field-4"
+                            label={t('user.edit.displayName')}
+                            autoComplete="off"
+                            type="text"
+                            value={formData.displayName}
+                            onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+                        />
                         <ModernSelect
                             label={t('user.edit.role')}
                             value={formData.role}
                             onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                             options={roleOptions}
                         />
-                        <div>
-                            <label htmlFor="user-form-field-5" className={FIELD_LABEL}>
-                                {isNew ? t('user.edit.password') : t('user.edit.newPassword')}
-                            </label>
-                            <input id="user-form-field-5"
-                                autoComplete="new-password"
-                                type="password"
-                                value={formData.password}
-                                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
-                                required={isNew}
-                            />
-                        </div>
+                        <Input
+                            id="user-form-field-5"
+                            label={isNew ? t('user.edit.password') : t('user.edit.newPassword')}
+                            autoComplete="new-password"
+                            type="password"
+                            value={formData.password}
+                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                            required={isNew}
+                        />
                         {/* Only for your OWN record, and only once a sudo-gated field actually changed —
                             the backend asks for the password exactly then. */}
                         {needsCurrentPassword && (
                             <div data-testid="self-current-password">
-                                <label htmlFor="user-form-field-6" className={FIELD_LABEL}>{t('account.currentPassword')}</label>
-                                <input id="user-form-field-6"
+                                <Input
+                                    id="user-form-field-6"
+                                    label={t('account.currentPassword')}
                                     type="password"
                                     value={currentPassword}
                                     onChange={(e) => setCurrentPassword(e.target.value)}
                                     autoComplete="current-password"
                                     required
-                                    className="w-full px-4 py-4 bg-gray-50/50 border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium"
                                 />
                             </div>
                         )}
@@ -282,21 +268,10 @@ export default function UserFormModal({ user, onClose, onSuccess }: UserFormModa
                 </div>
 
                 <div className="p-6 border-t border-gray-100 bg-gray-50/30 flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-6 py-3 border-2 border-gray-100 rounded-2xl hover:bg-gray-50 text-gray-600 font-bold text-xs uppercase tracking-widest transition-all"
-                    >
-                        {t('user.edit.cancel')}
-                    </button>
-                    <button
-                        type="submit"
-                        form="user-form"
-                        disabled={saving}
-                        className="px-8 py-3 bg-gray-900 hover:bg-blue-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-gray-200 hover:shadow-blue-500/30 transform hover:-translate-y-1 transition-all disabled:opacity-50"
-                    >
+                    <Button variant="secondary" onClick={onClose}>{t('user.edit.cancel')}</Button>
+                    <Button type="submit" form="user-form" pending={saving} disabled={saving}>
                         {saving ? t('user.edit.saving') : t('user.edit.save')}
-                    </button>
+                    </Button>
                 </div>
             </div>
         </DialogLayer>

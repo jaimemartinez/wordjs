@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { compileIx, toRuntimeUnit, type IxCompileCtx, type IxRuntimeTrack } from "@/lib/verso/interactions";
+import { UnstyledButton } from "@/components/ui";
 
 /**
  * A LIVE preview of a motion: the body compiled by the REAL compiler (`compileIx` → runtime
@@ -186,8 +187,7 @@ export function MotionPreview({ spec, ctx, replayLabel, replayText, replayKey = 
                     ))}
                 </div>
             </div>
-            <button
-                type="button"
+            <UnstyledButton
                 onClick={replay}
                 onFocus={enter}
                 onBlur={leave}
@@ -199,7 +199,7 @@ export function MotionPreview({ spec, ctx, replayLabel, replayText, replayKey = 
             >
                 <i className={`fa-solid ${playing ? "fa-rotate-right fa-spin" : "fa-play"} text-[10px]`} aria-hidden="true"></i>
                 {replayText ?? replayLabel}
-            </button>
+            </UnstyledButton>
         </div>
     );
 }

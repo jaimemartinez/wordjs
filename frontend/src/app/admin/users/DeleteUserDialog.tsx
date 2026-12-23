@@ -15,6 +15,7 @@ import { apiGetPaged, usersApi, accountBoundSessionAddress, userSaveErrorText, t
 import { apiErrorText } from "@/lib/apiErrorText";
 import { useI18n } from "@/contexts/I18nContext";
 import { runEach } from "@/lib/bulkRun";
+import { Button, Select } from "@/components/ui";
 
 interface DeleteUserDialogProps {
     /** One account, or several (the bulk action on the users list). */
@@ -110,31 +111,27 @@ export default function DeleteUserDialog({ user: single, users: many, currentUse
                     {entries === null ? (
                         <p className="text-sm text-gray-400">{t("loading")}</p>
                     ) : entries > 0 ? (
-                        <div className="space-y-2">
-                            <label htmlFor={`${titleId}-reassign`} className="block text-sm font-semibold text-gray-700">
-                                {t("users.delete.content").replace("{n}", String(entries))}
-                            </label>
-                            <select id={`${titleId}-reassign`} value={reassignTo} onChange={(e) => setReassignTo(e.target.value)}
-                                className="w-full min-h-11 px-3 rounded-lg border border-gray-300 bg-white text-sm">
-                                {candidates.map((c) => (
-                                    <option key={c.id} value={String(c.id)}>{t("users.delete.attributeTo").replace("{name}", c.displayName || c.username)}</option>
-                                ))}
-                                <option value="">{t("users.delete.keepUnattributed")}</option>
-                            </select>
-                        </div>
+                        <Select
+                            id={`${titleId}-reassign`}
+                            label={t("users.delete.content").replace("{n}", String(entries))}
+                            value={reassignTo}
+                            onChange={setReassignTo}
+                            options={[
+                                ...candidates.map((c) => ({ value: String(c.id), label: t("users.delete.attributeTo").replace("{name}", c.displayName || c.username) })),
+                                { value: "", label: t("users.delete.keepUnattributed") },
+                            ]}
+                        />
                     ) : (
                         <p className="text-sm text-gray-500">{t("users.delete.noContent")}</p>
                     )}
                     {error && <p role="alert" className="text-sm text-red-600 break-words">{error}</p>}
                     <div className="flex justify-end gap-3 pt-2">
-                        <button ref={cancelRef} type="button" onClick={onClose} disabled={busy}
-                            className="min-h-11 px-5 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50">
+                        <Button ref={cancelRef} variant="secondary" onClick={onClose} disabled={busy}>
                             {t("dialog.cancel")}
-                        </button>
-                        <button type="button" onClick={confirm} disabled={busy || entries === null}
-                            className="min-h-11 px-5 rounded-lg text-white font-medium bg-red-600 hover:bg-red-700 disabled:opacity-50">
+                        </Button>
+                        <Button variant="danger" onClick={confirm} disabled={busy || entries === null} pending={busy}>
                             {t("users.delete.confirmNamed")}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>

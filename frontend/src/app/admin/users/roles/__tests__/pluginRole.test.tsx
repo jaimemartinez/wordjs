@@ -53,6 +53,7 @@ describe("the roles list works with a keyboard", () => {
     });
 
     it("the delete button is named for the role it deletes", () => {
-        expect(src).toMatch(/aria-label=\{`\$\{t\('roles\.deleteRole'\)\}: \$\{role\.name\}`\}/);
+        // The kit IconButton's `label` is its aria-label.
+        expect(src).toMatch(/label=\{`\$\{t\('roles\.deleteRole'\)\}: \$\{role\.name\}`\}/);
     });
 });

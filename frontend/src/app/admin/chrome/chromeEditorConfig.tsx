@@ -8,6 +8,7 @@
 // the PUBLIC bundle never imports this file (it lives under app/admin).
 import { useContext, useEffect, useState } from "react";
 import { menusApi, settingsApi, widgetsApi, type ChromePart } from "@/lib/api";
+import { Select } from "@/components/ui";
 // Same i18n access the page editor's config factory uses (components/versoConfig.tsx): the config
 // is built outside the React tree, so it reads the stored language directly instead of useI18n().
 import { t as translate, getStoredLanguage } from "@/lib/i18n";
@@ -545,7 +546,8 @@ function RootFrame({ part, children }: { part: ChromePart; children: React.React
 }
 
 // The widget-area picker: the areas registered on this site (core + plugins), loaded on demand.
-function WidgetAreaField({ value, onChange, id }: { value: unknown; onChange: (v: unknown) => void; id: string }) {
+// A custom field draws no label of its own, so the field's label is the select's (it had no name before).
+function WidgetAreaField({ field, value, onChange, id }: { field?: { label?: React.ReactNode }; value: unknown; onChange: (v: unknown) => void; id: string }) {
     const [areas, setAreas] = useState<{ id: string; name: string }[]>([]);
     useEffect(() => {
         let alive = true;
@@ -555,8 +557,7 @@ function WidgetAreaField({ value, onChange, id }: { value: unknown; onChange: (v
     const current = typeof value === "string" ? value : "";
     const options = areas.some((a) => a.id === current) || !current ? areas : [{ id: current, name: current }, ...areas];
     return (
-        <select id={id} value={current} onChange={(e) => onChange(e.target.value)} className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs">
-            {options.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.id})</option>)}
-        </select>
+        <Select id={id} label={field?.label} value={current} onChange={onChange}
+            options={options.map((a) => ({ value: a.id, label: `${a.name} (${a.id})` }))} />
     );
 }

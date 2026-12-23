@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { categoriesApi, type Category, type Post } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
 import ModernSelect from "@/components/ModernSelect";
-import { Textarea } from "@/components/ui";
+import { Input, Switch as KitSwitch, Textarea } from "@/components/ui";
 
 export interface SiteBehaviourValues {
     page_for_posts: string;
@@ -80,15 +80,11 @@ function sampleDate(format: string): string {
     return format.replace(/[FMjdmY]/g, (c) => ({ F: months, M: short, j: String(d.getDate()), d: pad(d.getDate()), m: pad(d.getMonth() + 1), Y: String(d.getFullYear()) } as Record<string, string>)[c]);
 }
 
-const inputCls = "w-full px-4 py-3.5 bg-gray-50/50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none";
 const cardCls = "bg-white rounded-3xl md:rounded-[40px] shadow-xl shadow-gray-100/50 border-2 border-gray-50 overflow-hidden";
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
     return (
-        <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${checked ? "bg-blue-600" : "bg-gray-200"}`}>
-            <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${checked ? "translate-x-6" : "translate-x-1"}`} />
-        </button>
+        <KitSwitch checked={checked} onChange={onChange} aria-label={label} />
     );
 }
 
@@ -132,11 +128,8 @@ export function ReadingExtras({ values, onChange, pages, homepageId }: Props) {
                     />
                     <p className="text-xs text-gray-500">{homepageId ? t("settings.postsPage.help") : t("settings.postsPage.needsFrontPage")}</p>
                 </div>
-                <div className="space-y-2">
-                    <label htmlFor="settings-posts-per-rss" className="text-sm font-bold text-gray-700">{t("settings.postsPerRss")}</label>
-                    <input id="settings-posts-per-rss" type="number" min={1} max={100} value={values.posts_per_rss}
-                        onChange={(e) => set({ posts_per_rss: e.target.value })} className={inputCls} />
-                </div>
+                <Input id="settings-posts-per-rss" type="number" size="md" min={1} max={100} label={t("settings.postsPerRss")}
+                    value={values.posts_per_rss} onChange={(e) => set({ posts_per_rss: e.target.value })} />
             </div>
             <div className="p-5 bg-amber-50/50 rounded-2xl border border-amber-100">
                 <SwitchRow
@@ -226,12 +219,9 @@ export function WritingDiscussion({ values, onChange }: Pick<Props, "values" | "
                     {values.comment_moderation !== "1" && (
                         <div className="pl-4 border-l-2 border-gray-100 space-y-5">
                             <SwitchRow label={t("settings.commentPreviouslyApproved")} checked={values.comment_previously_approved === "1"} onChange={(v) => set({ comment_previously_approved: v ? "1" : "0" })} />
-                            <div className="space-y-2 max-w-xs">
-                                <label htmlFor="settings-comment-max-links" className="text-sm font-bold text-gray-700">{t("settings.commentMaxLinks")}</label>
-                                <input id="settings-comment-max-links" type="number" min={0} max={100} value={values.comment_max_links}
-                                    onChange={(e) => set({ comment_max_links: e.target.value })} className={inputCls} />
-                                <p className="text-xs text-gray-500">{t("settings.commentMaxLinks.help")}</p>
-                            </div>
+                            <Input id="settings-comment-max-links" type="number" size="md" min={0} max={100} containerClassName="max-w-xs"
+                                label={t("settings.commentMaxLinks")} help={t("settings.commentMaxLinks.help")}
+                                value={values.comment_max_links} onChange={(e) => set({ comment_max_links: e.target.value })} />
                         </div>
                     )}
                 </div>
@@ -257,11 +247,11 @@ export function ImageSizes({ values, onChange }: Pick<Props, "values" | "onChang
                     <fieldset key={w} className="space-y-2">
                         <legend className="text-xs font-bold text-gray-600">{label}</legend>
                         <div className="flex items-center gap-2">
-                            <input type="number" min={0} max={4000} aria-label={label + " — " + t("settings.imageSizes.width")} value={values[w]}
-                                onChange={(e) => onChange({ ...values, [w]: e.target.value })} className={inputCls} />
+                            <Input type="number" size="md" min={0} max={4000} aria-label={label + " — " + t("settings.imageSizes.width")} value={values[w]}
+                                onChange={(e) => onChange({ ...values, [w]: e.target.value })} />
                             <span className="text-gray-400" aria-hidden="true">×</span>
-                            <input type="number" min={0} max={4000} aria-label={label + " — " + t("settings.imageSizes.height")} value={values[h]}
-                                onChange={(e) => onChange({ ...values, [h]: e.target.value })} className={inputCls} />
+                            <Input type="number" size="md" min={0} max={4000} aria-label={label + " — " + t("settings.imageSizes.height")} value={values[h]}
+                                onChange={(e) => onChange({ ...values, [h]: e.target.value })} />
                         </div>
                     </fieldset>
                 ))}
