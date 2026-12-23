@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Button, Checkbox, Input, Textarea, UnstyledButton } from "@/components/ui";
 import { apiPost, apiGet } from "@/lib/api";
 import { parseInstallToken, scrubInstallTokenFromUrl } from "@/lib/installToken";
 import { currentAddressAsAlias, installLanding, installSuggestion, isLanName, parseSiteAddress } from "@/lib/siteAddress";
@@ -219,8 +220,6 @@ export default function InstallPage() {
         { n: 2, icon: <FaDatabase size={16} />, label: 'Database' },
         { n: 3, icon: <FaUserShield size={16} />, label: 'Admin' }
     ];
-    const inputCls = "block w-full px-4 py-3 rounded-lg border border-gray-300 bg-white/50 text-gray-900 placeholder-gray-500 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 outline-none";
-    const labelCls = "block text-sm font-semibold text-gray-700 mb-2 group-focus-within:text-blue-600 transition-colors";
 
     // Post-install warning: setup succeeded but the site has no email provider, so password recovery
     // won't work. Shown once, with an explicit Continue, before landing the admin in the dashboard.
@@ -249,13 +248,9 @@ export default function InstallPage() {
                                     </p>
                                 </div>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => land(installWarning)}
-                                className="w-full flex items-center justify-center bg-blue-600 text-white py-3.5 px-6 rounded-lg font-semibold hover:bg-blue-700 transition-all"
-                            >
+                            <Button onClick={() => land(installWarning)} className="w-full">
                                 Continue to Dashboard <FaArrowRight className="ml-2" aria-hidden="true" />
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -316,54 +311,40 @@ export default function InstallPage() {
                             {/* STEP 1 — SITE */}
                             {step === 1 && (
                                 <div className="space-y-5 animate-in fade-in slide-in-from-right-8 duration-500">
+                                    <Input id="install-site-title" size="md" label="Site Title" type="text" required value={siteName} onChange={(e) => setSiteName(e.target.value)} placeholder="e.g. My Amazing Portfolio" />
+                                    <Input id="install-tagline" size="md" label="Tagline" type="text" value={siteDescription} onChange={(e) => setSiteDescription(e.target.value)} placeholder="Just another WordJS site" />
                                     <div className="group">
-                                        <label htmlFor="install-site-title" className={labelCls}>Site Title</label>
-                                        <input id="install-site-title" type="text" required className={inputCls} value={siteName} onChange={(e) => setSiteName(e.target.value)} placeholder="e.g. My Amazing Portfolio" />
+                                        <Input id="install-token" size="md" label="Install Token" type="text" required value={installToken} onChange={(e) => { setInstallToken(e.target.value.trim()); setTokenError(""); }} placeholder="Paste the token from backend/data/install-token" autoComplete="off" spellCheck={false}
+                                            error={tokenError || undefined}
+                                            help={<>For security, WordJS mints a one-time <span className="font-semibold">install token</span> while it is not yet installed. It is always in <code>backend/data/install-token</code> on the server (or it is the <code>WORDJS_INSTALL_TOKEN</code> value, if you set one); a server started from a terminal also prints it there — one run as a service does not. Paste it here to authorize setup.</>} />
                                     </div>
+                                    <Checkbox containerClassName="rounded-lg border border-gray-200 p-3.5 hover:border-gray-300 transition-colors"
+                                        checked={demoContent} onChange={(e) => setDemoContent(e.target.checked)}
+                                        label="Start with example content"
+                                        help="A designed home page (built with the visual editor), a welcome post, an About page and a menu — so your site looks alive from minute one. You can delete it all later." />
                                     <div className="group">
-                                        <label htmlFor="install-tagline" className={labelCls}>Tagline</label>
-                                        <input id="install-tagline" type="text" className={inputCls} value={siteDescription} onChange={(e) => setSiteDescription(e.target.value)} placeholder="Just another WordJS site" />
-                                    </div>
-                                    <div className="group">
-                                        <label htmlFor="install-token" className={labelCls}>Install Token</label>
-                                        <input id="install-token" type="text" required className={inputCls} value={installToken} onChange={(e) => { setInstallToken(e.target.value.trim()); setTokenError(""); }} placeholder="Paste the token from backend/data/install-token" autoComplete="off" spellCheck={false} aria-invalid={!!tokenError} aria-describedby="install-token-help" />
-                                        {tokenError && <p role="alert" className="text-xs text-red-600 mt-1">{tokenError}</p>}
-                                        <p id="install-token-help" className="text-xs text-gray-500 mt-1">For security, WordJS mints a one-time <span className="font-semibold">install token</span> while it is not yet installed. It is always in <code>backend/data/install-token</code> on the server (or it is the <code>WORDJS_INSTALL_TOKEN</code> value, if you set one); a server started from a terminal also prints it there — one run as a service does not. Paste it here to authorize setup.</p>
-                                    </div>
-                                    <label className="flex items-start gap-3 cursor-pointer select-none rounded-lg border border-gray-200 p-3.5 hover:border-gray-300 transition-colors">
-                                        <input type="checkbox" checked={demoContent} onChange={(e) => setDemoContent(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-400" />
-                                        <span>
-                                            <span className="block text-sm font-semibold text-gray-800">Start with example content</span>
-                                            <span className="block text-xs text-gray-500 mt-0.5">A designed home page (built with the visual editor), a welcome post, an About page and a menu — so your site looks alive from minute one. You can delete it all later.</span>
-                                        </span>
-                                    </label>
-                                    <div className="group">
-                                        <label className={labelCls} htmlFor="install-site-url">Site Address</label>
-                                        <input id="install-site-url" type="url" required className={inputCls} value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="https://example.com" autoComplete="off" spellCheck={false} />
-                                        {siteUrl && !chosenSite
-                                            ? <p className="text-xs text-red-600 mt-1">Enter an address like https://example.com (http or https, an optional port, no path).</p>
-                                            : <p className="text-xs text-gray-500 mt-1">The main address: every link, email, feed and sitemap uses it. You can add other addresses later in Settings &rarr; Site address.</p>}
+                                        <Input id="install-site-url" size="md" label="Site Address" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="https://example.com" autoComplete="off" spellCheck={false}
+                                            error={siteUrl && !chosenSite ? <>Enter an address like https://example.com (http or https, an optional port, no path).</> : undefined}
+                                            help={siteUrl && !chosenSite ? undefined : <>The main address: every link, email, feed and sitemap uses it. You can add other addresses later in Settings &rarr; Site address.</>} />
                                         {suggestedUrl && suggestedUrl !== chosenSite?.origin && (
-                                            <button type="button" onClick={() => setSiteUrl(suggestedUrl)} className="mt-2 text-xs font-semibold text-blue-600 hover:text-blue-700">
+                                            <Button variant="link" onClick={() => setSiteUrl(suggestedUrl)} className="mt-2 text-xs">
                                                 Use the server&rsquo;s suggested address: <span className="font-mono">{suggestedUrl}</span>
-                                            </button>
+                                            </Button>
                                         )}
                                     </div>
                                     {aliasForHere && (
-                                        <label className="flex items-start gap-3 cursor-pointer select-none rounded-lg border border-gray-200 p-3.5 hover:border-gray-300 transition-colors">
-                                            <input type="checkbox" checked={acceptingHere} onChange={(e) => setAcceptHere(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-400" />
-                                            <span>
-                                                <span className="block text-sm font-semibold text-gray-800">Also accept <span className="font-mono">{aliasForHere}</span></span>
-                                                <span className="block text-xs text-gray-500 mt-0.5">The address you are using now keeps working as an additional address. It is never used in links.</span>
-                                                {hereIsLocal && <span className="block text-xs text-amber-700 mt-0.5">.local names can be claimed by anyone on your local network; accept it only if you understand that.</span>}
-                                            </span>
-                                        </label>
+                                        <Checkbox containerClassName="rounded-lg border border-gray-200 p-3.5 hover:border-gray-300 transition-colors"
+                                            checked={acceptingHere} onChange={(e) => setAcceptHere(e.target.checked)}
+                                            label={<>Also accept <span className="font-mono">{aliasForHere}</span></>}
+                                            help={<>
+                                                The address you are using now keeps working as an additional address. It is never used in links.
+                                                {hereIsLocal && <span className="block text-amber-700 mt-0.5">.local names can be claimed by anyone on your local network; accept it only if you understand that.</span>}
+                                            </>} />
                                     )}
                                     <div className="pt-4">
-                                        <button type="button" onClick={goToDatabaseStep} disabled={!siteName.trim() || !installToken.trim() || !chosenSite || checkingToken}
-                                            className="w-full flex items-center justify-center bg-gray-900 text-white py-3.5 px-6 rounded-lg font-semibold hover:bg-gray-800 focus:ring-4 focus:ring-gray-300 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                                        <Button onClick={goToDatabaseStep} disabled={!siteName.trim() || !installToken.trim() || !chosenSite || checkingToken} pending={checkingToken} className="w-full">
                                             Next Step <FaArrowRight className="ml-2" aria-hidden="true" />
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
                             )}
@@ -378,7 +359,7 @@ export default function InstallPage() {
                                             { id: 'mysql', title: 'MySQL / MariaDB', desc: 'For MySQL 8.0+ or MariaDB. Needs a running server.' },
                                             { id: 'sqlite-legacy', title: 'SQLite (legacy / WASM)', desc: 'Only if the recommended SQLite cannot load on this server. Slower, keeps the whole database in memory, has no full-text search and cannot run a network of sites. You can move to the recommended engine later from Database migration.' }
                                         ] as { id: DbDriver; title: string; desc: string }[]).map(opt => (
-                                            <button key={opt.id} type="button" role="radio" aria-checked={dbDriver === opt.id}
+                                            <UnstyledButton key={opt.id} role="radio" aria-checked={dbDriver === opt.id}
                                                 aria-labelledby={`install-engine-${opt.id}`} aria-describedby={`install-engine-${opt.id}-desc`}
                                                 data-engine={opt.id} onClick={() => { setDbDriver(opt.id); if (opt.id === 'mysql') setDbPort('3306'); else if (opt.id === 'postgres') setDbPort('5432'); setDbTest({ status: 'idle', message: '' }); }}
                                                 className={`text-left p-4 rounded-lg border-2 transition-all ${dbDriver === opt.id ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-200' : 'border-gray-200 hover:border-gray-300 bg-white/40'}`}>
@@ -387,35 +368,29 @@ export default function InstallPage() {
                                                     {dbDriver === opt.id && <FaCheckCircle className="text-blue-600" aria-hidden="true" />}
                                                 </div>
                                                 <p id={`install-engine-${opt.id}-desc`} className="text-sm text-gray-500 mt-1">{opt.desc}</p>
-                                            </button>
+                                            </UnstyledButton>
                                         ))}
                                     </div>
 
                                     {needsConn && (
                                         <div className="space-y-4 rounded-lg border border-gray-200 bg-white/40 p-4 animate-in fade-in duration-300">
                                             <div className="grid grid-cols-2 gap-3">
-                                                <div className="group col-span-2 sm:col-span-1"><label htmlFor="install-db-host" className={labelCls}>Host</label><input id="install-db-host" className={inputCls} value={dbHost} onChange={e => { setDbHost(e.target.value); setDbTest({ status: 'idle', message: '' }); }} placeholder="localhost" /></div>
-                                                <div className="group col-span-2 sm:col-span-1"><label htmlFor="install-db-port" className={labelCls}>Port</label><input id="install-db-port" className={inputCls} value={dbPort} onChange={e => setDbPort(e.target.value)} placeholder={dbDriver === 'mysql' ? '3306' : '5432'} /></div>
-                                                <div className="group col-span-2"><label htmlFor="install-db-name" className={labelCls}>Database</label><input id="install-db-name" className={inputCls} value={dbName} onChange={e => { setDbName(e.target.value); setDbTest({ status: 'idle', message: '' }); }} placeholder="wordjs" /></div>
-                                                <div className="group col-span-2 sm:col-span-1"><label htmlFor="install-db-user" className={labelCls}>User</label><input id="install-db-user" className={inputCls} value={dbUser} onChange={e => { setDbUser(e.target.value); setDbTest({ status: 'idle', message: '' }); }} placeholder={dbDriver === 'mysql' ? 'root' : 'postgres'} /></div>
-                                                <div className="group col-span-2 sm:col-span-1"><label htmlFor="install-db-password" className={labelCls}>Password</label><input id="install-db-password" type="password" className={inputCls} value={dbPassword} onChange={e => setDbPassword(e.target.value)} /></div>
+                                                <Input id="install-db-host" size="md" label="Host" containerClassName="col-span-2 sm:col-span-1" value={dbHost} onChange={e => { setDbHost(e.target.value); setDbTest({ status: 'idle', message: '' }); }} placeholder="localhost" />
+                                                <Input id="install-db-port" size="md" label="Port" containerClassName="col-span-2 sm:col-span-1" value={dbPort} onChange={e => setDbPort(e.target.value)} placeholder={dbDriver === 'mysql' ? '3306' : '5432'} />
+                                                <Input id="install-db-name" size="md" label="Database" containerClassName="col-span-2" value={dbName} onChange={e => { setDbName(e.target.value); setDbTest({ status: 'idle', message: '' }); }} placeholder="wordjs" />
+                                                <Input id="install-db-user" size="md" label="User" containerClassName="col-span-2 sm:col-span-1" value={dbUser} onChange={e => { setDbUser(e.target.value); setDbTest({ status: 'idle', message: '' }); }} placeholder={dbDriver === 'mysql' ? 'root' : 'postgres'} />
+                                                <Input id="install-db-password" size="md" label="Password" containerClassName="col-span-2 sm:col-span-1" type="password" value={dbPassword} onChange={e => setDbPassword(e.target.value)} />
                                             </div>
-                                            <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={dbSsl} onChange={e => { setDbSsl(e.target.checked); resetDbTest(); }} /> Use SSL</label>
+                                            <Checkbox label="Use SSL" checked={dbSsl} onChange={e => { setDbSsl(e.target.checked); resetDbTest(); }} />
                                             {dbSsl && (
                                                 <div className="space-y-3 rounded-lg border border-gray-200 bg-white/60 p-3">
                                                     <p className="text-xs text-gray-500">The server&apos;s certificate is verified. A certificate from a public authority needs nothing more.</p>
-                                                    <div className="group">
-                                                        <label htmlFor="db-ssl-ca" className={labelCls}>CA certificate (PEM, optional)</label>
-                                                        <textarea id="db-ssl-ca" rows={4} spellCheck={false} disabled={dbSslSkipVerify}
-                                                            className={`${inputCls} font-mono text-xs`} value={dbSslCa}
-                                                            onChange={e => { setDbSslCa(e.target.value); resetDbTest(); }}
-                                                            placeholder={'-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----'} />
-                                                        <p className="mt-1 text-xs text-gray-500">For a private CA, a managed database&apos;s own CA or a self-signed server. Paste the certificate that signed the database server&apos;s certificate.</p>
-                                                    </div>
-                                                    <label className="flex items-start gap-2 text-sm text-gray-700">
-                                                        <input type="checkbox" className="mt-0.5" checked={dbSslSkipVerify} onChange={e => { setDbSslSkipVerify(e.target.checked); resetDbTest(); }} />
-                                                        <span>Skip certificate verification (not recommended)</span>
-                                                    </label>
+                                                    <Textarea id="db-ssl-ca" rows={4} spellCheck={false} disabled={dbSslSkipVerify}
+                                                        label="CA certificate (PEM, optional)" className="font-mono text-xs" value={dbSslCa}
+                                                        onChange={e => { setDbSslCa(e.target.value); resetDbTest(); }}
+                                                        placeholder={'-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----'}
+                                                        help="For a private CA, a managed database's own CA or a self-signed server. Paste the certificate that signed the database server's certificate." />
+                                                    <Checkbox label="Skip certificate verification (not recommended)" checked={dbSslSkipVerify} onChange={e => { setDbSslSkipVerify(e.target.checked); resetDbTest(); }} />
                                                     {dbSslSkipVerify && (
                                                         <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                                                             The connection is encrypted but the server is not authenticated: anyone on the network path could impersonate the database. Use this only on a network you trust, and prefer pasting the CA certificate above.
@@ -426,10 +401,9 @@ export default function InstallPage() {
                                             {/* On a phone the result goes under the button, full width: beside it, a long error
                                                 (SQL_ASCII, a refused login) was squeezed into a column a few words wide (QA S3R-09). */}
                                             <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3" data-install-test-row>
-                                                <button type="button" onClick={testConnection} disabled={!pgFilled || dbTest.status === 'testing'}
-                                                    className="shrink-0 px-4 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 disabled:opacity-50 text-sm">
+                                                <Button variant="secondary" size="md" onClick={testConnection} disabled={!pgFilled || dbTest.status === 'testing'} pending={dbTest.status === 'testing'} className="shrink-0">
                                                     {dbTest.status === 'testing' ? 'Testing…' : 'Test connection'}
-                                                </button>
+                                                </Button>
                                                 <div role="status" className="min-w-0 w-full sm:w-auto sm:flex-1 wrap-anywhere">
                                                     {dbTest.status === 'ok' && <span className="text-sm text-green-600 font-medium">✓ {dbTest.message}</span>}
                                                     {dbTest.status === 'fail' && <span className="text-sm text-red-600 font-medium">✕ {dbTest.message}</span>}
@@ -439,11 +413,10 @@ export default function InstallPage() {
                                     )}
 
                                     <div className="flex gap-4 pt-2">
-                                        <button type="button" onClick={() => setStep(1)} className="w-1/3 flex items-center justify-center bg-white text-gray-700 border border-gray-300 py-3.5 px-6 rounded-lg font-semibold hover:bg-gray-50 transition-all"><FaArrowLeft className="mr-2" aria-hidden="true" /> Back</button>
-                                        <button type="button" onClick={() => setStep(3)} disabled={!pgFilled}
-                                            className="w-2/3 flex items-center justify-center bg-gray-900 text-white py-3.5 px-6 rounded-lg font-semibold hover:bg-gray-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg">
+                                        <Button variant="secondary" onClick={() => setStep(1)} className="w-1/3"><FaArrowLeft className="mr-2" aria-hidden="true" /> Back</Button>
+                                        <Button onClick={() => setStep(3)} disabled={!pgFilled} className="w-2/3">
                                             Next Step <FaArrowRight className="ml-2" aria-hidden="true" />
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
                             )}
@@ -451,18 +424,11 @@ export default function InstallPage() {
                             {/* STEP 3 — ADMIN */}
                             {step === 3 && (
                                 <div className="space-y-5 animate-in fade-in slide-in-from-right-8 duration-500">
+                                    <Input id="install-admin-username" size="md" label="Username" type="text" required value={adminUser} onChange={(e) => setAdminUser(e.target.value)} />
+                                    <Input id="install-admin-email" size="md" label="Email Address" type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="you@example.com"
+                                        error={adminEmail.length > 0 && !emailValid ? "Enter a valid email address." : undefined} />
                                     <div className="group">
-                                        <label htmlFor="install-admin-username" className={labelCls}>Username</label>
-                                        <input id="install-admin-username" type="text" required className={inputCls} value={adminUser} onChange={(e) => setAdminUser(e.target.value)} />
-                                    </div>
-                                    <div className="group">
-                                        <label htmlFor="install-admin-email" className={labelCls}>Email Address</label>
-                                        <input id="install-admin-email" type="email" required className={inputCls} value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="you@example.com" />
-                                        {adminEmail.length > 0 && !emailValid && <p className="text-xs text-red-600 mt-1">Enter a valid email address.</p>}
-                                    </div>
-                                    <div className="group">
-                                        <label htmlFor="install-admin-password" className={labelCls}>Password</label>
-                                        <input id="install-admin-password" type="password" required className={inputCls} value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+                                        <Input id="install-admin-password" size="md" label="Password" type="password" required value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
                                         {adminPassword.length > 0 && (
                                             <div className="mt-2">
                                                 <div className="h-1.5 w-full bg-gray-200 rounded overflow-hidden">
@@ -472,28 +438,14 @@ export default function InstallPage() {
                                             </div>
                                         )}
                                     </div>
-                                    <div className="group">
-                                        <label htmlFor="install-admin-password-confirm" className={labelCls}>Confirm Password</label>
-                                        <input id="install-admin-password-confirm" type="password" required className={inputCls} value={adminPassword2} onChange={(e) => setAdminPassword2(e.target.value)} />
-                                        {adminPassword2.length > 0 && !pwMatch && <p className="text-xs text-red-600 mt-1">Passwords do not match.</p>}
-                                    </div>
+                                    <Input id="install-admin-password-confirm" size="md" label="Confirm Password" type="password" required value={adminPassword2} onChange={(e) => setAdminPassword2(e.target.value)}
+                                        error={adminPassword2.length > 0 && !pwMatch ? "Passwords do not match." : undefined} />
 
                                     <div className="flex gap-4 pt-4">
-                                        <button type="button" onClick={() => setStep(2)} disabled={loading} className="w-1/3 flex items-center justify-center bg-white text-gray-700 border border-gray-300 py-3.5 px-6 rounded-lg font-semibold hover:bg-gray-50 transition-all disabled:opacity-50"><FaArrowLeft className="mr-2" aria-hidden="true" /> Back</button>
-                                        <button type="submit" disabled={loading || !emailValid || !pwValid || !pwMatch}
-                                            className="w-2/3 flex items-center justify-center bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3.5 px-6 rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-700 focus:ring-4 focus:ring-blue-300 transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
-                                            {loading ? (
-                                                <span className="flex items-center">
-                                                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                    </svg>
-                                                    {stageMsg || 'Installing…'}
-                                                </span>
-                                            ) : (
-                                                <span className="flex items-center">Install WordJS <FaCheckCircle className="ml-2" aria-hidden="true" /></span>
-                                            )}
-                                        </button>
+                                        <Button variant="secondary" onClick={() => setStep(2)} disabled={loading} className="w-1/3"><FaArrowLeft className="mr-2" aria-hidden="true" /> Back</Button>
+                                        <Button type="submit" disabled={loading || !emailValid || !pwValid || !pwMatch} pending={loading} className="w-2/3">
+                                            {loading ? (stageMsg || 'Installing…') : (<>Install WordJS <FaCheckCircle className="ml-2" aria-hidden="true" /></>)}
+                                        </Button>
                                     </div>
                                 </div>
                             )}
