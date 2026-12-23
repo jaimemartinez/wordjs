@@ -161,7 +161,7 @@ async function checkDatabase(): Promise<HealthCheck[]> {
         const enc = await db.get('SHOW server_encoding').catch(() => null);
         const encoding = String((enc && enc.server_encoding) || '').toUpperCase();
         if (encoding && encoding !== 'UTF8') {
-            out.push(check('database.encoding', 'database', 'warn', 'notUtf8', 'Database encoding', `The PostgreSQL database uses ${encoding}, not UTF8: accented and non-Latin words cannot be found by search and case rules work byte by byte. Create a database with ENCODING 'UTF8' TEMPLATE template0 and move the site to it with Database migration.`, { encoding }, FIX.dbMigration));
+            out.push(check('database.encoding', 'database', 'warn', 'notUtf8', 'Database encoding', `The PostgreSQL database uses ${encoding}, not UTF8: accented and non-Latin words cannot be found by search and case rules work byte by byte. Create a database with ENCODING 'UTF8' TEMPLATE template0 and move the site to it with Database migration → "Move to another PostgreSQL database".`, { encoding }, FIX.dbMigration));
         }
     }
     if (driver === 'sqlite-native') {
