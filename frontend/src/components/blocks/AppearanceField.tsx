@@ -30,6 +30,7 @@ import { useEditorTr } from "@/lib/verso/useEditorTr";
 // existing import keeps working; the UI below imports the same single implementation.
 import { appearanceToStyle, SHADOWS, isSet, fmtResp } from "./blockShell";
 import type { Appearance, ResponsiveLook } from "./blockShell";
+import { UnstyledButton } from "@/components/ui";
 export { appearanceToStyle, SHADOWS, isSet };
 
 const HOVERS: { value: string; label: string }[] = [
@@ -71,7 +72,7 @@ const Segmented = ({ value, onChange, options }: any) => {
     return (
     <div className="flex gap-0.5 bg-[var(--ed-surface-container-high)] p-0.5 rounded border border-[var(--ed-outline-variant)]">
         {options.map((o: any) => (
-            <button
+            <UnstyledButton
                 key={o.value}
                 type="button"
                 onClick={() => onChange(o.value)}
@@ -87,7 +88,7 @@ const Segmented = ({ value, onChange, options }: any) => {
                 ) : (
                     tr(o.label)
                 )}
-            </button>
+            </UnstyledButton>
         ))}
     </div>
     );
@@ -106,8 +107,7 @@ const RespNum = ({ label, value, has, inherited, onChange, onClear, min = 0, max
             <div className="flex-1">
                 <Num value={value} onChange={onChange} min={min} max={max} step={step} suffix={suffix} />
             </div>
-            <button
-                type="button"
+            <UnstyledButton
                 onClick={onClear}
                 disabled={!has}
                 title={tr("Quitar el ajuste de este dispositivo (volver al heredado)")}
@@ -118,7 +118,7 @@ const RespNum = ({ label, value, has, inherited, onChange, onClear, min = 0, max
                 }`}
             >
                 <MSym name="undo" size={13} />
-            </button>
+            </UnstyledButton>
         </div>
         <p className="text-[10px] text-[var(--ed-outline)]">
             {has
@@ -181,14 +181,13 @@ export function AppearanceControl({
         // ESTILO. Purely a hook, no styles of its own.
         <div className="wjs-f-look border border-[var(--ed-outline-variant)] rounded-lg overflow-hidden bg-[var(--ed-surface-container-lowest,#fff)]">
             {touched && (
-                <button
-                    type="button"
+                <UnstyledButton
                     onClick={() => onChange({})}
                     className="w-full px-3 py-1.5 text-[10px] font-bold text-[var(--ed-outline)] hover:text-[var(--ed-error)] hover:bg-[var(--ed-error-container)] transition-colors border-b border-[var(--ed-outline-variant)] flex items-center justify-center gap-1.5"
                 >
                     <MSym name="undo" size={12} />
                     {tr("Restablecer apariencia")}
-                </button>
+                </UnstyledButton>
             )}
 
             {/* Breakpoint edit-buffer switcher (M3 segmented) — desktop is the base spec; tableta

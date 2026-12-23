@@ -4,6 +4,7 @@ import React from "react";
 import MSym from "../editor/MSym";
 import { postsApi, Post } from "@/lib/api";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { UnstyledButton } from "@/components/ui";
 
 /**
  * LinkField — a link picker for editor fields (and the inline-text link popover): a free URL input
@@ -97,7 +98,7 @@ export default function LinkField({ value, onChange, label }: { value: string; o
                     placeholder={tr("https://… o /pagina")}
                     spellCheck={false}
                 />
-                <button
+                <UnstyledButton
                     ref={buttonRef}
                     type="button"
                     title={tr("Buscar contenido del sitio")}
@@ -108,7 +109,7 @@ export default function LinkField({ value, onChange, label }: { value: string; o
                     className={`verso-icon-button min-w-10 px-2 rounded border inline-flex items-center justify-center transition-colors ${open ? "bg-[var(--ed-primary-solid)] border-[var(--ed-primary-solid)] text-white shadow-sm" : "bg-[var(--ed-surface-container-lowest)] border-[var(--ed-outline-variant)] text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)]"}`}
                 >
                     <MSym name="search" size={14} />
-                </button>
+                </UnstyledButton>
             </div>
             {open && (
                 <div id={popoverId} role="dialog" aria-label={tr("Buscar páginas y entradas")} className="absolute left-0 right-0 top-full mt-1.5 z-[var(--ed-z-popover)] rounded-xl bg-[var(--ed-surface-container-lowest)] shadow-lg border border-[var(--ed-outline-variant)] p-1.5">
@@ -127,7 +128,7 @@ export default function LinkField({ value, onChange, label }: { value: string; o
                             <div className="px-2 py-2 text-xs text-[var(--ed-outline)]">{tr("Sin resultados.")}</div>
                         )}
                         {results.map((r) => (
-                            <button
+                            <UnstyledButton
                                 key={`${r.type}-${r.id}`}
                                 type="button"
                                 onClick={() => {
@@ -145,7 +146,7 @@ export default function LinkField({ value, onChange, label }: { value: string; o
                                         style={{ fontFamily: "var(--ed-font-family-monospaced)" }}
                                     >/{r.slug}</span>
                                 </span>
-                            </button>
+                            </UnstyledButton>
                         ))}
                     </div>
                 </div>
