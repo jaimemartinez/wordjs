@@ -1191,8 +1191,46 @@ const PRESERVE_ON_UPGRADE = new Set([
     'backend/.env',
     '.env',
     'gateway/gateway-config.json',  // gateway TLS/secrets
+    'frontend/wordjs-config.json',  // a separate-mode frontend node's config (gateway address, purge secret)
+    'backend/certs',                // node certificates (mTLS with the gateway)
+    'gateway/certs',                // the cluster CA and the gateway's internal identity
+    'gateway/ssl',                  // the gateway's public certificates
+    'frontend/certs',               // a frontend node's certificates
     'wordjs-config.json',
 ]);
+
+// The config file each role keeps on its machine. A monolith has the backend's and the gateway's; a node of
+// a separate-mode cluster (`create-wordjs gateway` / `join`) has only the one of the role it plays.
+const ROLE_CONFIGS = {
+    backend: 'backend/wordjs-config.json',
+    gateway: 'gateway/gateway-config.json',
+    frontend: 'frontend/wordjs-config.json',
+};
+
+/**
+ * The roles this directory is set up to run, read from the config files present. Empty when none is there,
+ * which is not an install (an empty folder, or the wrong one).
+ */
+function installRoles(installDir) {
+    return Object.keys(ROLE_CONFIGS).filter((role) => fs.existsSync(path.join(installDir, ...ROLE_CONFIGS[role].split('/'))));
+}
+
+/**
+ * Whether the upgrade should seed gateway/gateway-config.json (ensureHttpsConfig). Only on a machine that
+ * runs a gateway: one that already has its config (then nothing is written), or a monolith, whose backend
+ * config does not point at a gateway on another machine. A separate-mode backend or frontend node never
+ * runs one, so a gateway config there would only mislead.
+ */
+function runsGateway(installDir, roles = installRoles(installDir)) {
+    if (roles.includes('gateway')) return true;
+    if (!roles.includes('backend')) return false;
+    try {
+        const cfg = JSON.parse(fs.readFileSync(path.join(installDir, 'backend', 'wordjs-config.json'), 'utf8'));
+        return !cfg.gatewayHost;
+    } catch {
+        return true; // unreadable: keep what a monolith gets
+    }
+}
 // Pure build outputs (no user data): removed before the copy so the new build fully REPLACES the old
 // one — a merge would leave orphaned chunks from the previous version behind.
 const CLEAN_REPLACE_ON_UPGRADE = ['frontend/.next', 'backend/dist', 'gateway/dist'];
@@ -1272,12 +1310,12 @@ function restoreInstallOwner(installDir, owner) {
 async function upgrade(opts) {
     const installDir = path.resolve(process.cwd(), opts.dir);
     const pkgPath = path.join(installDir, 'package.json');
-    const cfgPath = path.join(installDir, 'backend', 'wordjs-config.json');
-
-    // Verify this is a real, configured WordJS install (not an empty dir or the wrong folder).
-    if (!fs.existsSync(pkgPath) || !fs.existsSync(cfgPath)) {
+    // Verify this is a real, configured WordJS install (not an empty dir or the wrong folder). A monolith has
+    // backend/wordjs-config.json; each node of a separate-mode cluster has only its own role's config.
+    const roles = installRoles(installDir);
+    if (!fs.existsSync(pkgPath) || roles.length === 0) {
         fail(`"${opts.dir}" does not look like a WordJS install.`,
-            'Run this from your site directory (it must contain backend/wordjs-config.json), or pass the path: npx create-wordjs@latest upgrade <dir>.');
+            'Run this from your site directory (it must contain backend/wordjs-config.json, or on a separate-mode node gateway/gateway-config.json or frontend/wordjs-config.json), or pass the path: npx create-wordjs@latest upgrade <dir>.');
     }
     let curPkg = {};
     try { curPkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')); } catch { /* handled below */ }
@@ -1288,6 +1326,7 @@ async function upgrade(opts) {
 
     console.log('\n🚀 create-wordjs upgrade\n');
     console.log(`  Site: ${installDir}`);
+    console.log(`  Roles on this machine: ${roles.join(', ')}`);
     console.log(`  Current version: v${curVersion}`);
 
     // Fetch the target release into a temp dir and read its version.
@@ -1328,7 +1367,7 @@ async function upgrade(opts) {
         const backupDir = path.join(installDir, `.upgrade-backup-${stamp}`);
         try {
             fs.mkdirSync(backupDir, { recursive: true });
-            for (const rel of ['backend/wordjs-config.json', 'gateway/gateway-config.json', 'package.json']) {
+            for (const rel of [...Object.values(ROLE_CONFIGS), 'package.json']) {
                 const from = path.join(installDir, rel);
                 if (fs.existsSync(from)) {
                     const to = path.join(backupDir, rel.replace(/[/\\]/g, '__'));
@@ -1354,7 +1393,7 @@ async function upgrade(opts) {
         console.log('  Applying new code (preserving data, uploads, config and custom plugins)…');
         copyMerge(extractDir, installDir);
 
-        if (!opts.http) ensureHttpsConfig(installDir);
+        if (!opts.http && runsGateway(installDir, roles)) ensureHttpsConfig(installDir);
 
         // Re-sync dependencies (a new version may add/upgrade packages). Skippable for a code-only swap.
         if (opts.install) {
@@ -1375,10 +1414,18 @@ async function upgrade(opts) {
         console.log(`\n${line}`);
         console.log(`✅ Upgraded WordJS: v${curVersion} → v${newVersion}.`);
         console.log('');
-        console.log('   Your database, uploads and config were preserved. Restart the server to apply it —');
-        console.log('   database schema migrations run automatically on the next start:');
-        console.log('      • systemd:   sudo systemctl restart wordjs');
-        console.log(`      • otherwise: stop it, then  cd ${opts.dir === '.' ? installDir : opts.dir} && npm run start:mono`);
+        // A monolith runs the backend AND its gateway here; anything else is one node of a separate-mode cluster.
+        const node = !(roles.includes('backend') && runsGateway(installDir, roles));
+        if (node) {
+            console.log(`   This node's config and certificates were preserved. Restart its service (${roles.join(', ')}) the`);
+            console.log('   way it was started to apply it. Upgrade every node of the cluster to the same version,');
+            console.log('   the gateway first.');
+        } else {
+            console.log('   Your database, uploads and config were preserved. Restart the server to apply it —');
+            console.log('   database schema migrations run automatically on the next start:');
+            console.log('      • systemd:   sudo systemctl restart wordjs');
+            console.log(`      • otherwise: stop it, then  cd ${opts.dir === '.' ? installDir : opts.dir} && npm run start:mono`);
+        }
         console.log('');
         console.log('   Rollback: re-run with --version <old-tag> (your data stays intact).');
         if (opts.systemd) emitSystemd(installDir, opts);
@@ -1679,7 +1726,7 @@ module.exports = {
     pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, compareTags,
     RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, extractZip, normalizeSha256, parseChecksumFile, classifyZipSource, sha256File,
     parseArgs, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,
-    copyMerge, PRESERVE_ON_UPGRADE,
+    copyMerge, PRESERVE_ON_UPGRADE, ROLE_CONFIGS, installRoles, runsGateway,
     sysctlDropIn, serviceUserProblem, systemdPreflight, createSystemdStagingDir, LOW_PORT_ADVICE, HELP, installedFileMode,
     installDirOwner, restoreInstallOwner,
     installDependencies, classifyInstallFailure, installFailureAdvice, INCOMPLETE_MARKER,

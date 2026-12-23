@@ -6,6 +6,12 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Fixed
+- `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
+  nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.
+  It now recognises a node by its own role's config, keeps that config and the node's certificates, and no longer
+  writes a gateway config on a backend or frontend node.
+
 ## [2.12.0] - 2026-12-23
 
 ### Added
