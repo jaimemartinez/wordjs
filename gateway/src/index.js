@@ -200,6 +200,20 @@ try {
     logger.error(`[Gateway] Config Load Error: ${e.message}`);
 }
 
+// No port in gateway-config.json yet (before the install): the site config's gatewayPort, as the install and
+// the monolith use it (see listen-port.js).
+{
+    let siteConfig = null;
+    try {
+        const sitePath = path.resolve(__dirname, '../../backend/wordjs-config.json');
+        if (fs.existsSync(sitePath)) siteConfig = JSON.parse(fs.readFileSync(sitePath, 'utf8'));
+    } catch { /* unreadable: the gateway's own reading stands */ }
+    const listen = require('./listen-port').resolveListenPort(config, siteConfig);
+    if (listen.source === 'wordjs-config') {
+        configPort = listen.port;
+    }
+}
+
 const FINAL_PORT = configPort;
 const GATEWAY_SECRET = configSecret || 'secure-your-gateway-secret';
 if (!configSecret) {
@@ -324,6 +338,12 @@ function applyAcmeHttpListener() {
 }
 
 if (cluster.isPrimary) {
+    // A one-machine split install updated from Admin → Updates: restart onto the new code once it is in
+    // place (scripts/update-follow.js; only under scripts/start-split.js, which restarts this process).
+    try {
+        const follow = path.join(__dirname, '..', '..', 'scripts', 'update-follow.js');
+        if (fs.existsSync(follow)) require(follow).followUpdates({ root: path.join(__dirname, '..', '..'), name: 'gateway' });
+    } catch (e) { logger.warn(`[Gateway] could not follow panel updates: ${e && e.message}`); }
     const numCPUs = os.cpus().length;
     logger.info(`[Gateway] Starting on port ${FINAL_PORT}...`);
     logger.info(`[Gateway] ${runtimeSettings.trustProxyBootLine(TRUST_PROXY)}`);

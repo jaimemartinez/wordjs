@@ -23,7 +23,7 @@ The gateway (`:3000`, public) + backend (`:4000`) + frontend (`:3001`). The gate
 On one machine the frontend listens on **loopback only** (`127.0.0.1:3001`, registered with the gateway as such) and its server-side reads go to the gateway **over loopback** — never out through the public address and back in through a proxy in front. A routable `advertiseHost` in the frontend's config keeps it on every interface, `WORDJS_FRONTEND_BIND` names the address explicitly, and `internalApiUrl` / `INTERNAL_API_URL` still choose the SSR base. The backend's own port is `PORT` (environment), else `port` in `wordjs-config.json`, else `4000`; the install keeps the ports the config already names.
 
 - **Dev:** `npm run dev`
-- **Prod:** `npm start`
+- **Prod:** `npm start` (`scripts/start-split.js`: one supervisor for the three, `[GATEWAY]` / `[BACKEND]` / `[FRONTEND]` output; each one is started again when it asks for a restart, a crashed gateway comes back with a backoff, and any other process ending for good stops all three)
 
 ### Monolith (1 process, 1 port `:3000` — what `npx create-wordjs` starts)
 
@@ -293,7 +293,8 @@ panel first, and a command or a config edit only as the second way. The screens 
 
 What still needs a terminal, and why: the first install and the systemd unit (`create-wordjs`, before
 there is a panel), creating a separate-mode cluster and the very first backend's join token, running
-`node-join` on a new machine, upgrading split or separate mode (each machine), and the environment-only
+`node-join` on a new machine, upgrading separate mode (each machine) or a split install not started by the root
+`npm start`, and the environment-only
 security gates (`WORDJS_AI_ALLOW_PRIVATE_PROVIDER`, `WORDJS_ACCOUNT_MAIL_ALLOW_PRIVATE_RELAY`, `WORDJS_IMPORT_ALLOW_PRIVATE_SOURCE`).
 
 ### Restarting by itself (exit code 75)
@@ -819,10 +820,12 @@ Beyond `ci.yml`, a separate **`.github/workflows/codeql.yml`** runs **CodeQL SAS
 with a click (the password, and a two-factor code when the account has two-factor authentication): a backup, the `create-wordjs upgrade` below with
 `--version <tag>` — run from the copy of the CLI the installed release ships (`packages/create-wordjs/index.js`, by the
 server's own Node binary, with no shell), never a package fetched from the registry at update time — an automatic restart, and the previous version put back if the update fails or the new
-version does not start (`backend/data/update-state.json`, read by the monolith's supervisor). It is offered
-on a release install running as the monolith under its supervisor, whose files the service account can
-write (the `--systemd` layout). A release that publishes no checksum for its bundle is listed with a notice and
-not installed (`409 update_unverified_release`). In a container, a git checkout, split or separate mode, or when the code
+version does not start (`backend/data/update-state.json`, read by the monolith's supervisor and by
+`backend/server.js`). It is offered on a release install whose files the service account can write, running
+as the monolith under its supervisor (the `--systemd` layout) or as the one-machine split of the root
+`npm start` (`scripts/start-split.js`: the gateway and the frontend restart onto the new code by themselves
+once the backend records the update, `scripts/update-follow.js`). A release that publishes no checksum for its bundle is listed with a notice and
+not installed (`409 update_unverified_release`). In a container, a git checkout, separate mode or a split install started another way, or when the code
 belongs to another account, the screen says so and gives the command below instead. A container is
 recognised by `/.dockerenv` (Docker), `/run/.containerenv` (podman), `WORDJS_DOCKER=1` (set by the image and
 the Helm chart) or, on Kubernetes, the `KUBERNETES_SERVICE_HOST` every pod gets (containerd and CRI-O write no

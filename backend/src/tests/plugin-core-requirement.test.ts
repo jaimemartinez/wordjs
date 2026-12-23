@@ -109,7 +109,7 @@ after(async () => {
 describe('core requirement (unit)', () => {
     it('compatibility, minimum, no requirement, unknown version, malformed range', () => {
         const c = coreRequirement.coreCompatibility;
-        assert.deepStrictEqual(c({ requires: { wordjs: '>=2.10.0' } }, '2.9.0'), { compatible: false, requires: '>=2.10.0', minimum: '2.10.0', current: '2.9.0' });
+        assert.deepStrictEqual(c({ requires: { wordjs: '>=2.10.0' } }, '2.9.0'), { compatible: false, requires: '>=2.10.0', minimum: '2.10.0', current: '2.9.0', tooNew: false });
         assert.strictEqual(c({ requires: { wordjs: '>=2.10.0' } }, '2.10.0').compatible, true);
         assert.strictEqual(c({ requires: { wordjs: '>=2.10.0' } }, '2.11.0-beta.1').compatible, true, 'a pre-release of a newer core counts');
         assert.strictEqual(c({ requires: { wordjs: '^2.10.0' } }, '3.0.0').compatible, false);
@@ -119,6 +119,22 @@ describe('core requirement (unit)', () => {
         assert.deepStrictEqual(coreRequirement.validateManifestRequires({ php: '>=8' }).length, 1);
         assert.deepStrictEqual(coreRequirement.validateManifestRequires({ wordjs: '>=2.10.0' }), []);
         assert.deepStrictEqual(coreRequirement.validateManifestRequires(undefined), []);
+    });
+
+    it('above a range with an upper bound: "too new", and the refusal does not send the admin to Updates (QA M3-28)', () => {
+        const c = coreRequirement.coreCompatibility;
+        assert.strictEqual(c({ requires: { wordjs: '^2.10.0' } }, '3.0.0').tooNew, true);
+        assert.strictEqual(c({ requires: { wordjs: '>=2.0.0 <2.5.0' } }, '2.11.0').tooNew, true);
+        assert.strictEqual(c({ requires: { wordjs: '>=2.0.0 <2.5.0' } }, '1.9.0').tooNew, false, 'below the range is still too old');
+        assert.strictEqual(c({ requires: { wordjs: '>=2.0.0 <2.5.0' } }, '2.4.0').tooNew, false);
+        assert.throws(() => coreRequirement.assertCoreCompatible({ requires: { wordjs: '>=2.0.0 <2.5.0' } }, 'probe', '2.11.0'), (e: any) => {
+            assert.strictEqual(e.status, 409);
+            assert.strictEqual(e.body.code, 'core_version_too_new');
+            assert.match(e.message, /supports WordJS >=2\.0\.0 <2\.5\.0 only; this site runs WordJS 2\.11\.0, which is newer/);
+            assert.doesNotMatch(e.message, /or later|Update WordJS/);
+            return true;
+        });
+        assert.throws(() => coreRequirement.assertCoreCompatible({ requires: { wordjs: '>=2.10.0' } }, 'probe', '2.9.0'), (e: any) => e.body.code === 'core_version_too_old' && /2\.10\.0 or later/.test(e.message));
     });
 });
 

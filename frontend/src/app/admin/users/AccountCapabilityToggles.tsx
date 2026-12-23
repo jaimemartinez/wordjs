@@ -53,8 +53,8 @@ export function AccountCapabilityList({ declared, value, onChange, legend }: {
                 return (
                     <div key={d.slug} className="flex items-center justify-between gap-4 p-4 bg-gray-50/50 rounded-2xl border-2 border-gray-100">
                         <div className="min-w-0">
-                            <label htmlFor={id} className="block text-sm font-bold text-gray-900">{d.name}</label>
-                            {d.description && <p className="text-[11px] text-gray-600 mt-1 leading-relaxed">{d.description}</p>}
+                            <label id={`${id}-label`} htmlFor={id} className="block text-sm font-bold text-gray-900">{d.name}</label>
+                            {d.description && <p id={`${id}-help`} className="text-[11px] text-gray-600 mt-1 leading-relaxed">{d.description}</p>}
                         </div>
                         <button
                             id={id}
@@ -62,6 +62,10 @@ export function AccountCapabilityList({ declared, value, onChange, legend }: {
                             role="switch"
                             aria-checked={on}
                             data-account-capability={d.slug}
+                            // A <label for> alone is not read as the name of a role=switch button by every
+                            // screen reader (QA M1-33): name and describe it explicitly.
+                            aria-labelledby={`${id}-label`}
+                            aria-describedby={d.description ? `${id}-help` : undefined}
                             onClick={() => onChange({ ...current, [d.slug]: !on })}
                             className={`w-12 h-6 shrink-0 rounded-full transition-all relative ${on ? "bg-blue-600 shadow-inner" : "bg-gray-300"}`}
                         >

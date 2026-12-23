@@ -42,3 +42,17 @@ describe("a plugin's role on the Roles screen", () => {
         expect(html).not.toMatch(/<(form|input|textarea|select)\b/);
     });
 });
+
+describe("the roles list works with a keyboard", () => {
+    // The page loads its roles in an effect, so a static render has no cards: the source is pinned.
+    const src = require("fs").readFileSync(require("path").join(__dirname, "..", "page.tsx"), "utf8") as string;
+
+    it("each role opens from a real button, not from a clickable div", () => {
+        expect(src).not.toMatch(/<div\s+key=\{slug\}\s+onClick=/);
+        expect(src).toMatch(/<UnstyledButton[\s\S]{0,200}onClick=\{\(\) => handleEdit\(slug, role\)\}/);
+    });
+
+    it("the delete button is named for the role it deletes", () => {
+        expect(src).toMatch(/aria-label=\{`\$\{t\('roles\.deleteRole'\)\}: \$\{role\.name\}`\}/);
+    });
+});
