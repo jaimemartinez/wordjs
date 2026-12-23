@@ -1,7 +1,7 @@
 "use client";
 
 import React, { forwardRef, useState } from "react";
-import { Field, useFieldA11y, useKitText, useNameCheck, type FieldProps } from "./Field";
+import { EDITOR_CONTROL_CLASS, EDITOR_CONTROL_ERROR_CLASS, Field, useFieldA11y, useKitText, useNameCheck, type ControlTone, type FieldProps } from "./Field";
 
 type InputSize = "sm" | "md" | "lg";
 
@@ -13,6 +13,8 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
     /** A password field gets an eye button that shows / hides what was typed. */
     revealable?: boolean;
     size?: InputSize;
+    /** The look (see ControlTone). `size` is the admin tone's; `icon` is shown only there. */
+    tone?: ControlTone;
     /** Class names of the wrapper (the input's own go in className). */
     containerClassName?: string;
 }
@@ -33,11 +35,11 @@ export const INPUT_ERROR_CLASS = "border-red-300 focus:border-red-500 focus:ring
  * field contract (components/ui/Field): label, help, error, required.
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-    { label, help, error, required, icon, trailing, revealable, size = "lg", className = "", containerClassName = "", id, type = "text", ...props },
+    { label, help, error, required, icon, trailing, revealable, size = "lg", tone = "admin", className = "", containerClassName = "", id, type = "text", ...props },
     ref,
 ) {
     const { controlId, helpId, errorId, aria } = useFieldA11y({ id, help, error, required }, props["aria-describedby"]);
-    useNameCheck("Input", !!label || !!props["aria-label"] || !!props["aria-labelledby"]);
+    useNameCheck("Input", !!label || !!props["aria-label"] || !!props["aria-labelledby"], controlId);
     const [shown, setShown] = useState(false);
     const t = useKitText();
     const canReveal = revealable && type === "password";
@@ -53,6 +55,25 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         </button>
     ) : null;
     const right = reveal || trailing;
+    if (tone !== "admin") {
+        const look = tone === "editor" ? `${EDITOR_CONTROL_CLASS} ${error ? EDITOR_CONTROL_ERROR_CLASS : ""} ` : "";
+        const control = (
+            <input
+                ref={ref}
+                id={controlId}
+                type={canReveal && shown ? "text" : type}
+                required={required}
+                {...props}
+                {...aria}
+                className={`${look}${className}`.trim()}
+            />
+        );
+        return (
+            <Field tone={tone} label={label} help={help} error={error} required={required} controlId={controlId} helpId={helpId} errorId={errorId} className={containerClassName}>
+                {right ? <div className="flex items-center gap-1">{control}{right}</div> : control}
+            </Field>
+        );
+    }
     return (
         <Field label={label} help={help} error={error} required={required} controlId={controlId} helpId={helpId} errorId={errorId} className={containerClassName}>
             <div className="relative">

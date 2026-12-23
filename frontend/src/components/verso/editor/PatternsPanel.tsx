@@ -25,7 +25,7 @@ import { trStr } from "@/lib/editorI18n";
 import type { EditorHandle } from "@/lib/verso/store";
 import type { BlockRegistry } from "@/lib/verso/registry";
 import type { VersoItem } from "@/lib/verso/types";
-import { UnstyledButton } from "@/components/ui";
+import { Input, UnstyledButton } from "@/components/ui";
 import {
     PATTERNS,
     buildVersoPatternItems,
@@ -134,11 +134,12 @@ export default function PatternsPanel({ handle, registry }: VersoPatternsPanelPr
                     </span>
                 </div>
                 <div className="flex gap-1.5">
-                    <input
+                    <Input tone="bare"
                         value={newPatternName}
                         onChange={(e) => setNewPatternName(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") handleSavePattern(); }}
                         placeholder={trStr("Nombre (ej. Landing base)", language)}
+                        aria-label={trStr("Guardar como plantilla", language)}
                         className="flex-1 min-w-0 px-2.5 py-2 rounded-md bg-[var(--ed-surface-container-lowest)] border border-[var(--ed-outline-variant)] text-[12px] text-[var(--ed-on-surface)] placeholder:text-[var(--ed-outline)] focus:outline-none focus:ring-1 focus:ring-[var(--ed-primary)] focus:border-[var(--ed-primary)]"
                     />
                     <UnstyledButton

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AccordionItem, ControlGroup, Input, Select, ColorPicker } from "./CSSControls";
+import { AccordionItem, ControlGroup, ControlLabelContext, Input, Select, ColorPicker } from "./CSSControls";
 import MSym from "../editor/MSym";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
 
@@ -30,7 +30,7 @@ import { useEditorTr } from "@/lib/verso/useEditorTr";
 // existing import keeps working; the UI below imports the same single implementation.
 import { appearanceToStyle, SHADOWS, isSet, fmtResp } from "./blockShell";
 import type { Appearance, ResponsiveLook } from "./blockShell";
-import { UnstyledButton } from "@/components/ui";
+import { Checkbox, Input as KitInput, UnstyledButton } from "@/components/ui";
 export { appearanceToStyle, SHADOWS, isSet };
 
 const HOVERS: { value: string; label: string }[] = [
@@ -49,10 +49,14 @@ export type { Appearance, ResponsiveLook };
 // Properties-panel control
 // ─────────────────────────────────────────────────────────────────────────
 
-const Num = ({ value, onChange, min = 0, max = 100, step = 1, suffix = "px" }: any) => (
+const Num = ({ value, onChange, min = 0, max = 100, step = 1, suffix = "px" }: any) => {
+    // Named by the group it sits in, like CSSControls' own fields.
+    const groupLabel = React.useContext(ControlLabelContext);
+    return (
     <div className="flex items-center gap-2">
-        <input
+        <KitInput tone="bare"
             type="range"
+            aria-label={groupLabel}
             min={min}
             max={max}
             step={step}
@@ -65,7 +69,8 @@ const Num = ({ value, onChange, min = 0, max = 100, step = 1, suffix = "px" }: a
             {suffix}
         </span>
     </div>
-);
+    );
+};
 
 const Segmented = ({ value, onChange, options }: any) => {
     const { tr } = useEditorTr();
@@ -240,8 +245,7 @@ export function AppearanceControl({
                             <Num value={a.gradAngle ?? 135} onChange={(v: number) => set({ gradAngle: v })} max={360} suffix="°" />
                         </ControlGroup>
                         <label className="flex items-center gap-2 text-[11px] text-[var(--ed-on-surface-variant)] cursor-pointer">
-                            <input
-                                type="checkbox"
+                            <Checkbox tone="bare"
                                 checked={!!a.gradAnimate}
                                 onChange={(e) => set({ gradAnimate: e.target.checked })}
                                 className="accent-[#1f108e]"
@@ -281,8 +285,7 @@ export function AppearanceControl({
                             />
                         </ControlGroup>
                         <label className="flex items-center gap-2 text-[11px] text-[var(--ed-on-surface-variant)] cursor-pointer">
-                            <input
-                                type="checkbox"
+                            <Checkbox tone="bare"
                                 checked={!!a.bgFixed}
                                 onChange={(e) => set({ bgFixed: e.target.checked })}
                                 className="accent-[#1f108e]"

@@ -35,7 +35,7 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useModal } from "@/contexts/ModalContext";
 import { trStr } from "@/lib/editorI18n";
 import MSym from "./MSym";
-import { UnstyledButton } from "@/components/ui";
+import { Textarea, UnstyledButton } from "@/components/ui";
 
 const META_KEY = "_wjs_review_comments";
 const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -395,7 +395,8 @@ export default function ReviewComments({ postId, isOpen, onClose }: ReviewCommen
 
             {/* Composer */}
             <div className="border-t border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-low)] p-3 shrink-0">
-                <textarea
+                <Textarea
+                    tone="bare"
                     ref={composerRef}
                     value={text}
                     onChange={(e) => setText(e.target.value)}

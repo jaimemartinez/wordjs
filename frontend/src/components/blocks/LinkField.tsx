@@ -4,7 +4,7 @@ import React from "react";
 import MSym from "../editor/MSym";
 import { postsApi, Post } from "@/lib/api";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
-import { UnstyledButton } from "@/components/ui";
+import { Input, UnstyledButton } from "@/components/ui";
 
 /**
  * LinkField — a link picker for editor fields (and the inline-text link popover): a free URL input
@@ -88,7 +88,7 @@ export default function LinkField({ value, onChange, label }: { value: string; o
         <div ref={ref} className="relative">
             {label && <label htmlFor={inputId} className="block text-[11px] font-medium text-[var(--ed-on-surface-variant)] mb-1">{label}</label>}
             <div className="flex gap-1.5">
-                <input
+                <Input tone="bare"
                     id={inputId}
                     aria-label={label ? undefined : "URL"}
                     inputMode="url"
@@ -113,7 +113,7 @@ export default function LinkField({ value, onChange, label }: { value: string; o
             </div>
             {open && (
                 <div id={popoverId} role="dialog" aria-label={tr("Buscar páginas y entradas")} className="absolute left-0 right-0 top-full mt-1.5 z-[var(--ed-z-popover)] rounded-xl bg-[var(--ed-surface-container-lowest)] shadow-lg border border-[var(--ed-outline-variant)] p-1.5">
-                    <input
+                    <Input tone="bare"
                         autoFocus
                         type="search"
                         aria-label={tr("Buscar páginas y entradas")}

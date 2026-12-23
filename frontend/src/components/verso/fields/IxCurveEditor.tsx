@@ -30,6 +30,7 @@
  */
 import React, { useId, useRef, useState } from "react";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { Input } from "@/components/ui";
 
 /** Los cuatro números de un `cubic-bezier`: [x1, y1, x2, y2]. */
 export type IxBez = [number, number, number, number];
@@ -111,7 +112,7 @@ function BezNumber({ id, label, value, min, max, onCommit }: BezNumberProps) {
       <label htmlFor={id} className="mb-0.5 block text-[10px] font-medium opacity-70">
         {label}
       </label>
-      <input
+      <Input tone="bare"
         id={id}
         type="number"
         step={0.01}

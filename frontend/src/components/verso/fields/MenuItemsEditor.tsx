@@ -36,7 +36,7 @@ import type { VersoEditorState } from "@/lib/verso/types";
 import { useStoreSlice } from "../render/context";
 import { useVersoPanelHandle } from "./versoPanelHandleContext";
 import { refreshMenuCatalog } from "./MenuSourceControls";
-import { UnstyledButton } from "@/components/ui";
+import { Input, NativeSelect, UnstyledButton } from "@/components/ui";
 import {
     indentMenuItem,
     moveMenuItem,
@@ -51,8 +51,6 @@ import {
 
 /* Mismos tokens --ed-* que el resto de controles del panel. */
 const LABEL_CLS = "block text-xs font-medium text-[var(--ed-on-surface-variant)] mb-1";
-const INPUT_CLS =
-    "w-full rounded border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-high)] px-2 py-1.5 text-sm text-[var(--ed-on-surface)]";
 const BTN_CLS =
     "rounded border border-[var(--ed-outline-variant)] px-1.5 py-0.5 text-xs text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] disabled:opacity-40";
 const NOTICE_CLS =
@@ -188,30 +186,19 @@ function ItemForm({ draft, setDraft, onSubmit, onCancel, submitLabel, busy }: {
     busy: boolean;
 }) {
     const { tr } = useEditorTr();
-    const titleId = React.useId();
-    const urlId = React.useId();
-    const targetId = React.useId();
     return (
         <div className="mt-2 rounded border border-[var(--ed-outline-variant)] p-2 space-y-2">
-            <div>
-                <label htmlFor={titleId} className={LABEL_CLS}>{tr("Título")}</label>
-                <input id={titleId} type="text" className={INPUT_CLS} value={draft.title}
-                    onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            </div>
-            <div>
-                <label htmlFor={urlId} className={LABEL_CLS}>URL</label>
-                <input id={urlId} type="text" className={INPUT_CLS} value={draft.url}
-                    placeholder={tr("/pagina o https://…")}
-                    onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
-            </div>
-            <div>
-                <label htmlFor={targetId} className={LABEL_CLS}>{tr("Abrir en")}</label>
-                <select id={targetId} className={INPUT_CLS} value={draft.target}
-                    onChange={(e) => setDraft({ ...draft, target: e.target.value === "_blank" ? "_blank" : "_self" })}>
-                    <option value="_self">{tr("Misma pestaña")}</option>
-                    <option value="_blank">{tr("Pestaña nueva")}</option>
-                </select>
-            </div>
+            <Input tone="editor" label={tr("Título")} type="text" value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <Input tone="editor" label="URL" type="text" value={draft.url}
+                placeholder={tr("/pagina o https://…")}
+                onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
+            <NativeSelect label={tr("Abrir en")} value={draft.target}
+                onChange={(v) => setDraft({ ...draft, target: v === "_blank" ? "_blank" : "_self" })}
+                options={[
+                    { value: "_self", label: tr("Misma pestaña") },
+                    { value: "_blank", label: tr("Pestaña nueva") },
+                ]} />
             <div className="flex gap-1">
                 <UnstyledButton className={`${BTN_CLS} flex-1`} disabled={busy || !draft.title.trim()}
                     onClick={onSubmit}>

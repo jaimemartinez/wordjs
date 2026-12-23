@@ -1,25 +1,4 @@
 {
-  "app/admin/themes/customize/page.tsx": 1,
-  "components/blocks/AnimationField.tsx": 4,
-  "components/blocks/AppearanceField.tsx": 3,
-  "components/blocks/CSSControls.tsx": 4,
-  "components/blocks/LinkField.tsx": 2,
   "components/blocks/SymbolBlock.tsx": 1,
-  "components/ConfirmationModal.tsx": 3,
-  "components/editor/ReviewComments.tsx": 1,
-  "components/MediaLibrarySelector.tsx": 2,
-  "components/verso/editor/BlockPalette.tsx": 1,
-  "components/verso/editor/IxDockParts.tsx": 1,
-  "components/verso/editor/PatternsPanel.tsx": 1,
-  "components/verso/editor/VersoCommandPalette.tsx": 1,
-  "components/verso/editor/VersoEditor.tsx": 1,
-  "components/verso/fields/InteractionsControl.tsx": 9,
-  "components/verso/fields/IxCurveEditor.tsx": 1,
-  "components/verso/fields/IxScrubberControl.tsx": 4,
-  "components/verso/fields/MenuItemsEditor.tsx": 3,
-  "components/verso/fields/MenuSourceControls.tsx": 4,
-  "components/verso/fields/TagsFieldEditor.tsx": 2,
-  "components/verso/fields/VersoFieldControl.tsx": 6,
-  "components/verso/inline/VersoBubbleMenu.tsx": 2,
-  "components/versoConfig.tsx": 9
+  "components/ConfirmationModal.tsx": 3
 }

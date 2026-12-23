@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-    Button, ButtonLink, Checkbox, ColorInput, IconButton, Input, Radio, RadioGroup, SegmentedControl, Select, Slider, Switch,
+    Button, ButtonLink, Checkbox, ColorInput, IconButton, Input, NativeSelect, Radio, RadioGroup, SegmentedControl, Select, Slider, Switch,
     Tabs, Textarea, UnstyledButton,
 } from "..";
 import ModernSelect from "../../ModernSelect";
@@ -188,5 +188,35 @@ describe("ModernSelect is a shim over the one Select", () => {
         expect(el.type).toBe(Select);
         el.props.onChange("draft");
         expect(spy).toHaveBeenCalledWith(expect.objectContaining({ target: { value: "draft" } }));
+    });
+});
+
+describe("the editor and bare tones: the same wiring, the Verso editor's look or the caller's own", () => {
+    it("editor: label, help and error are wired and use the editor's palette, not the admin's", () => {
+        const m = html(<Input tone="editor" id="t" label="Title" help="Help" error="Bad" value="" onChange={() => {}} />);
+        expect(m).toContain('<label for="t"');
+        expect(attr(m, "input", "aria-describedby")).toBe("t-help t-error");
+        expect(attr(m, "input", "aria-invalid")).toBe("true");
+        expect(attr(m, "input", "class")).toContain("--ed-surface-container-high");
+        expect(m).not.toMatch(/gray-|blue-/);
+    });
+
+    it("bare: with nothing to wire the control renders alone, with only the caller's classes", () => {
+        expect(html(<Input tone="bare" id="q" aria-label="Search" className="flex-1" value="" onChange={() => {}} />)).toMatch(/^<input [^>]*class="flex-1"[^>]*>$/);
+        expect(html(<Textarea tone="bare" id="c" aria-label="Comment" className="p-2" value="" onChange={() => {}} />)).toMatch(/^<textarea [^>]*class="p-2"[^>]*><\/textarea>$/);
+        expect(html(<Checkbox tone="bare" id="b" aria-label="Pick" checked onChange={() => {}} />)).toMatch(/^<input [^>]*>$/);
+    });
+
+    it("editor Checkbox: the label wraps the box", () => {
+        const m = html(<Checkbox tone="editor" id="b" label="Loop" containerClassName="mb-3" checked={false} onChange={() => {}} />);
+        expect(m).toMatch(/^<label class="[^"]*mb-3"><input [^>]*>Loop<\/label>$/);
+    });
+
+    it("NativeSelect: consecutive options of one group share an optgroup, ungrouped ones stay outside", () => {
+        const m = html(<NativeSelect id="s" label="Font" value="b" onChange={() => {}} options={[
+            { value: "a", label: "A" }, { value: "b", label: "B", group: "Sans" }, { value: "c", label: "C", group: "Sans" }, { value: "d", label: "D", disabled: true },
+        ]} />);
+        expect(m).toContain('<label for="s"');
+        expect(m).toContain('<option value="a">A</option><optgroup label="Sans"><option value="b" selected="">B</option><option value="c">C</option></optgroup><option value="d" disabled="">D</option>');
     });
 });

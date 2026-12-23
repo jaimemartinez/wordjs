@@ -29,7 +29,7 @@ import { getBlockItems, BLOCK_META } from "@/lib/blockCatalog";
 import type { BlockRegistry } from "@/lib/verso/registry";
 import { useRegistryVersion } from "@/lib/verso/useRegistryVersion";
 import { paletteRowOrder, type PaletteAction } from "./paletteActions";
-import { UnstyledButton } from "@/components/ui";
+import { Input, UnstyledButton } from "@/components/ui";
 
 // Versión real de la app (root package.json, inlined por next.config.ts). ASSET_VERSION es un
 // sello de cache-busting, NO el número de release — el mismo aviso que el legacy.
@@ -224,7 +224,7 @@ function PaletteDialog({
                 {/* Search — combobox: el foco vive aquí, la fila activa via aria-activedescendant */}
                 <div className="flex items-center gap-3 px-4 sm:px-5 py-4 border-b border-[var(--ed-outline-variant)]">
                     <MSym name="search" size={18} className="text-[var(--ed-primary)]" />
-                    <input
+                    <Input tone="bare"
                         ref={inputRef}
                         role="combobox"
                         aria-expanded={total > 0}

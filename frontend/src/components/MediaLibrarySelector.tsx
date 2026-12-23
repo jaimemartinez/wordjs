@@ -6,7 +6,7 @@ import { mediaApi, MediaItem, MediaListOptions, type MediaFolder } from "@/lib/a
 import { flattenFolders, folderQuery, indentedLabel, type FolderSelection } from "@/lib/mediaFolders";
 import { useI18n } from "@/contexts/I18nContext";
 import MSym from "./editor/MSym";
-import { UnstyledButton } from "@/components/ui";
+import { Input, NativeSelect, UnstyledButton } from "@/components/ui";
 
 /* -------------------------------------------------------------------------------------------------
  * Shared media-library logic
@@ -230,7 +230,7 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
             {/* Toolbar */}
             <div className="p-3 sm:p-4 border-b border-[var(--ed-outline-variant)] flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-[var(--ed-surface-container-low)]">
                 <label htmlFor="media-library-search" className="sr-only">{t('media.search')}</label>
-                <input
+                <Input tone="bare"
                     id="media-library-search"
                     type="text"
                     inputMode="search"
@@ -243,16 +243,18 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
                 {folders.length > 0 && (
                     <>
                         <label htmlFor="media-library-folder" className="sr-only">{t('media.folders.filter')}</label>
-                        <select
+                        <NativeSelect
+                            tone="bare"
                             id="media-library-folder"
                             value={folder === "all" ? "all" : String(folder)}
-                            onChange={(e) => { setFolder(e.target.value === "all" ? "all" : Number(e.target.value)); setPage(1); }}
+                            onChange={(v) => { setFolder(v === "all" ? "all" : Number(v)); setPage(1); }}
                             className="min-h-11 px-3 border border-[var(--ed-outline-variant)] rounded-xl text-sm w-full sm:max-w-xs bg-[var(--ed-surface-container-lowest)] text-[var(--ed-on-surface)]"
-                        >
-                            <option value="all">{t('media.folders.all')}</option>
-                            <option value="0">{t('media.folders.unfiled')}</option>
-                            {flattenFolders(folders).map((f) => <option key={f.id} value={f.id}>{indentedLabel(f)}</option>)}
-                        </select>
+                            options={[
+                                { value: "all", label: t('media.folders.all') },
+                                { value: "0", label: t('media.folders.unfiled') },
+                                ...flattenFolders(folders).map((f) => ({ value: String(f.id), label: indentedLabel(f) })),
+                            ]}
+                        />
                     </>
                 )}
                 <div className="flex items-center justify-between sm:justify-end gap-3">

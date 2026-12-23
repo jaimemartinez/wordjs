@@ -26,7 +26,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import type { ActiveStates } from "@/lib/verso/inline-engine";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
-import { UnstyledButton } from "@/components/ui";
+import { Checkbox, Input, UnstyledButton } from "@/components/ui";
 
 export interface BubbleSelectionState {
     /** Rect de la selección (coords de viewport del documento del iframe). */
@@ -204,7 +204,7 @@ const VersoBubbleMenu = React.forwardRef<VersoBubbleMenuHandle, VersoBubbleMenuP
                             onMouseDown={(e) => e.stopPropagation()}
                         >
                             <span className="flex items-center gap-1">
-                                <input
+                                <Input tone="bare"
                                     autoFocus
                                     type="text"
                                     value={url}
@@ -244,8 +244,7 @@ const VersoBubbleMenu = React.forwardRef<VersoBubbleMenuHandle, VersoBubbleMenuP
                             </span>
                             {/* D9: el toggle «nueva pestaña» del legacy entra en el contrato. */}
                             <label className="flex cursor-pointer items-center gap-1.5 px-0.5 text-[11px] text-gray-300">
-                                <input
-                                    type="checkbox"
+                                <Checkbox tone="bare"
                                     checked={newTab}
                                     onChange={(e) => setNewTab(e.target.checked)}
                                     className="h-3 w-3"

@@ -30,7 +30,7 @@ export type { AnimSpec };
 // Runtime (hook + replay event) lives in entranceAnimation.ts so the public AnimatedShell
 // island can use it without this module's editor UI. Re-exported for existing imports.
 import { useEntranceAnimation, ANIM_REPLAY_EVENT, replayAnimations } from "./entranceAnimation";
-import { UnstyledButton } from "@/components/ui";
+import { Input, NativeSelect, UnstyledButton } from "@/components/ui";
 export { useEntranceAnimation, ANIM_REPLAY_EVENT, replayAnimations };
 
 const EFFECTS: { value: NonNullable<AnimSpec["type"]>; label: string }[] = [
@@ -74,15 +74,14 @@ export function AnimationControl({ value, onChange }: { value: AnimSpec; onChang
     return (
         // wjs-f-anim — marker for the properties panel's AVANZADO tab filter (see editor-theme.css).
         <div className="wjs-f-anim">
-            <select
+            <NativeSelect
+                tone="bare"
+                aria-label={tr("Animación de entrada")}
                 value={anim.type || ""}
-                onChange={(e) => onChange({ ...anim, type: e.target.value as AnimSpec["type"] })}
+                onChange={(v) => onChange({ ...anim, type: v as AnimSpec["type"] })}
                 className="w-full px-2 py-1.5 bg-[var(--ed-surface-container-lowest,#fff)] border border-[var(--ed-outline-variant)] rounded text-[13px] text-[var(--ed-on-surface)] focus:outline-none focus:border-[var(--ed-primary)] focus:ring-1 focus:ring-[var(--ed-primary)]"
-            >
-                {EFFECTS.map((e) => (
-                    <option key={e.value} value={e.value}>{tr(e.label)}</option>
-                ))}
-            </select>
+                options={EFFECTS.map((e) => ({ value: e.value, label: tr(e.label) }))}
+            />
             {active && (
                 <>
                     <div className="flex gap-0.5 mt-2 bg-[var(--ed-surface-container-high)] p-0.5 rounded border border-[var(--ed-outline-variant)]">
@@ -106,15 +105,14 @@ export function AnimationControl({ value, onChange }: { value: AnimSpec; onChang
                     </div>
                     <div className="flex items-center gap-2 mt-2">
                         <label className="text-[11px] font-medium text-[var(--ed-on-surface-variant)] shrink-0">{tr("Retardo")}</label>
-                        <select
+                        <NativeSelect
+                            tone="bare"
+                            aria-label={tr("Retardo")}
                             value={String(anim.delay || 0)}
-                            onChange={(e) => onChange({ ...anim, delay: parseInt(e.target.value, 10) || 0 })}
+                            onChange={(v) => onChange({ ...anim, delay: parseInt(v, 10) || 0 })}
                             className="flex-1 px-2 py-1 bg-[var(--ed-surface-container-lowest,#fff)] border border-[var(--ed-outline-variant)] rounded text-xs text-[var(--ed-on-surface)] focus:outline-none focus:border-[var(--ed-primary)] focus:ring-1 focus:ring-[var(--ed-primary)]"
-                        >
-                            {DELAYS.map((d) => (
-                                <option key={d} value={d}>{d === 0 ? tr("Sin retardo") : `${d} ms`}</option>
-                            ))}
-                        </select>
+                            options={DELAYS.map((d) => ({ value: String(d), label: d === 0 ? tr("Sin retardo") : `${d} ms` }))}
+                        />
                     </div>
                     <p className="text-[10px] text-[var(--ed-outline)] mt-1.5">
                         {tr("Se reproduce al entrar en pantalla, tanto aquí en el editor como en el sitio publicado. Usa el botón")}{" "}
@@ -129,23 +127,23 @@ export function AnimationControl({ value, onChange }: { value: AnimSpec; onChang
                 <label className="block text-[11px] font-medium text-[var(--ed-on-surface-variant)] mb-1.5">
                     {tr("Al hacer scroll")}
                 </label>
-                <select
+                <NativeSelect
+                    tone="bare"
+                    aria-label={tr("Al hacer scroll")}
                     value={anim.scroll || ""}
-                    onChange={(e) => onChange({ ...anim, scroll: e.target.value as AnimSpec["scroll"] })}
+                    onChange={(v) => onChange({ ...anim, scroll: v as AnimSpec["scroll"] })}
                     className="w-full px-2 py-1.5 bg-[var(--ed-surface-container-lowest,#fff)] border border-[var(--ed-outline-variant)] rounded text-[13px] text-[var(--ed-on-surface)] focus:outline-none focus:border-[var(--ed-primary)] focus:ring-1 focus:ring-[var(--ed-primary)]"
-                >
-                    {SCROLL_EFFECTS.map((e) => (
-                        <option key={e.value} value={e.value}>{tr(e.label)}</option>
-                    ))}
-                </select>
+                    options={SCROLL_EFFECTS.map((e) => ({ value: e.value, label: tr(e.label) }))}
+                />
                 {scrollActive && (
                     <>
                         <div className="flex items-center gap-2 mt-2">
                             <label className="text-[11px] font-medium text-[var(--ed-on-surface-variant)] shrink-0">
                                 {tr("Intensidad")}
                             </label>
-                            <input
+                            <Input tone="bare"
                                 type="range"
+                                aria-label={tr("Intensidad")}
                                 min={10}
                                 max={100}
                                 step={10}

@@ -119,7 +119,7 @@ import { PATTERNS, insertVersoPattern } from "./patterns";
 import { runBackgroundSave, runManualSave, type OnSave } from "./saveFlow";
 import { toLocalInputValue, shouldShowPostDateField, SCHEDULED_STATUS } from "@/lib/editorSchedule";
 import { previewHref } from "@/lib/previewHref";
-import { UnstyledButton } from "@/components/ui";
+import { NativeSelect, UnstyledButton } from "@/components/ui";
 
 export interface VersoEditorProps {
     /** Documento inicial (la forma persistida `_puck_data`). Se lee UNA vez al montar. */
@@ -1262,16 +1262,18 @@ export default function VersoEditor({
                                     {onStatusChange && (
                                         <label className="flex flex-col gap-1 text-[12px] font-semibold text-[var(--ed-on-surface)]">
                                             {trStr("Estado de publicación", language)}
-                                            <select
+                                            <NativeSelect
+                                                tone="bare"
                                                 value={status}
-                                                onChange={(e) => onStatusChange(e.target.value)}
+                                                onChange={onStatusChange}
                                                 className="h-11 px-3 rounded-lg border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container)] text-[13px] font-normal text-[var(--ed-on-surface)]"
-                                            >
-                                                <option value="draft">{t("editor.status.draft")}</option>
-                                                <option value="publish">{t("editor.status.publish")}</option>
-                                                <option value="pending">{t("editor.status.pending")}</option>
-                                                {onScheduleDateChange && <option value="future">{t("editor.status.future")}</option>}
-                                            </select>
+                                                options={[
+                                                    { value: "draft", label: t("editor.status.draft") },
+                                                    { value: "publish", label: t("editor.status.publish") },
+                                                    { value: "pending", label: t("editor.status.pending") },
+                                                    ...(onScheduleDateChange ? [{ value: "future", label: t("editor.status.future") }] : []),
+                                                ]}
+                                            />
                                         </label>
                                     )}
                                     {onStatusChange && shouldShowPostDateField({ canSchedule: !!onScheduleDateChange, status, scheduleDate }) && (

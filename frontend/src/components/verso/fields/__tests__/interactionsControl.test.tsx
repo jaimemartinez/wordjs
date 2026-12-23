@@ -498,9 +498,9 @@ describe("InteractionsControl — evento a medida y suavizado del scrub", () => 
   });
 
   it("la conmutación es un checkbox y refleja el dato", () => {
-    expect(render(evento)).toMatch(/<input type="checkbox" checked=""\/>[^<]*Cada evento alterna/);
+    expect(render(evento)).toMatch(/<input id="[^"]+" type="checkbox" checked=""\/>[^<]*Cada evento alterna/);
     const sinToggle = { ...evento, trigger: { on: "event", name: "abrir-menu" } };
-    expect(render(sinToggle)).toMatch(/<input type="checkbox"\/>[^<]*Cada evento alterna/);
+    expect(render(sinToggle)).toMatch(/<input id="[^"]+" type="checkbox"\/>[^<]*Cada evento alterna/);
   });
 
   it("con `scrub` se ofrece el suavizado (P10), acotado y con su nota de honestidad", () => {
@@ -575,7 +575,7 @@ describe("InteractionsControl — trazo SVG y honestidad de «Las palabras»", (
 describe("InteractionsControl — el gemelo numérico del scrubber", () => {
   it("hay un input numérico 0-100 con nombre propio, sincronizado y deshabilitado hasta armar", () => {
     const html = render(defaultIxSpec());
-    const num = html.match(/<input type="number"[^>]*aria-label="Recorrido a mano \(%\)"[^>]*\/>/);
+    const num = html.match(/<input[^>]*type="number"[^>]*aria-label="Recorrido a mano \(%\)"[^>]*\/>/);
     expect(num).not.toBeNull();
     expect(num![0]).toContain('min="0"');
     expect(num![0]).toContain('max="100"');
