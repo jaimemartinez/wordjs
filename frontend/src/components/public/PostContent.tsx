@@ -14,6 +14,7 @@ import ContentRenderer from "@/components/content/ContentRenderer";
 import { publicUiStrings, membersGateStrings, notFoundStrings, postTermsStrings, protectedEntryStrings, commentStrings } from "@/lib/public/uiStrings";
 import PostTerms from "@/components/public/PostTerms";
 import { featuredImageSrc } from "@/lib/mediaUsage";
+import { buildSrcSet, type MediaSizes } from "@/lib/imageSrcset";
 import { mediaBaseFromSettings } from "@/lib/mediaDelivery";
 import MembersOnlyGate from "./MembersOnlyGate";
 import ProtectedEntryUnlock from "./ProtectedEntryUnlock";
@@ -122,6 +123,10 @@ export default function PostContent({ post, settings, category, showComments }: 
     const postHtmlClass = "wjs-post-body wjs-content prose prose-lg mx-auto p-[min(var(--wjs-card-pad,2rem),1rem)] sm:p-[var(--wjs-card-pad,2rem)] rounded-[var(--wjs-card-radius,1rem)] shadow-[var(--wjs-card-shadow,0_1px_3px_0_rgba(0,0,0,0.1),0_1px_2px_-1px_rgba(0,0,0,0.1))] bg-[var(--wjs-bg-surface,#ffffff)] border border-[var(--wjs-border-subtle,#e5e7eb)] overflow-x-auto [&_table]:block [&_table]:overflow-x-auto [&_pre]:overflow-x-auto";
 
     const featuredSrc = featuredImageSrc(post, mediaBaseFromSettings(settings));
+    // The sizes the upload wrote, offered to the browser instead of always the original (QA S1-R2-09).
+    const featuredSet = featuredSrc
+        ? buildSrcSet(featuredSrc, (post as { featuredMedia?: { mediaDetails?: MediaSizes } }).featuredMedia?.mediaDetails)
+        : {};
 
     return (
         <div className="w-full">
@@ -200,7 +205,7 @@ export default function PostContent({ post, settings, category, showComments }: 
                         {featuredSrc && !isLocked && (
                             <figure className="wjs-post-featured mb-2">
                                 {/* eslint-disable-next-line @next/next/no-img-element -- media library file, served as is (or from the media bucket) */}
-                                <img src={featuredSrc} alt="" decoding="async" className="w-full h-auto rounded-[var(--wjs-card-radius,1rem)]" />
+                                <img src={featuredSrc} srcSet={featuredSet.srcSet} sizes={featuredSet.srcSet ? featuredSet.sizes : undefined} alt="" decoding="async" className="w-full h-auto rounded-[var(--wjs-card-radius,1rem)]" />
                             </figure>
                         )}
                     </div>

@@ -402,8 +402,8 @@ export default function SettingsPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => setSettings({ ...settings, site_logo: "" })}
-                                                aria-label={t('settings.site.removeLogo')}
-                                                title={t('settings.site.removeLogo')}
+                                                aria-label={t('settings.remove.logo')}
+                                                title={t('settings.remove.logo')}
                                                 className="absolute top-2 right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center shadow-lg opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity transform hover:scale-110"
                                             >
                                                 <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
@@ -443,9 +443,11 @@ export default function SettingsPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => setSettings({ ...settings, site_icon: "" })}
+                                                aria-label={t('settings.remove.icon')}
+                                                title={t('settings.remove.icon')}
                                                 className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center shadow-lg opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity transform hover:scale-110"
                                             >
-                                                <i className="fa-solid fa-xmark text-[11px]"></i>
+                                                <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true"></i>
                                             </button>
                                         </div>
                                     ) : (

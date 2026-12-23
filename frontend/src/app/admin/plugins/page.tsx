@@ -5,7 +5,7 @@ import { pluginsApi, themesApi, Plugin, PluginPortConflict, PluginRuntime } from
 import DeclaredRolesList, { ROLES_TOKEN } from "./DeclaredRolesList";
 import BreakableToken, { TOKEN_WRAP_CLASS } from "./BreakableToken";
 import { PermissionRow, RiskBadge, RISK_CLASSES, TOKEN_CLASS, REASON_LABEL_CLASS, PERMISSION_TOGGLE_CLASS, PERMISSION_DETAILS_CLASS } from "./PermissionRow";
-import { activationGrant, activationLeavesSomeOff, ceilingAllows, rolesHeldState } from "./grantState";
+import { activationAsksNothing, activationGrant, activationLeavesSomeOff, ceilingAllows, rolesHeldState } from "./grantState";
 import DialogLayer from "@/components/DialogLayer";
 import { PendingLabel, PluginToggleButton, type PluginPendingAction } from "./PluginActionButtons";
 import { permMeta } from "@/lib/permissionMeta";
@@ -482,9 +482,18 @@ export default function PluginsPage() {
                 reloadActivePlugins();
                 addToast(t('plugins.deactivated'), "success");
             } else {
-                // ALWAYS show modal for any activation now
                 setPluginToActivate(plugin);
                 setActivationDeclined(new Set());
+                // Every requested permission already granted: a short confirmation, not the same list again.
+                if (activationAsksNothing(plugin, declaredTokens(plugin))) {
+                    const ok = await confirm(
+                        t('plugins.activate.alreadyGranted').replace('{name}', plugin.name).replace('{count}', String(declaredTokens(plugin).length)),
+                        t('plugins.activate.alreadyGrantedTitle').replace('{name}', plugin.name),
+                    );
+                    if (!ok) { setPluginToActivate(null); return; }
+                    await confirmActivate(plugin);
+                    return;
+                }
                 setPermissionModalOpen(true);
                 return;
             }
@@ -496,9 +505,10 @@ export default function PluginsPage() {
         }
     };
 
-    const confirmActivate = async () => {
-        if (!pluginToActivate || pendingAction[pluginToActivate.slug]) return;
-        const plugin = pluginToActivate;
+    // `target`: the plugin when activation needs no dialog (every permission already granted); else the dialog's.
+    const confirmActivate = async (target?: Plugin) => {
+        const plugin = target || pluginToActivate;
+        if (!plugin || pendingAction[plugin.slug]) return;
         const name = plugin.name;
         startPending(plugin.slug, 'activating');
         try {
@@ -1210,7 +1220,7 @@ export default function PluginsPage() {
                             >
                                 {t('cancel')}
                             </Button>
-                            <Button size="md" onClick={confirmActivate} disabled={!!activatePending} aria-busy={!!activatePending || undefined}>
+                            <Button size="md" onClick={() => confirmActivate()} disabled={!!activatePending} aria-busy={!!activatePending || undefined}>
                                 <PendingLabel pending={activatePending} label={t('plugins.confirm.activate')} t={t} />
                             </Button>
                         </div>

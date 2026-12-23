@@ -337,3 +337,27 @@
 @media (prefers-reduced-motion: reduce) {
     .plugin-admin-contact-forms * { transition: none !important; }
 }
+
+/* Inbox cells (were inline styles). */
+.plugin-admin-contact-forms .cf-inbox-table .cf-cell-form { white-space: nowrap; }
+.plugin-admin-contact-forms .cf-inbox-table .cf-cell-del { text-align: right; }
+
+/* On a phone each message is a card: date and form on top, the preview below, the page left out.
+   The table scrolled sideways and showed only the date and part of the form (QA X4R2-10). */
+@media (max-width: 640px) {
+    .plugin-admin-contact-forms .cf-inbox-table thead { display: none; }
+    .plugin-admin-contact-forms .cf-inbox-table tbody tr {
+        display: grid;
+        grid-template-columns: 1rem minmax(0, 1fr) auto;
+        grid-template-areas: "dot date del" "dot form del" "dot preview preview";
+        column-gap: 0.5rem;
+        padding: 0.65rem 0.25rem;
+    }
+    .plugin-admin-contact-forms .cf-inbox-table tbody td { padding: 0; border: 0; }
+    .plugin-admin-contact-forms .cf-inbox-table .cf-cell-dot { grid-area: dot; padding-top: 0.35rem; }
+    .plugin-admin-contact-forms .cf-inbox-table .cf-cell-date { grid-area: date; font-weight: 600; }
+    .plugin-admin-contact-forms .cf-inbox-table .cf-cell-form { grid-area: form; white-space: normal; color: #6B7280; font-size: 0.8rem; }
+    .plugin-admin-contact-forms .cf-inbox-table .cf-cell-preview { grid-area: preview; margin-top: 0.25rem; max-width: none; white-space: normal; overflow-wrap: anywhere; }
+    .plugin-admin-contact-forms .cf-inbox-table .cf-cell-url { display: none; }
+    .plugin-admin-contact-forms .cf-inbox-table .cf-cell-del { grid-area: del; align-self: start; }
+}

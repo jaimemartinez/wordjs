@@ -11,7 +11,7 @@ describe("Settings details", () => {
     });
     it("the remove-logo button has a name in es, en and pt", () => {
         const src = fs.readFileSync(path.resolve(__dirname, "../page.tsx"), "utf8");
-        expect(src).toMatch(/aria-label=\{t\('settings\.site\.removeLogo'\)\}/);
-        for (const l of ["es", "en", "pt"] as const) expect(translations[l]["settings.site.removeLogo"], l).toBeTruthy();
+        expect(src).toMatch(/aria-label=\{t\('settings\.remove\.logo'\)\}/);
+        for (const l of ["es", "en", "pt"] as const) expect(translations[l]["settings.remove.logo"], l).toBeTruthy();
     });
 });
