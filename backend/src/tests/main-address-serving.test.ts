@@ -36,7 +36,7 @@ test('a proxy in front, a matching protocol or an unknown answer is not reported
 
 test('Site Health fails on it and the Site address screen gets it', () => {
     const health = fs.readFileSync(path.join(__dirname, '..', 'core', 'site-health.ts'), 'utf8');
-    assert.match(health, /id: 'security\.mainAddress', group: 'security', status: 'fail'/);
+    assert.match(health, /check\('security\.mainAddress', 'security', 'fail'/);
     const sa = fs.readFileSync(path.join(__dirname, '..', 'core', 'site-address.ts'), 'utf8');
     assert.match(sa, /servingProblem: mainAddressServingProblem\(/);
     const page = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'frontend', 'src', 'app', 'admin', 'settings', 'site-address', 'page.tsx'), 'utf8');

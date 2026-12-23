@@ -919,14 +919,14 @@ export const coreBlockDefinitions: BlockDefinition[] = [
             css: cssField(),
         },
         defaultProps: {
-            url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            url: "",
             poster: "",
             aspectRatio: "56.25%",
             radius: "",
             bg: "",
             css: {},
         },
-        render: VideoEmbedBlock,
+        render: (props: BlockProps) => <VideoEmbedBlock {...props} isEditing={props.isEditing === true} />,
     },
     {
         type: "AudioPlayer",

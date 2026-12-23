@@ -1560,7 +1560,7 @@ export function CTABannerBlock({ title, subtitle, buttonText, buttonLink, varian
     );
 }
 
-export function VideoEmbedBlock({ url, poster, aspectRatio, radius, bg, css, ui }: any) {
+export function VideoEmbedBlock({ url, poster, aspectRatio, radius, bg, css, ui, isEditing }: any) {
     const vars = {
         ...blockVars('video', { aspect: aspectRatio, radius: unit(radius), bg }),
         ...safeCss(css),
@@ -1589,6 +1589,10 @@ export function VideoEmbedBlock({ url, poster, aspectRatio, radius, bg, css, ui 
     // picked the provider and the id that went into the iframe src. The resolver returns null for
     // anything that is not a video on a provider we embed → placeholder, never an iframe.
     const embedUrl = resolveVideoEmbedUrl(url);
+
+    // No video chosen: nothing on the published page (the block used to start on a demo video from
+    // youtube.com, which went live as is — QA S1-R2-03); the editor still shows where it is.
+    if (!url && isEditing === false) return null;
 
     // Show placeholder if no URL or the URL is not a trusted embed
     if (!url || !embedUrl) {

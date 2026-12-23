@@ -317,7 +317,7 @@ export default function VersoEditor({
     handleRef,
 }: VersoEditorProps) {
     const { t, language } = useI18n();
-    const { alert, confirm } = useModal();
+    const { alert, confirm, prompt } = useModal();
 
     /* ---------------- motor: registry + handle + geometría ---------------- */
 
@@ -899,11 +899,16 @@ export default function VersoEditor({
             const result = await saveSelectedAsSymbol(handle, {
                 create: (name, items) => symbolsApi.create(name, items),
                 labelOf: (type) => trStr(registry.get(type)?.label || type, language),
+                askName: (suggested) => prompt(
+                    trStr("Así lo encontrarás en la biblioteca de símbolos.", language),
+                    trStr("Guardar como símbolo", language),
+                    { defaultValue: suggested, placeholder: trStr("Nombre del símbolo", language) },
+                ),
             });
             if (result === "saved") setToastMsg(trStr("Símbolo guardado", language));
             else if (result === "error") await alert(trStr("No se pudo guardar el símbolo", language), "Error");
         })();
-    }, [handle, registry, language, alert]);
+    }, [handle, registry, language, alert, prompt]);
 
     // Las acciones dependientes de selección la leen PEREZOSAMENTE del handle al ejecutarse
     // (buildVersoPaletteActions) — la paleta sobrevive cambios de selección sin regenerarse.
