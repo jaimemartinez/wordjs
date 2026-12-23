@@ -670,7 +670,7 @@ export default function MarketplaceTab({ onInstalled, initialSearch = "" }: { on
                                                 icon={e.applyMode === "reinstall" ? "fa-right-left" : "fa-download"}
                                                 className="w-full justify-center"
                                             >
-                                                {e.applyMode === "reinstall" ? t("plugins.marketplace.reinstallFromSource") : fill(t("plugins.marketplace.updateTo"), { version: e.version })}
+                                                {e.applyMode === "reinstall" ? fill(t("plugins.marketplace.updateFromSource"), { version: e.version }) : fill(t("plugins.marketplace.updateTo"), { version: e.version })}
                                             </Button>
                                             {e.installedVersion && (
                                                 <p className="text-[11px] font-semibold text-slate-600 mt-2 text-center" data-installed-vs-catalog="">
