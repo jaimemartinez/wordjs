@@ -29,11 +29,14 @@ describe("AccountCapabilityToggles", () => {
         expect(html).toContain("Plugin access");
         expect(html).toContain("Name of probe_a");
         expect(html).toContain("About probe_b");
-        expect(html).toMatch(/role="switch" aria-checked="true" data-account-capability="probe_a"/);
-        expect(html).toMatch(/role="switch" aria-checked="false" data-account-capability="probe_b"/);
+        expect(html).toMatch(/role="switch" aria-checked="true"[^>]*data-account-capability="probe_a"/);
+        expect(html).toMatch(/role="switch" aria-checked="false"[^>]*data-account-capability="probe_b"/);
         expect(html).toContain('for="account-capability-probe_a"');
         // Named and described explicitly (QA M1-33).
-        expect(html).toMatch(/data-account-capability="probe_a" aria-labelledby="account-capability-probe_a-label" aria-describedby="account-capability-probe_a-help"/);
+        expect(html).toMatch(/<button[^>]*data-account-capability="probe_a"[^>]*>/);
+        const probeA = html.match(/<button[^>]*data-account-capability="probe_a"[^>]*>/)![0];
+        expect(probeA).toContain('aria-labelledby="account-capability-probe_a-label"');
+        expect(probeA).toContain('aria-describedby="account-capability-probe_a-help"');
         expect(html).toContain('id="account-capability-probe_a-label"');
         expect(html).toContain('id="account-capability-probe_a-help"');
     });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usersApi, AccountCapabilityDeclaration } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
+import { Switch } from "@/components/ui";
 
 /**
  * The per-account capabilities active plugins declare (manifest `accountCapabilities`), one toggle each,
@@ -56,21 +57,16 @@ export function AccountCapabilityList({ declared, value, onChange, legend }: {
                             <label id={`${id}-label`} htmlFor={id} className="block text-sm font-bold text-gray-900">{d.name}</label>
                             {d.description && <p id={`${id}-help`} className="text-[11px] text-gray-600 mt-1 leading-relaxed">{d.description}</p>}
                         </div>
-                        <button
+                        <Switch
                             id={id}
-                            type="button"
-                            role="switch"
-                            aria-checked={on}
+                            checked={on}
                             data-account-capability={d.slug}
                             // A <label for> alone is not read as the name of a role=switch button by every
                             // screen reader (QA M1-33): name and describe it explicitly.
                             aria-labelledby={`${id}-label`}
                             aria-describedby={d.description ? `${id}-help` : undefined}
-                            onClick={() => onChange({ ...current, [d.slug]: !on })}
-                            className={`w-12 h-6 shrink-0 rounded-full transition-all relative ${on ? "bg-blue-600 shadow-inner" : "bg-gray-300"}`}
-                        >
-                            <span className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${on ? "translate-x-6" : "translate-x-0"}`}></span>
-                        </button>
+                            onChange={(next) => onChange({ ...current, [d.slug]: next })}
+                        />
                     </div>
                 );
             })}

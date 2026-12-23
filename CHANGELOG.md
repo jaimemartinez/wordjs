@@ -7,6 +7,18 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **Themes, the header and footer editor and database migration use the admin's form kit.** Their fields,
+  selects, colour fields, checkboxes, file choosers and buttons come from `@/components/ui`, with labels and
+  help tied to each field. Icon-only actions have names, busy actions show the kit's pending state, and the
+  Installed/Marketplace tabs say which one is on.
+- **The media library, its folders and the image editor use the admin's form kit.** The file details fields, the
+  search and filters, the folder dialogs, the crop ratio and final width, the private-file boxes and the file
+  chooser come from `@/components/ui`, with labels and help tied to each field; close buttons have names.
+- **Users, roles and menus use the admin's form kit.** The user forms, the bulk bar, the delete dialog, the role
+  editor and the menu editor take their fields, selects, checkboxes, switches and buttons from `@/components/ui`,
+  with labels and help tied to each field. A role's capability boxes are real checkboxes a keyboard can reach
+  (they were hidden), and a menu item's label field is now named. The `user_form_email_input_props` filter still
+  works: a `className` a plugin returns is added to the kit field's own.
 - **Settings and My account use the admin's form kit.** Their fields, switches, checkboxes and buttons, the Redis
   server panel and the motion settings come from `@/components/ui`, with labels and help tied to each field and
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.

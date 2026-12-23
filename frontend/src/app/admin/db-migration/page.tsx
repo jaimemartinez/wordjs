@@ -2,7 +2,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { api, apiPost } from "@/lib/api";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { Button, Checkbox, IconButton, Input, PageHeader, Textarea } from "@/components/ui";
 import DialogLayer from "@/components/DialogLayer";
 
 import { useModal } from "@/contexts/ModalContext";
@@ -279,13 +279,7 @@ export default function DbMigrationPage() {
                                 {status.legacyFiles.map((file: string) => (
                                     <li key={file} className="flex items-center justify-between bg-white p-3 rounded-xl border border-red-100 shadow-sm">
                                         <span className="font-mono text-xs font-bold text-gray-600">{file}</span>
-                                        <button
-                                            onClick={() => runCleanup(file)}
-                                            className="w-8 h-8 shrink-0 flex items-center justify-center bg-red-100 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-all"
-                                            title={t('dbMigration.deleteFile')}
-                                        >
-                                            <i className="fa-solid fa-xmark"></i>
-                                        </button>
+                                        <IconButton size="sm" variant="danger" icon="fa-xmark" label={t('dbMigration.deleteFile')} onClick={() => runCleanup(file)} />
                                     </li>
                                 ))}
                             </ul>
@@ -327,13 +321,9 @@ export default function DbMigrationPage() {
                                                 )}
                                             </div>
                                         </div>
-                                        <button
-                                            onClick={() => initMigration('sqlite-native')}
-                                            disabled={loading}
-                                            className="px-8 py-4 bg-gray-900 text-white font-bold rounded-xl hover:bg-blue-600 hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-                                        >
+                                        <Button className="shrink-0" onClick={() => initMigration('sqlite-native')} disabled={loading}>
                                             {t(fromLegacySqlite ? 'dbMigration.upgradeNow' : 'dbMigration.moveTo')}
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
                             )}
@@ -356,13 +346,9 @@ export default function DbMigrationPage() {
                                                 </div>
                                             </div>
                                         </div>
-                                        <button
-                                            onClick={() => initMigration('postgres')}
-                                            disabled={loading}
-                                            className="px-8 py-4 bg-gray-900 text-white font-bold rounded-xl hover:bg-indigo-600 hover:shadow-lg hover:shadow-indigo-500/30 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-                                        >
+                                        <Button className="shrink-0" onClick={() => initMigration('postgres')} disabled={loading}>
                                             {t('dbMigration.configure')}
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
                             )}
@@ -385,13 +371,9 @@ export default function DbMigrationPage() {
                                                 </div>
                                             </div>
                                         </div>
-                                        <button
-                                            onClick={() => initMigration('mysql')}
-                                            disabled={loading}
-                                            className="px-8 py-4 bg-gray-900 text-white font-bold rounded-xl hover:bg-teal-600 hover:shadow-lg hover:shadow-teal-500/30 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-                                        >
+                                        <Button className="shrink-0" onClick={() => initMigration('mysql')} disabled={loading}>
                                             {t('dbMigration.configure')}
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
                             )}
@@ -409,13 +391,9 @@ export default function DbMigrationPage() {
                                                 <p className="text-gray-400 font-medium mt-1">{t('dbMigration.toLegacy.desc')}</p>
                                             </div>
                                         </div>
-                                        <button
-                                            onClick={() => initMigration('sqlite-legacy')}
-                                            disabled={loading}
-                                            className="px-6 py-3 text-gray-500 font-bold hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all disabled:opacity-50"
-                                        >
+                                        <Button variant="ghost" onClick={() => initMigration('sqlite-legacy')} disabled={loading}>
                                             {t('dbMigration.downgrade')}
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
                             )}
@@ -460,109 +438,79 @@ export default function DbMigrationPage() {
                                     {' '}{t('dbMigration.confirmRestart')}
                                 </p>
                                 <div className="grid grid-cols-2 gap-4">
-                                    <button
-                                        onClick={() => setModal({ ...modal, isOpen: false })}
-                                        className="px-6 py-4 rounded-xl border border-gray-200 text-gray-700 font-bold hover:bg-gray-50 hover:border-gray-300 transition-all"
-                                    >
+                                    <Button variant="secondary" onClick={() => setModal({ ...modal, isOpen: false })}>
                                         {t('common.cancel')}
-                                    </button>
-                                    <button
-                                        onClick={runMigration}
-                                        className="px-6 py-4 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/30 transition-all"
-                                    >
+                                    </Button>
+                                    <Button onClick={runMigration}>
                                         {t('dbMigration.start')}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                         ) : (
                             <div className="p-8">
                                 <div className="flex items-center justify-between mb-8">
                                     <h3 className="text-2xl font-black text-gray-900">{t('dbMigration.setupTitle').replace('{engine}', modal.target === 'mysql' ? 'MySQL / MariaDB' : 'PostgreSQL')}</h3>
-                                    <button onClick={() => setModal({ ...modal, isOpen: false })} className="text-gray-400 hover:text-gray-600">
-                                        <i className="fa-solid fa-xmark text-xl"></i>
-                                    </button>
+                                    <IconButton icon="fa-xmark" label={t('common.close')} onClick={() => setModal({ ...modal, isOpen: false })} />
                                 </div>
 
                                 <div className="space-y-5 mb-8">
                                     <div>
-                                        <label htmlFor="db-migration-field-1" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('dbMigration.field.host')}</label>
-                                        <input id="db-migration-field-1"
-                                            type="text"
-                                            value={pgConfig.dbHost}
-                                            onChange={e => setPgConfig({ ...pgConfig, dbHost: e.target.value })}
-                                            className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-indigo-500 focus:ring-0 font-medium transition-colors"
-                                            placeholder="localhost"
+                                        <Input
+                                            id="db-migration-field-1"
+                                            size="md"
+                                            label={t('dbMigration.field.host')}
+                                            type="text" value={pgConfig.dbHost} onChange={e => setPgConfig({ ...pgConfig, dbHost: e.target.value })} placeholder="localhost"
                                         />
                                     </div>
                                     <div className="grid grid-cols-2 gap-5">
                                         <div>
-                                            <label htmlFor="db-migration-field-2" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('dbMigration.field.port')}</label>
-                                            <input id="db-migration-field-2"
-                                                type="text"
-                                                value={pgConfig.dbPort}
-                                                onChange={e => setPgConfig({ ...pgConfig, dbPort: e.target.value })}
-                                                className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-indigo-500 focus:ring-0 font-medium transition-colors"
-                                                placeholder={modal.target === 'mysql' ? '3306' : '5432'}
+                                            <Input
+                                                id="db-migration-field-2"
+                                                size="md"
+                                                label={t('dbMigration.field.port')}
+                                                type="text" value={pgConfig.dbPort} onChange={e => setPgConfig({ ...pgConfig, dbPort: e.target.value })} placeholder={modal.target === 'mysql' ? '3306' : '5432'}
                                             />
                                         </div>
                                         <div>
-                                            <label htmlFor="db-migration-field-3" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('dbMigration.field.dbName')}</label>
-                                            <input id="db-migration-field-3"
-                                                type="text"
-                                                value={pgConfig.dbName}
-                                                onChange={e => setPgConfig({ ...pgConfig, dbName: e.target.value })}
-                                                className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-indigo-500 focus:ring-0 font-medium transition-colors"
-                                                placeholder="wordjs"
+                                            <Input
+                                                id="db-migration-field-3"
+                                                size="md"
+                                                label={t('dbMigration.field.dbName')}
+                                                type="text" value={pgConfig.dbName} onChange={e => setPgConfig({ ...pgConfig, dbName: e.target.value })} placeholder="wordjs"
                                             />
                                         </div>
                                     </div>
                                     <div className="grid grid-cols-2 gap-5">
                                         <div>
-                                            <label htmlFor="db-migration-field-4" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('dbMigration.field.user')}</label>
-                                            <input id="db-migration-field-4"
-                                                type="text"
-                                                value={pgConfig.dbUser}
-                                                onChange={e => setPgConfig({ ...pgConfig, dbUser: e.target.value })}
-                                                className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-indigo-500 focus:ring-0 font-medium transition-colors"
-                                                placeholder={modal.target === 'mysql' ? 'root' : 'postgres'}
+                                            <Input
+                                                id="db-migration-field-4"
+                                                size="md"
+                                                label={t('dbMigration.field.user')}
+                                                type="text" value={pgConfig.dbUser} onChange={e => setPgConfig({ ...pgConfig, dbUser: e.target.value })} placeholder={modal.target === 'mysql' ? 'root' : 'postgres'}
                                             />
                                         </div>
                                         <div>
-                                            <label htmlFor="db-migration-field-5" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('users.password')}</label>
-                                            <input id="db-migration-field-5"
-                                                type="password"
-                                                value={pgConfig.dbPassword}
-                                                onChange={e => setPgConfig({ ...pgConfig, dbPassword: e.target.value })}
-                                                className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-indigo-500 focus:ring-0 font-medium transition-colors"
-                                                placeholder="••••••"
+                                            <Input
+                                                id="db-migration-field-5"
+                                                size="md"
+                                                label={t('users.password')}
+                                                type="password" value={pgConfig.dbPassword} onChange={e => setPgConfig({ ...pgConfig, dbPassword: e.target.value })} placeholder="••••••"
                                             />
                                         </div>
                                     </div>
                                     <div className="mt-4 space-y-3">
-                                        <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                                            <input type="checkbox" checked={pgConfig.dbSsl} onChange={e => setPgConfig({ ...pgConfig, dbSsl: e.target.checked })} />
-                                            {t('dbMigration.ssl.use')}
-                                        </label>
+                                        <Checkbox label={t('dbMigration.ssl.use')} checked={pgConfig.dbSsl} onChange={e => setPgConfig({ ...pgConfig, dbSsl: e.target.checked })} />
                                         {pgConfig.dbSsl && (
                                             <>
-                                                <div>
-                                                    <label htmlFor="migration-db-ssl-ca" className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('dbMigration.ssl.ca')}</label>
-                                                    <textarea
-                                                        id="migration-db-ssl-ca"
-                                                        rows={4}
-                                                        spellCheck={false}
-                                                        disabled={pgConfig.dbSslSkipVerify}
-                                                        value={pgConfig.dbSslCa}
-                                                        onChange={e => setPgConfig({ ...pgConfig, dbSslCa: e.target.value })}
-                                                        className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-indigo-500 focus:ring-0 font-mono text-xs transition-colors"
-                                                        placeholder={'-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----'}
-                                                    />
-                                                    <p className="mt-1 text-xs text-gray-500">{t('dbMigration.ssl.caHint')}</p>
-                                                </div>
-                                                <label className="flex items-start gap-2 text-sm text-gray-700">
-                                                    <input type="checkbox" className="mt-0.5" checked={pgConfig.dbSslSkipVerify} onChange={e => setPgConfig({ ...pgConfig, dbSslSkipVerify: e.target.checked })} />
-                                                    <span>{t('dbMigration.ssl.skipVerify')}</span>
-                                                </label>
+                                                <Textarea
+                                                    id="migration-db-ssl-ca"
+                                                    label={t('dbMigration.ssl.ca')}
+                                                    help={t('dbMigration.ssl.caHint')}
+                                                    rows={4} spellCheck={false} disabled={pgConfig.dbSslSkipVerify} value={pgConfig.dbSslCa} onChange={e => setPgConfig({ ...pgConfig, dbSslCa: e.target.value })} placeholder={'-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----'}
+                                                    className="font-mono text-xs"
+                                                />
+
+                                                <Checkbox label={t('dbMigration.ssl.skipVerify')} checked={pgConfig.dbSslSkipVerify} onChange={e => setPgConfig({ ...pgConfig, dbSslSkipVerify: e.target.checked })} />
                                                 {pgConfig.dbSslSkipVerify && (
                                                     <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                                                         {t('dbMigration.ssl.skipVerifyWarning')}
@@ -572,12 +520,9 @@ export default function DbMigrationPage() {
                                         )}
                                     </div>
                                 </div>
-                                <button
-                                    onClick={runMigration}
-                                    className="w-full px-6 py-4 rounded-xl bg-gray-900 text-white font-bold hover:bg-indigo-600 hover:shadow-lg hover:shadow-indigo-500/30 transition-all text-lg"
-                                >
+                                <Button className="w-full" onClick={runMigration}>
                                     {t('dbMigration.confirmConfig')}
-                                </button>
+                                </Button>
                             </div>
                         )}
                     </div>

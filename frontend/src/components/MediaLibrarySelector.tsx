@@ -6,6 +6,7 @@ import { mediaApi, MediaItem, MediaListOptions, type MediaFolder } from "@/lib/a
 import { flattenFolders, folderQuery, indentedLabel, type FolderSelection } from "@/lib/mediaFolders";
 import { useI18n } from "@/contexts/I18nContext";
 import MSym from "./editor/MSym";
+import { UnstyledButton } from "@/components/ui";
 
 /* -------------------------------------------------------------------------------------------------
  * Shared media-library logic
@@ -260,8 +261,7 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
                             {t('media.range').replace('{from}', String(range.from)).replace('{to}', String(range.to)).replace('{total}', String(range.total))}
                         </span>
                     )}
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={() => setRefreshKey((k) => k + 1)}
                         disabled={loading}
                         className="verso-icon-button w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container-high)] hover:text-[var(--ed-primary)] disabled:opacity-40 transition-colors"
@@ -269,7 +269,7 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
                         aria-label={t('common.refresh')}
                     >
                         <MSym name="refresh" size={20} className={loading ? "animate-spin" : ""} />
-                    </button>
+                    </UnstyledButton>
                 </div>
             </div>
 
@@ -285,9 +285,9 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
                     <div role="alert" className="min-h-64 flex flex-col items-center justify-center gap-3 text-center text-[var(--ed-on-surface-variant)]">
                         <span className="w-12 h-12 shrink-0 rounded-2xl bg-[var(--ed-error-container)] text-[var(--ed-on-error-container)] flex items-center justify-center"><MSym name="info" size={24} /></span>
                         <p className="text-sm font-medium text-[var(--ed-on-surface)]">{t('media.load.failed')}</p>
-                        <button type="button" onClick={loadMedia} className="min-h-11 px-4 rounded-xl border border-[var(--ed-outline-variant)] text-sm font-semibold hover:border-[var(--ed-primary)] hover:text-[var(--ed-primary)] transition-colors">
+                        <UnstyledButton onClick={loadMedia} className="min-h-11 px-4 rounded-xl border border-[var(--ed-outline-variant)] text-sm font-semibold hover:border-[var(--ed-primary)] hover:text-[var(--ed-primary)] transition-colors">
                             {t('common.refresh')}
-                        </button>
+                        </UnstyledButton>
                     </div>
                 ) : media.length === 0 ? (
                     <div className="min-h-64 flex flex-col items-center justify-center gap-3 text-center text-[var(--ed-on-surface-variant)]">
@@ -297,8 +297,7 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
                 ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
                         {media.map((item) => (
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 key={item.id}
                                 onClick={() => onSelect(item)}
                                 aria-label={`${t('media.select')}: ${item.title || `#${item.id}`}`}
@@ -334,7 +333,7 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
                                         <MSym name="check_circle" size={18} fill />
                                     </div>
                                 )}
-                            </button>
+                            </UnstyledButton>
                         ))}
                     </div>
                 )}
@@ -343,25 +342,23 @@ export default function MediaLibrarySelector({ onSelect, selectedId, mimeType }:
             {/* Pager — server-side, so the picker reaches the whole library and not just page 1. */}
             {!loading && totalPages > 1 && (
                 <div className="px-3 sm:px-4 py-3 border-t border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-low)] flex items-center justify-between gap-2">
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                         disabled={page <= 1}
                         className="min-h-11 px-3 sm:px-4 rounded-xl border border-[var(--ed-outline-variant)] text-xs font-semibold text-[var(--ed-on-surface)] hover:border-[var(--ed-primary)] hover:text-[var(--ed-primary)] disabled:opacity-40 transition-colors"
                     >
                         <MSym name="chevron_left" size={18} className="align-[-4px]" />{t('table.previous')}
-                    </button>
+                    </UnstyledButton>
                     <span className="text-[11px] font-semibold text-[var(--ed-on-surface-variant)] text-center">
                         {t('table.pageOf').replace('{page}', String(page)).replace('{total}', String(totalPages))}
                     </span>
-                    <button
-                        type="button"
+                    <UnstyledButton
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                         disabled={page >= totalPages}
                         className="min-h-11 px-3 sm:px-4 rounded-xl border border-[var(--ed-outline-variant)] text-xs font-semibold text-[var(--ed-on-surface)] hover:border-[var(--ed-primary)] hover:text-[var(--ed-primary)] disabled:opacity-40 transition-colors"
                     >
                         {t('table.next')}<MSym name="chevron_right" size={18} className="align-[-4px]" />
-                    </button>
+                    </UnstyledButton>
                 </div>
             )}
         </div>

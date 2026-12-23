@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import DialogLayer from "@/components/DialogLayer";
 import { themesApi, type ThemeDoctorReport } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
+import { Button } from "@/components/ui";
 
 /**
  * Themes → Check theme: the panel path for `node backend/cli/wordjs.js doctor <slug>`. Runs the theme
@@ -52,7 +53,7 @@ export default function ThemeCheckDialog({ slug, name, onClose }: { slug: string
                     </>
                 )}
                 <div className="flex justify-end">
-                    <button type="button" onClick={onClose} className="px-5 py-3 rounded-xl bg-gray-900 text-white font-bold text-sm">{t("close")}</button>
+                    <Button size="md" onClick={onClose}>{t("close")}</Button>
                 </div>
             </div>
         </DialogLayer>
