@@ -30,7 +30,7 @@
 import React, { useCallback, useEffect, useId, useState } from "react";
 import MSym from "@/components/editor/MSym";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
-import { UnstyledButton } from "@/components/ui";
+import { Input, UnstyledButton } from "@/components/ui";
 
 const LABEL_CLS = "block text-xs font-medium text-[var(--ed-on-surface-variant)] mb-1";
 const BTN =
@@ -114,7 +114,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
         >
           {tr(armed ? "Soltar" : "Recorrer")}
         </UnstyledButton>
-        <input
+        <Input tone="bare"
           id={id}
           type="range"
           min={0}
@@ -127,7 +127,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
           className="min-w-0 flex-1 accent-[var(--ed-primary)]"
           onChange={(e) => move(Number(e.target.value))}
         />
-        <input
+        <Input tone="bare"
           type="number"
           min={0}
           max={100}
@@ -172,7 +172,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
         </UnstyledButton>
       </div>
       <div className="flex items-center gap-2">
-        <input
+        <Input tone="bare"
           id={id}
           type="range"
           min={0}
@@ -190,7 +190,7 @@ export default function IxScrubberControl({ enabled, scrollDriven, onScrub, vari
             arrastre. Mismo camino de escritura (`move`), mismo armado. La etiqueta visible del
             grupo apunta al deslizador, así que este lleva su propio nombre por `aria-label` (un
             `for` no puede señalar a dos controles). */}
-        <input
+        <Input tone="bare"
           type="number"
           min={0}
           max={100}

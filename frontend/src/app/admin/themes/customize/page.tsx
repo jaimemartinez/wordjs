@@ -441,7 +441,7 @@ export default function ThemeCustomizerPage() {
                                                 </label>
                                                 <div className="flex items-center gap-3">
                                                     {tok.kind === "color" && (
-                                                        <input
+                                                        <Input tone="bare"
                                                             type="color"
                                                             aria-label={`${t(tok.label)} ${t("customizer.colorPicker")}`}
                                                             value={

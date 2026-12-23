@@ -27,7 +27,7 @@ import {
 } from "@/lib/verso/interactions";
 import { setSiteIxCtx } from "../canvas/useSiteIxPresets";
 import { ixPanelState, saveBlockIxAsPreset, setPresetChoice, IX_PANEL_NONE, type IxWrite } from "./ixPanelModel";
-import { UnstyledButton } from "@/components/ui";
+import { Input, UnstyledButton } from "@/components/ui";
 
 /** Ajustes ▸ Interacciones: donde viven (y se editan) los preajustes del sitio. */
 export const PRESETS_ADMIN_HREF = "/admin/settings/interactions";
@@ -159,7 +159,7 @@ export function PresetBar({
                         void save();
                     }}
                 >
-                    <input
+                    <Input tone="bare"
                         autoFocus
                         value={name}
                         onChange={(e) => setName(e.target.value)}

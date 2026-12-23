@@ -16,6 +16,7 @@
 import React from "react";
 import { menusApi, type Menu } from "@/lib/api";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
+import { Input, NativeSelect } from "@/components/ui";
 
 export interface MenuCatalog {
     /** location → menuId asignado (GET /menus/locations). */
@@ -92,9 +93,6 @@ function useMenuCatalog(): MenuCatalog | null {
 }
 
 /* Mismas clases/tokens --ed-* que VersoFieldControl: el control custom pinta su propio label. */
-const LABEL_CLS = "block text-xs font-medium text-[var(--ed-on-surface-variant)] mb-1";
-const INPUT_CLS =
-    "w-full rounded border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-high)] px-2 py-1.5 text-sm text-[var(--ed-on-surface)]";
 
 /**
  * Campo `location`: select de las ubicaciones registradas (con el menú asignado como pista).
@@ -106,25 +104,19 @@ export function MenuLocationPickerControl({ value, onChange }: {
 }) {
     const { tr, trf } = useEditorTr();
     const catalog = useMenuCatalog();
-    const id = React.useId();
     const current = typeof value === "string" ? value : value === undefined || value === null ? "" : String(value);
 
     if (catalog && !catalog.locationsOk) {
         // Degradación: sin catálogo, el input crudo de siempre (editable, nunca un bloqueo).
         return (
-            <div>
-                <label htmlFor={id} className={LABEL_CLS}>{tr("Ubicación del menú (p. ej. header)")}</label>
-                <input
-                    id={id}
-                    type="text"
-                    className={INPUT_CLS}
-                    value={current}
-                    onChange={(e) => onChange(e.target.value)}
-                />
-                <p className="mt-1 text-[10px] text-[var(--ed-outline)]">
-                    {tr("No se pudieron cargar las ubicaciones registradas.")}
-                </p>
-            </div>
+            <Input
+                tone="editor"
+                label={tr("Ubicación del menú (p. ej. header)")}
+                help={tr("No se pudieron cargar las ubicaciones registradas.")}
+                type="text"
+                value={current}
+                onChange={(e) => onChange(e.target.value)}
+            />
         );
     }
 
@@ -134,27 +126,20 @@ export function MenuLocationPickerControl({ value, onChange }: {
     const known = current === "" || locations.includes(current);
 
     return (
-        <div>
-            <label htmlFor={id} className={LABEL_CLS}>{tr("Ubicación del menú")}</label>
-            <select
-                id={id}
-                className={INPUT_CLS}
-                value={current}
-                disabled={!catalog}
-                onChange={(e) => onChange(e.target.value)}
-            >
-                {!known && <option value={current}>{trf("{location} (no registrada)", { location: current })}</option>}
-                {current === "" && <option value="">{tr("— Elige una ubicación —")}</option>}
-                {locations.map((loc) => {
+        <NativeSelect
+            label={tr("Ubicación del menú")}
+            value={current}
+            disabled={!catalog}
+            onChange={onChange}
+            options={[
+                ...(!known ? [{ value: current, label: trf("{location} (no registrada)", { location: current }) }] : []),
+                ...(current === "" ? [{ value: "", label: tr("— Elige una ubicación —") }] : []),
+                ...locations.map((loc) => {
                     const assigned = menuName(Number(catalog!.locations[loc]));
-                    return (
-                        <option key={loc} value={loc}>
-                            {assigned ? `${loc} — ${assigned}` : trf("{location} — sin menú", { location: loc })}
-                        </option>
-                    );
-                })}
-            </select>
-        </div>
+                    return { value: loc, label: assigned ? `${loc} — ${assigned}` : trf("{location} — sin menú", { location: loc }) };
+                }),
+            ]}
+        />
     );
 }
 
@@ -168,53 +153,42 @@ export function MenuPickerControl({ value, onChange }: {
 }) {
     const { tr, trf } = useEditorTr();
     const catalog = useMenuCatalog();
-    const id = React.useId();
     const parsed = Number(value);
     const current = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 
     if (catalog && !catalog.menusOk) {
         return (
-            <div>
-                <label htmlFor={id} className={LABEL_CLS}>{tr("ID del menú (si el origen es Menú)")}</label>
-                <input
-                    id={id}
-                    type="number"
-                    min={0}
-                    className={INPUT_CLS}
-                    value={current}
-                    onChange={(e) => {
-                        const n = Number(e.target.value);
-                        onChange(Number.isFinite(n) && n > 0 ? n : 0);
-                    }}
-                />
-                <p className="mt-1 text-[10px] text-[var(--ed-outline)]">
-                    {tr("No se pudieron cargar los menús existentes.")}
-                </p>
-            </div>
+            <Input
+                tone="editor"
+                label={tr("ID del menú (si el origen es Menú)")}
+                help={tr("No se pudieron cargar los menús existentes.")}
+                type="number"
+                min={0}
+                value={current}
+                onChange={(e) => {
+                    const n = Number(e.target.value);
+                    onChange(Number.isFinite(n) && n > 0 ? n : 0);
+                }}
+            />
         );
     }
 
     const known = current === 0 || !!catalog?.menus.some((m) => m.id === current);
 
     return (
-        <div>
-            <label htmlFor={id} className={LABEL_CLS}>{tr("Menú (si el origen es Menú)")}</label>
-            <select
-                id={id}
-                className={INPUT_CLS}
-                value={String(current)}
-                disabled={!catalog}
-                onChange={(e) => {
-                    const n = Number(e.target.value);
-                    onChange(Number.isFinite(n) && n > 0 ? n : 0);
-                }}
-            >
-                <option value="0">{tr("— Sin menú elegido —")}</option>
-                {!known && <option value={String(current)}>{trf("Menú #{id} (no existe)", { id: current })}</option>}
-                {(catalog?.menus ?? []).map((m) => (
-                    <option key={m.id} value={String(m.id)}>{m.name}</option>
-                ))}
-            </select>
-        </div>
+        <NativeSelect
+            label={tr("Menú (si el origen es Menú)")}
+            value={String(current)}
+            disabled={!catalog}
+            onChange={(v) => {
+                const n = Number(v);
+                onChange(Number.isFinite(n) && n > 0 ? n : 0);
+            }}
+            options={[
+                { value: "0", label: tr("— Sin menú elegido —") },
+                ...(!known ? [{ value: String(current), label: trf("Menú #{id} (no existe)", { id: current }) }] : []),
+                ...(catalog?.menus ?? []).map((m) => ({ value: String(m.id), label: m.name })),
+            ]}
+        />
     );
 }

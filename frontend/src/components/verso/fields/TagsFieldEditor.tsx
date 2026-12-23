@@ -15,7 +15,7 @@ import { useOptionalAuth } from "@/contexts/AuthContext";
 import { trStr } from "@/lib/editorI18n";
 import { useI18n } from "@/contexts/I18nContext";
 import type { Language } from "@/lib/i18n";
-import { UnstyledButton } from "@/components/ui";
+import { Input, NativeSelect, UnstyledButton } from "@/components/ui";
 
 export interface TagOption { value: string; label: string }
 
@@ -89,16 +89,17 @@ export default function TagsFieldEditor({ value, onChange, options, readOnly }: 
                 </ul>
             )}
             {!readOnly && (
-                <select aria-label={t("Elige una etiqueta")} value="" onChange={(e) => { if (e.target.value && !ids.includes(e.target.value)) emit([...ids, e.target.value]); }}
-                    className="w-full min-h-9 rounded-md border border-gray-200 bg-white px-2 text-xs">
-                    <option value="">{t("Elige una etiqueta")}</option>
-                    {all.filter((o) => !ids.includes(o.value)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
+                <NativeSelect tone="bare" aria-label={t("Elige una etiqueta")} value="" onChange={(v) => { if (v && !ids.includes(v)) emit([...ids, v]); }}
+                    className="w-full min-h-9 rounded-md border border-gray-200 bg-white px-2 text-xs"
+                    options={[
+                        { value: "", label: t("Elige una etiqueta") },
+                        ...all.filter((o) => !ids.includes(o.value)).map((o) => ({ value: o.value, label: o.label })),
+                    ]} />
             )}
             {!readOnly && canCreate && (
                 <div className="flex gap-1.5">
                     <label htmlFor={id + "-new"} className="sr-only">{t("Nueva etiqueta")}</label>
-                    <input id={id + "-new"} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t("Nueva etiqueta")}
+                    <Input tone="bare" id={id + "-new"} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t("Nueva etiqueta")}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); create(); } }}
                         className="flex-1 min-w-0 min-h-9 rounded-md border border-gray-200 px-2 text-xs" />
                     <UnstyledButton onClick={create} disabled={busy || !newName.trim()}

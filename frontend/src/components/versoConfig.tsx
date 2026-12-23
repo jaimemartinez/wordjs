@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import MediaPickerModal from "./MediaPickerModal";
 import ModernSelect from "./ModernSelect";
 import { categoriesApi, themesApi, Category } from "@/lib/api";
@@ -36,7 +36,7 @@ import { MenuLocationPickerControl, MenuPickerControl } from "@/components/verso
 import MenuItemsEditor from "@/components/verso/fields/MenuItemsEditor";
 import { formBlockFields, formBlockDefaults, FormBlockRender } from "./blocks/FormBlock";
 import { symbolBlockFields, symbolBlockDefaults, SymbolRender } from "./blocks/SymbolBlock";
-import { UnstyledButton } from "@/components/ui";
+import { Input, UnstyledButton } from "@/components/ui";
 
 // Custom Category Field component
 // Exported (junto a TemplateField/ColumnStyleAccordion/ColumnDistributionControl) para que el
@@ -72,6 +72,7 @@ export const CategoryField = ({ value, onChange }: { value: string; onChange: (v
 
     return (
         <ModernSelect
+            aria-label={trStr("Categoría", getStoredLanguage())}
             value={current}
             onChange={(e) => onChange(e.target.value)}
             disabled={loading}
@@ -112,6 +113,7 @@ export const TemplateField = ({ value, onChange }: { value: string; onChange: (v
     const current = typeof value === "string" ? value : "";
     return (
         <ModernSelect
+            aria-label={trStr("Plantilla del tema", lang)}
             value={current}
             onChange={(e) => onChange(e.target.value)}
             disabled={loading}
@@ -143,6 +145,7 @@ export const ColumnStyleAccordion = ({ value, onChange, columnCount }: {
     columnCount: number;
 }) => {
     const [openAccordion, setOpenAccordion] = useState<number | null>(null);
+    const baseId = useId();
     // Its own JSX, so the panel's label translation never reaches it: the editor language, here.
     const language = useOptionalI18n()?.language ?? getStoredLanguage();
 
@@ -178,16 +181,18 @@ export const ColumnStyleAccordion = ({ value, onChange, columnCount }: {
                     {openAccordion === index && (
                         <div className="p-4 space-y-3 bg-[var(--wjs-bg-surface,white)]">
                             <div>
-                                <label className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Color de fondo", language)}</label>
+                                <label htmlFor={`${baseId}-${index}-bg`} className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Color de fondo", language)}</label>
                                 <div className="flex gap-2">
-                                    <input
+                                    <Input tone="bare"
                                         type="color"
+                                        aria-label={trStr("Color de fondo", language)}
                                         value={styles[index]?.backgroundColor || '#ffffff'}
                                         onChange={(e) => updateColumnStyle(index, 'backgroundColor', e.target.value)}
                                         className="w-10 h-8 border rounded cursor-pointer"
                                     />
-                                    <input
+                                    <Input tone="bare"
                                         type="text"
+                                        id={`${baseId}-${index}-bg`}
                                         value={styles[index]?.backgroundColor || 'transparent'}
                                         onChange={(e) => updateColumnStyle(index, 'backgroundColor', e.target.value)}
                                         placeholder="transparent"
@@ -196,9 +201,10 @@ export const ColumnStyleAccordion = ({ value, onChange, columnCount }: {
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Relleno", language)}</label>
-                                <input
+                                <label htmlFor={`${baseId}-${index}-padding`} className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Relleno", language)}</label>
+                                <Input tone="bare"
                                     type="text"
+                                    id={`${baseId}-${index}-padding`}
                                     value={styles[index]?.padding || '16px'}
                                     onChange={(e) => updateColumnStyle(index, 'padding', e.target.value)}
                                     placeholder="16px"
@@ -206,9 +212,10 @@ export const ColumnStyleAccordion = ({ value, onChange, columnCount }: {
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Grosor del borde", language)}</label>
-                                <input
+                                <label htmlFor={`${baseId}-${index}-bw`} className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Grosor del borde", language)}</label>
+                                <Input tone="bare"
                                     type="text"
+                                    id={`${baseId}-${index}-bw`}
                                     value={styles[index]?.borderWidth || '0px'}
                                     onChange={(e) => updateColumnStyle(index, 'borderWidth', e.target.value)}
                                     placeholder="0px"
@@ -216,16 +223,18 @@ export const ColumnStyleAccordion = ({ value, onChange, columnCount }: {
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Color del borde", language)}</label>
+                                <label htmlFor={`${baseId}-${index}-bc`} className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Color del borde", language)}</label>
                                 <div className="flex gap-2">
-                                    <input
+                                    <Input tone="bare"
                                         type="color"
+                                        aria-label={trStr("Color del borde", language)}
                                         value={styles[index]?.borderColor || '#e5e7eb'}
                                         onChange={(e) => updateColumnStyle(index, 'borderColor', e.target.value)}
                                         className="w-10 h-8 border rounded cursor-pointer"
                                     />
-                                    <input
+                                    <Input tone="bare"
                                         type="text"
+                                        id={`${baseId}-${index}-bc`}
                                         value={styles[index]?.borderColor || '#e5e7eb'}
                                         onChange={(e) => updateColumnStyle(index, 'borderColor', e.target.value)}
                                         className="flex-1 px-2 py-1 text-sm border rounded"
@@ -233,9 +242,10 @@ export const ColumnStyleAccordion = ({ value, onChange, columnCount }: {
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Radio del borde", language)}</label>
-                                <input
+                                <label htmlFor={`${baseId}-${index}-radius`} className="block text-xs text-[var(--wjs-color-text-dim,gray)] mb-1">{trStr("Radio del borde", language)}</label>
+                                <Input tone="bare"
                                     type="text"
+                                    id={`${baseId}-${index}-radius`}
                                     value={styles[index]?.borderRadius || '0px'}
                                     onChange={(e) => updateColumnStyle(index, 'borderRadius', e.target.value)}
                                     placeholder="0px"
@@ -565,11 +575,12 @@ const baseConfig: any = {
                         const [isModalOpen, setIsModalOpen] = useState(false);
                         return (
                             <div className="flex flex-col gap-2">
-                                <input
+                                <Input tone="bare"
                                     className="p-2 border rounded text-sm w-full"
                                     value={value || ""}
                                     onChange={(e) => onChange(e.target.value)}
                                     placeholder={translate('editor.field.imageUrl', getStoredLanguage())}
+                                    aria-label={translate('editor.field.imageUrl', getStoredLanguage())}
                                 />
                                 <UnstyledButton
                                     className="px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded text-sm text-gray-700 border"
@@ -1651,11 +1662,12 @@ const baseConfig: any = {
                         const [isModalOpen, setIsModalOpen] = useState(false);
                         return (
                             <div className="flex flex-col gap-2">
-                                <input
+                                <Input tone="bare"
                                     className="p-2 border rounded text-sm w-full"
                                     value={value || ""}
                                     onChange={(e) => onChange(e.target.value)}
-                                    placeholder="URL de la imagen"
+                                    placeholder={trStr("URL de la imagen", getStoredLanguage())}
+                                    aria-label={trStr("URL de la imagen", getStoredLanguage())}
                                 />
                                 <UnstyledButton
                                     className="px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded text-sm text-gray-700 border"

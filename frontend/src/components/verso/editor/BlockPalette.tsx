@@ -19,7 +19,7 @@ import { trStr } from "@/lib/editorI18n";
 import { BLOCK_META, GROUP_MS_ICON, GROUP_ORDER, paletteGroupOf, paletteIconOf } from "@/lib/blockCatalog";
 import type { BlockRegistry } from "@/lib/verso/registry";
 import { useRegistryVersion } from "@/lib/verso/useRegistryVersion";
-import { UnstyledButton } from "@/components/ui";
+import { Input, UnstyledButton } from "@/components/ui";
 
 export interface BlockPaletteProps {
     registry: BlockRegistry;
@@ -98,7 +98,7 @@ export default function BlockPalette({ registry, onInsert }: BlockPaletteProps) 
                         size={18}
                         className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ed-outline)] pointer-events-none"
                     />
-                    <input
+                    <Input tone="bare"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder={trStr("Buscar bloque…", language)}

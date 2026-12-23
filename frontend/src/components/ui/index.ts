@@ -15,13 +15,15 @@ export { ActionCard } from "./ActionCard";
 
 // Fields
 export { Field, useFieldA11y } from "./Field";
-export type { FieldProps } from "./Field";
+export type { ControlTone, FieldProps } from "./Field";
 export { Input } from "./Input";
 export type { InputProps } from "./Input";
 export { Textarea } from "./Textarea";
 export type { TextareaProps } from "./Textarea";
 export { Select } from "./Select";
 export type { SelectProps, SelectOption } from "./Select";
+export { NativeSelect } from "./NativeSelect";
+export type { NativeSelectProps } from "./NativeSelect";
 export { Checkbox } from "./Checkbox";
 export { Radio, RadioGroup } from "./Radio";
 export { Switch } from "./Switch";

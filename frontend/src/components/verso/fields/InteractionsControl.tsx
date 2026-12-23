@@ -153,7 +153,7 @@ import IxScrubberControl from "./IxScrubberControl";
 import IxTimeline from "./IxTimeline";
 import { localizeIxWarning } from "@/lib/verso/interactions/warningsI18n";
 import VersoFieldControl from "./VersoFieldControl";
-import { UnstyledButton } from "@/components/ui";
+import { Checkbox, Input, NativeSelect, UnstyledButton } from "@/components/ui";
 
 const BTN =
   "rounded border border-[var(--ed-outline-variant)] px-2 py-1 text-[11px] text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] disabled:opacity-40";
@@ -161,8 +161,6 @@ const HINT = "text-[10px] text-[var(--ed-outline)] mt-1.5";
 // Grupo compuesto (varios controles bajo una leyenda): mismo trazo que el fieldset de ObjectControl.
 const GROUP = "mb-3 rounded border border-[var(--ed-outline-variant)] p-2";
 const LEGEND = "px-1 text-xs font-medium text-[var(--ed-on-surface-variant)]";
-const CHECK =
-  "mb-3 flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ed-on-surface-variant)]";
 
 const TRIGGERS: IxPanelTriggerKind[] = [
   "view",
@@ -491,7 +489,8 @@ export default function InteractionsControl({
             >
               {trf("Intensidad (×{amt})", { amt: amt.toFixed(1) })}
             </label>
-            <input
+            <Input
+              tone="bare"
               id={amtId}
               type="range"
               min={IX_AMT_MIN}
@@ -601,14 +600,13 @@ export default function InteractionsControl({
                 .{" "}
                 {tr("El nombre es un slug: minúsculas, números y guiones — con uno inválido se conserva el último válido.")}
               </p>
-              <label className={CHECK}>
-                <input
-                  type="checkbox"
-                  checked={trigger.toggle === true}
-                  onChange={(e) => onChange(setEventToggle(value, e.target.checked, ixCtx))}
-                />
-                {tr("Cada evento alterna (entra/sale)")}
-              </label>
+              <Checkbox
+                tone="editor"
+                containerClassName="mb-3"
+                label={tr("Cada evento alterna (entra/sale)")}
+                checked={trigger.toggle === true}
+                onChange={(e) => onChange(setEventToggle(value, e.target.checked, ixCtx))}
+              />
             </>
           )}
 
@@ -707,14 +705,14 @@ export default function InteractionsControl({
             <legend className={LEGEND}>{tr("Dónde corre")}</legend>
             <div className="flex flex-wrap items-center gap-x-3">
               {IX_BREAKPOINTS.map((bp) => (
-                <label key={bp} className={CHECK}>
-                  <input
-                    type="checkbox"
-                    checked={!offList.includes(bp)}
-                    onChange={(e) => onChange(setBreakpointOff(value, bp, !e.target.checked, ixCtx))}
-                  />
-                  {tr(IX_BREAKPOINT_LABELS[bp])}
-                </label>
+                <Checkbox
+                  key={bp}
+                  tone="editor"
+                  containerClassName="mb-3"
+                  label={tr(IX_BREAKPOINT_LABELS[bp])}
+                  checked={!offList.includes(bp)}
+                  onChange={(e) => onChange(setBreakpointOff(value, bp, !e.target.checked, ixCtx))}
+                />
               ))}
             </div>
             <p className={`${HINT} mt-0`}>
@@ -849,34 +847,32 @@ export default function InteractionsControl({
                         onChange(setStaggerFrom(value, v as IxStaggerFrom, ixCtx, active))
                       }
                     />
-                    <label className={CHECK}>
-                      <input
-                        type="checkbox"
-                        checked={track.stagger.total === true}
+                    <Checkbox
+                      tone="editor"
+                      containerClassName="mb-3"
+                      label={tr("Repartir como tiempo total")}
+                      checked={track.stagger.total === true}
+                      onChange={(e) =>
+                        onChange(setStaggerTotal(value, e.target.checked, ixCtx, active))
+                      }
+                    />
+                    <div className="flex flex-wrap items-end gap-x-2">
+                      <Checkbox
+                        tone="editor"
+                        containerClassName="mb-3"
+                        label={tr("En rejilla")}
+                        checked={track.stagger.cols != null}
                         onChange={(e) =>
-                          onChange(setStaggerTotal(value, e.target.checked, ixCtx, active))
+                          onChange(
+                            setStaggerCols(
+                              value,
+                              e.target.checked ? IX_STAGGER_COLS_MIN : null,
+                              ixCtx,
+                              active,
+                            ),
+                          )
                         }
                       />
-                      {tr("Repartir como tiempo total")}
-                    </label>
-                    <div className="flex flex-wrap items-end gap-x-2">
-                      <label className={CHECK}>
-                        <input
-                          type="checkbox"
-                          checked={track.stagger.cols != null}
-                          onChange={(e) =>
-                            onChange(
-                              setStaggerCols(
-                                value,
-                                e.target.checked ? IX_STAGGER_COLS_MIN : null,
-                                ixCtx,
-                                active,
-                              ),
-                            )
-                          }
-                        />
-                        {tr("En rejilla")}
-                      </label>
                       {track.stagger.cols != null && (
                         <div className="min-w-16 flex-1">
                           <VersoFieldControl
@@ -971,26 +967,24 @@ export default function InteractionsControl({
                         }
                       />
                     </div>
-                    <label className={CHECK}>
-                      <input
-                        type="checkbox"
-                        checked={infinite}
-                        onChange={(e) =>
-                          onChange(setRepeat(value, e.target.checked ? "inf" : 1, ixCtx, active))
-                        }
-                      />
-                      {tr("Infinita")}
-                    </label>
-                    <label className={CHECK}>
-                      <input
-                        type="checkbox"
-                        checked={track.alt === true}
-                        onChange={(e) =>
-                          onChange(setAlternate(value, e.target.checked, ixCtx, active))
-                        }
-                      />
-                      {tr("Ida y vuelta")}
-                    </label>
+                    <Checkbox
+                      tone="editor"
+                      containerClassName="mb-3"
+                      label={tr("Infinita")}
+                      checked={infinite}
+                      onChange={(e) =>
+                        onChange(setRepeat(value, e.target.checked ? "inf" : 1, ixCtx, active))
+                      }
+                    />
+                    <Checkbox
+                      tone="editor"
+                      containerClassName="mb-3"
+                      label={tr("Ida y vuelta")}
+                      checked={track.alt === true}
+                      onChange={(e) =>
+                        onChange(setAlternate(value, e.target.checked, ixCtx, active))
+                      }
+                    />
                   </div>
                 </fieldset>
               )}
@@ -1334,7 +1328,8 @@ function StepColorRow({ label, value, token, readOnly, onChange, onToken }: Step
       </label>
       <div className="flex items-center gap-1">
         {/* `readOnly` no existe en un input de color (no hay caret): `disabled` es el equivalente. */}
-        <input
+        <Input
+          tone="bare"
           id={id}
           type="color"
           aria-label={trf("{label}: color propio", { label })}
@@ -1343,23 +1338,22 @@ function StepColorRow({ label, value, token, readOnly, onChange, onToken }: Step
           disabled={readOnly || token !== undefined}
           onChange={(e) => onChange(hexToInt(e.target.value))}
         />
-        <select
+        <NativeSelect
+          tone="bare"
           id={selId}
           aria-label={trf("{label}: color del tema", { label })}
           className="h-8 min-w-0 flex-1 rounded border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-high)] px-1 text-xs text-[var(--ed-on-surface)] disabled:cursor-default disabled:opacity-40"
           value={token ?? IX_TINT_NONE}
           disabled={readOnly}
-          onChange={(e) =>
-            onToken(e.target.value === IX_TINT_NONE ? undefined : (e.target.value as IxColorToken))
-          }
-        >
-          <option value={IX_TINT_NONE}>{tr("Color propio")}</option>
-          {IX_COLOR_TOKENS.map((t) => (
-            <option key={t} value={t}>
-              {trf("Del tema: {name}", { name: tr(IX_COLOR_TOKEN_LABELS[t]) })}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => onToken(v === IX_TINT_NONE ? undefined : (v as IxColorToken))}
+          options={[
+            { value: IX_TINT_NONE, label: tr("Color propio") },
+            ...IX_COLOR_TOKENS.map((t) => ({
+              value: t,
+              label: trf("Del tema: {name}", { name: tr(IX_COLOR_TOKEN_LABELS[t]) }),
+            })),
+          ]}
+        />
       </div>
     </div>
   );

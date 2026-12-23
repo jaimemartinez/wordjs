@@ -53,7 +53,7 @@ export interface CSSData {
     overflow?: string;
 }
 
-const ControlLabelContext = React.createContext<string | undefined>(undefined);
+export const ControlLabelContext = React.createContext<string | undefined>(undefined);
 
 // These primitives are EXPORTED so every properties-panel control in the editor is built from the
 // same kit (see AppearanceField). Keep them presentational — no block-specific logic here.
@@ -98,7 +98,7 @@ export const Input = ({ value, onChange, placeholder, type = "text", ariaLabel }
     const groupLabel = React.useContext(ControlLabelContext);
     const { tr } = useEditorTr();
     return (
-        <input
+        <KitInput tone="bare"
             type={type}
             value={value || ""}
             onChange={(e) => onChange(e.target.value)}
@@ -119,17 +119,14 @@ export const Select = ({ value, onChange, options, ariaLabel }: {
     const { tr } = useEditorTr();
     return (
         <div className="relative">
-            <select
+            <NativeSelect
+                tone="bare"
                 value={value || ""}
-                onChange={(e) => onChange(e.target.value)}
+                onChange={onChange}
                 aria-label={ariaLabel || groupLabel}
                 className="w-full pl-2.5 pr-7 py-1.5 text-[13px] bg-[var(--ed-surface-container-lowest)] border border-[var(--ed-outline-variant)] rounded text-[var(--ed-on-surface)] appearance-none hover:border-[var(--ed-outline)] focus:border-[var(--ed-primary)] focus:ring-1 focus:ring-[var(--ed-primary)] outline-none transition-colors duration-200 cursor-pointer"
-            >
-                <option value="">{tr("Default")}</option>
-                {options.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{tr(opt.label)}</option>
-                ))}
-            </select>
+                options={[{ value: "", label: tr("Default") }, ...options.map((opt) => ({ value: opt.value, label: tr(opt.label) }))]}
+            />
             <div className="absolute inset-y-0 right-1.5 flex items-center pointer-events-none text-[var(--ed-outline)]">
                 <MSym name="expand_more" size={14} />
             </div>
@@ -144,7 +141,7 @@ export const ColorPicker = ({ value, onChange }: { value?: string; onChange: (va
         <div className="relative w-8 h-8 rounded border border-[var(--ed-outline-variant)] overflow-hidden shrink-0 transition-all ring-offset-1 group-focus-within/picker:ring-1 ring-[var(--ed-primary)]">
             <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPjxwYXRoIGQ9Ik0wIDBoNHY0SDB6bTQgNGg0djRINHoiIGZpbGw9IiNlN2U3ZTciLz48L3N2Zz4=')] opacity-30"></div>
             <div className="absolute inset-0" style={{ backgroundColor: value || 'transparent' }}></div>
-            <input
+            <KitInput tone="bare"
                 type="color"
                 value={value || "#ffffff"}
                 onChange={(e) => onChange(e.target.value)}
@@ -169,7 +166,7 @@ const shadowPresets = {
 };
 
 import { apiGet } from "@/lib/api";
-import { UnstyledButton } from "@/components/ui";
+import { Input as KitInput, NativeSelect, UnstyledButton } from "@/components/ui";
 
 export const CSSPropertiesControl = ({ value, onChange }: { value: CSSData, onChange: (val: CSSData) => void }) => {
     const { tr } = useEditorTr();
@@ -512,7 +509,7 @@ export const CSSPropertiesControl = ({ value, onChange }: { value: CSSData, onCh
                 <div className="mt-3">
                     <ControlGroup label="Opacity">
                         <div className="flex items-center gap-2 bg-[var(--ed-surface-container-low)] px-2 py-1 rounded border border-[var(--ed-outline-variant)]">
-                            <input
+                            <KitInput tone="bare"
                                 type="range"
                                 min="0"
                                 max="1"

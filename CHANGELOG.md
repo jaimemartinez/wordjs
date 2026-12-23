@@ -16,6 +16,10 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - **The Verso editor's buttons use the admin's form kit.** The toolbar, panels, palette, outline, interactions
   dock and timeline, field controls, bubble menu and canvas controls take their buttons from `@/components/ui`
   (always `type="button"` unless they submit, the kit's focus ring); their look does not change.
+- **The Verso editor's fields use the admin's form kit, which now has an editor look.** Every text field, select,
+  checkbox, colour swatch and slider of the properties panel, the interactions, the menu and tag fields, the media
+  picker and the comments comes from `@/components/ui`; their look does not change. The animation selects, the
+  appearance sliders, the column style fields and the image address fields now have names for screen readers.
 - **Themes, the header and footer editor and database migration use the admin's form kit.** Their fields,
   selects, colour fields, checkboxes, file choosers and buttons come from `@/components/ui`, with labels and
   help tied to each field. Icon-only actions have names, busy actions show the kit's pending state, and the

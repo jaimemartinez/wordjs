@@ -19,7 +19,7 @@
  */
 import React, { useId, useState } from "react";
 import { useEditorTr } from "@/lib/verso/useEditorTr";
-import { UnstyledButton } from "@/components/ui";
+import { Field, Input, NativeSelect, Textarea, UnstyledButton } from "@/components/ui";
 import type {
   ArrayVersoField,
   CustomVersoField,
@@ -70,8 +70,6 @@ export interface VersoFieldControlProps {
 }
 
 const LABEL_CLS = "block text-xs font-medium text-[var(--ed-on-surface-variant)] mb-1";
-const INPUT_CLS =
-  "w-full rounded border border-[var(--ed-outline-variant)] bg-[var(--ed-surface-container-high)] px-2 py-1.5 text-sm text-[var(--ed-on-surface)]";
 const BTN_CLS =
   "rounded border border-[var(--ed-outline-variant)] px-2 py-1 text-xs text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)] disabled:opacity-40";
 
@@ -79,16 +77,11 @@ function labelTextOf(props: VersoFieldControlProps): string {
   return props.label ?? props.field.label ?? props.name ?? "";
 }
 
-function FieldShell({ id, label, children }: { id?: string; label: string; children: React.ReactNode }) {
+function FieldShell({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <div className="mb-3">
-      {label && (
-        <label htmlFor={id} className={LABEL_CLS}>
-          {label}
-        </label>
-      )}
+    <Field tone="editor" label={label} controlId={id} className="mb-3">
       {children}
-    </div>
+    </Field>
   );
 }
 
@@ -121,10 +114,10 @@ function TextControl(props: ControlProps<TextVersoField>) {
   const isColor = !!props.name && COLOR_PROP_KEY.test(props.name);
   const label = tr(labelTextOf(props));
   const input = (
-    <input
+    <Input
+      tone="editor"
       id={id}
       type="text"
-      className={INPUT_CLS}
       value={text}
       placeholder={field.placeholder ? tr(field.placeholder) : undefined}
       readOnly={readOnly}
@@ -138,7 +131,8 @@ function TextControl(props: ControlProps<TextVersoField>) {
           {/* A native colour input always paints a colour: with no #hex (empty = the theme's, a token, a
               gradient) it showed solid black, as if black were chosen (QA M1-36). An "unset" pattern covers it. */}
           <span className="relative h-9 w-9 shrink-0">
-            <input
+            <Input
+              tone="bare"
               type="color"
               aria-label={label}
               data-color-swatch=""
@@ -169,10 +163,10 @@ function TextareaControl(props: ControlProps<TextareaVersoField>) {
   const id = useId();
   return (
     <FieldShell id={id} label={tr(labelTextOf(props))}>
-      <textarea
+      <Textarea
+        tone="editor"
         id={id}
         rows={4}
-        className={INPUT_CLS}
         value={asInputString(value)}
         placeholder={field.placeholder ? tr(field.placeholder) : undefined}
         readOnly={readOnly}
@@ -188,10 +182,10 @@ function NumberControl(props: ControlProps<NumberVersoField>) {
   const id = useId();
   return (
     <FieldShell id={id} label={tr(labelTextOf(props))}>
-      <input
+      <Input
+        tone="editor"
         id={id}
         type="number"
-        className={INPUT_CLS}
         value={typeof value === "number" ? value : ""}
         placeholder={field.placeholder ? tr(field.placeholder) : undefined}
         min={field.min}
@@ -204,17 +198,6 @@ function NumberControl(props: ControlProps<NumberVersoField>) {
   );
 }
 
-/** Tramos consecutivos de opciones con el mismo `group` (el índice global se conserva: es el value). */
-function groupRuns<T extends { group?: string }>(options: readonly T[]): { group?: string; start: number; items: T[] }[] {
-  const runs: { group?: string; start: number; items: T[] }[] = [];
-  options.forEach((option, i) => {
-    const last = runs[runs.length - 1];
-    if (last && last.group === option.group) last.items.push(option);
-    else runs.push({ group: option.group, start: i, items: [option] });
-  });
-  return runs;
-}
-
 function SelectControl(props: ControlProps<SelectVersoField>) {
   const { field, value, onChange, readOnly } = props;
   const { tr } = useEditorTr();
@@ -222,32 +205,21 @@ function SelectControl(props: ControlProps<SelectVersoField>) {
   const selected = optionIndexOf(field.options, value);
   return (
     <FieldShell id={id} label={tr(labelTextOf(props))}>
-      <select
+      <NativeSelect
         id={id}
-        className={INPUT_CLS}
         value={selected === -1 ? "" : String(selected)}
         disabled={readOnly}
-        onChange={(e) => onChange(optionValueAt(field.options, e.target.value))}
-      >
-        {selected === -1 && <option value="" disabled />}
-        {groupRuns(field.options).map((run) =>
-          run.group ? (
-            <optgroup key={`g${run.start}`} label={tr(run.group)}>
-              {run.items.map((option, j) => (
-                <option key={run.start + j} value={String(run.start + j)}>
-                  {tr(option.label)}
-                </option>
-              ))}
-            </optgroup>
-          ) : (
-            run.items.map((option, j) => (
-              <option key={run.start + j} value={String(run.start + j)}>
-                {tr(option.label)}
-              </option>
-            ))
-          ),
-        )}
-      </select>
+        onChange={(v) => onChange(optionValueAt(field.options, v))}
+        options={[
+          ...(selected === -1 ? [{ value: "", label: "", disabled: true }] : []),
+          // El value es el índice global: las opciones pueden no ser strings.
+          ...field.options.map((option, i) => ({
+            value: String(i),
+            label: tr(option.label),
+            group: option.group ? tr(option.group) : undefined,
+          })),
+        ]}
+      />
     </FieldShell>
   );
 }
@@ -275,7 +247,8 @@ function RadioControl(props: ControlProps<RadioVersoField>) {
                 : "text-[var(--ed-on-surface-variant)] hover:bg-[var(--ed-surface-container)]"
             }`}
           >
-            <input
+            <Input
+              tone="bare"
               type="radio"
               name={groupName}
               className="sr-only"

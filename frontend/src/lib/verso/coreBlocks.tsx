@@ -205,6 +205,7 @@ function MediaUrlField({ value, onChange, placeholder, remember }: {
                 value={(value as string) || ""}
                 onChange={(e) => commitSrc(e.target.value)}
                 placeholder={tr(placeholder)}
+                aria-label={tr(placeholder)}
             />
             <button
                 type="button"
