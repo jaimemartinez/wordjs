@@ -58,3 +58,15 @@ describe("plugin loader: a bundle that needs a newer WordJS", () => {
         expect(html).toContain(translate("plugins.needsNewerCore.titleUnknown"));
     });
 });
+
+describe("marketplace card: above a range with an upper bound (QA M3-28)", () => {
+    const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "MarketplaceTab.tsx"), "utf8");
+    it("says the plugin is only for that range and does not send the admin to Updates", () => {
+        expect(src).toMatch(/\{e\.coreTooNew \? \([\s\S]{0,200}plugins\.marketplace\.coreTooNew[\s\S]{0,200}\) : \(<>[\s\S]{0,200}plugins\.marketplace\.needsNewerCore[\s\S]{0,400}\/admin\/update/);
+        for (const lang of ["es", "en", "pt"]) {
+            const text = (translations as any)[lang]["plugins.marketplace.coreTooNew"] as string;
+            expect(text).toContain("{range}");
+            expect(text).toContain("{current}");
+        }
+    });
+});

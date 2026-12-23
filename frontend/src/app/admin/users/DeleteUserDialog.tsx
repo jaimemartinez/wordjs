@@ -11,7 +11,8 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import DialogLayer from "@/components/DialogLayer";
-import { apiGetPaged, usersApi, type User } from "@/lib/api";
+import { apiGetPaged, usersApi, accountBoundSessionAddress, userSaveErrorText, type User } from "@/lib/api";
+import { apiErrorText } from "@/lib/apiErrorText";
 import { useI18n } from "@/contexts/I18nContext";
 import { runEach } from "@/lib/bulkRun";
 
@@ -39,6 +40,11 @@ export default function DeleteUserDialog({ user: single, users: many, currentUse
     const bulk = targets.length > 1;
     const targetKey = targets.map((u) => u.id).join(",");
     const { t } = useI18n();
+    /** A failed row's reason in the panel's language (QA X2R-04), the server's words only when unknown. */
+    const failureText = (f: { reason: string; error?: unknown }): string => {
+        if (f.error !== undefined && accountBoundSessionAddress(f.error) !== null) return userSaveErrorText(f.error, t);
+        return (f.error !== undefined ? apiErrorText(t, f.error) : "") || f.reason;
+    };
     const titleId = useId();
     const cancelRef = useRef<HTMLButtonElement>(null);
     const [entries, setEntries] = useState<number | null>(null);
@@ -76,8 +82,8 @@ export default function DeleteUserDialog({ user: single, users: many, currentUse
         if (result.done.length) onDeleted();
         if (!result.failed.length) { onClose(); return; }
         setError(bulk
-            ? `${t("users.bulk.deleteFailed").replace("{n}", String(result.failed.length))} ${result.failed[0].reason}`
-            : (result.failed[0].reason || t("users.delete.failed")));
+            ? `${t("users.bulk.deleteFailed").replace("{n}", String(result.failed.length))} ${failureText(result.failed[0])}`
+            : (failureText(result.failed[0]) || t("users.delete.failed")));
         setBusy(false);
     };
 

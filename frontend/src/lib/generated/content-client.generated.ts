@@ -275,6 +275,8 @@ export interface ContentListOptions {
     page?: number;
     perPage?: number;
     search?: string;
+    /** A list screen: each record without its rendered body and editor tree (`?context=list`). */
+    summary?: boolean;
 }
 
 export interface PagedResult<T> {
@@ -299,6 +301,7 @@ export function createContentClient(transport: ContentTransport) {
             params.append('page', String(opts.page || 1));
             params.append('per_page', String(opts.perPage || 20));
             if (opts.search) params.append('search', opts.search);
+            if (opts.summary) params.append('context', 'list');
             return transport.getPaged<ContentRecord[]>(`/posts?${params.toString()}`);
         },
         list(type = 'post', status?: string) {

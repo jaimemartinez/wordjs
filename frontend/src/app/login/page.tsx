@@ -32,6 +32,12 @@ function LoginForm() {
     // second view asking for the authenticator (or backup) code.
     const [mfaToken, setMfaToken] = useState<string | null>(null);
     const [mfaCode, setMfaCode] = useState("");
+    // Arriving from «Delete my account»: say so, or the screen reads as a plain sign-out (QA X2R-06).
+    const [deletedNotice, setDeletedNotice] = useState(false);
+
+    useEffect(() => {
+        try { if (new URLSearchParams(window.location.search).get("deleted") === "1") setDeletedNotice(true); } catch { /* no query */ }
+    }, []);
 
     useEffect(() => {
         const back = currentReturnPath();
@@ -123,6 +129,9 @@ function LoginForm() {
                     </form>
                 ) : (
                 <form onSubmit={handleSubmit} className="space-y-6">
+                    {deletedNotice && (
+                        <div role="status" data-account-deleted="" className="bg-emerald-50 text-emerald-800 px-4 py-3 rounded-lg text-sm font-medium">{t('login.accountDeleted')}</div>
+                    )}
                     <Input
                         id="login-username"
                         size="md"

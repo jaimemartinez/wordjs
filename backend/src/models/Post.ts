@@ -190,7 +190,7 @@ class Post {
     // "resolved, no featured image" (also when `_thumbnail_id` names a row that is not an attachment);
     // `parent` is the row the attachment hangs off (null when unattached or dangling). WHO may see the
     // attachment is decided per caller in toJSON, never here: this cache is viewer-independent.
-    _featuredImageCache?: { post: any; attachedFile: any; parent: any; remoteUrl?: string } | undefined;
+    _featuredImageCache?: { post: any; attachedFile: any; parent: any; remoteUrl?: string; metadata?: any } | undefined;
     // Optional pre-loaded terms (set by hydrateRelations to avoid the per-post taxonomy query in
     // toJSON()). Same contract as _featuredImageCache: `undefined` means "not resolved yet" and
     // toJSON falls back to ONE per-post query; a post with no terms gets an empty-but-DEFINED bucket
@@ -439,7 +439,7 @@ class Post {
      * hydrateRelations() left on the instance; otherwise a few per-post queries, memoized the same way.
      * Viewer-independent on purpose — see toJSON for who may see it.
      */
-    async loadFeaturedImage(): Promise<{ post: any; attachedFile: any; parent: any; remoteUrl?: string }> {
+    async loadFeaturedImage(): Promise<{ post: any; attachedFile: any; parent: any; remoteUrl?: string; metadata?: any }> {
         if (this._featuredImageCache !== undefined) return this._featuredImageCache;
         const none = { post: null, attachedFile: null, parent: null };
         // Prefer pre-loaded meta (hydrateRelations) to avoid an extra per-post query.
@@ -455,11 +455,14 @@ class Post {
         // the same key models/Media.formatAttachment prefers): the featured image is THAT url, not the
         // local /uploads path of a file never fetched (a 404, and a broken og:image).
         const remote = await Post.getMeta(row.id, '_wxr_remote_url');
+        // The sizes the upload wrote, so a page can offer them as a srcset instead of always the original.
+        const metadata = await Post.getMeta(row.id, '_wp_attachment_metadata');
         return (this._featuredImageCache = {
             post: row,
             attachedFile: attachedFile != null ? attachedFile : null,
             parent: parent || null,
             remoteUrl: typeof remote === 'string' && /^https?:\/\//i.test(remote) ? remote : undefined,
+            metadata: metadata && typeof metadata === 'object' ? metadata : undefined,
         });
     }
 
@@ -580,11 +583,18 @@ class Post {
                 sitePath = `/uploads/${safePath.replace(/^\/+/, '')}`;
             }
 
+            // The local file's size ladder (QA S1-R2-09): only for a file served from /uploads, where the
+            // derivatives sit beside it — never for a remote or a private attachment.
+            const md: any = featured.metadata;
+            const details = sitePath && sitePath.startsWith('/uploads/') && !featured.remoteUrl && md && md.sizes && typeof md.sizes === 'object'
+                ? { width: Number(md.width) || 0, height: Number(md.height) || 0, sizes: md.sizes, sources: md.sources && typeof md.sources === 'object' ? md.sources : {} }
+                : undefined;
             json.featuredMedia = {
                 id: featuredImage.id,
                 url: dynamicUrl,
                 ...(sitePath ? { path: sitePath } : {}),
-                title: featuredImage.postTitle
+                title: featuredImage.postTitle,
+                ...(details ? { mediaDetails: details } : {}),
             };
         }
 
@@ -1309,10 +1319,14 @@ class Post {
             } else {
                 // Best-effort fallback: no usable FTS engine (sqlite-legacy, FTS5 compiled out, a term
                 // too short for MySQL's min token size, or nothing indexable survived sanitisation).
-                const { containsSql, containsPattern } = require('../core/sql-like');
-                conditions.push(`(${containsSql(`${col}post_title`)} OR ${containsSql(`${col}post_content`)})`);
-                const searchTerm = containsPattern(search);
-                params.push(searchTerm, searchTerm);
+                // Every word must appear (title or body), as the full-text engines answer.
+                const { containsSql, containsPattern, searchWords } = require('../core/sql-like');
+                const words = searchWords(search);
+                for (const word of words.length ? words : [String(search)]) {
+                    conditions.push(`(${containsSql(`${col}post_title`)} OR ${containsSql(`${col}post_content`)})`);
+                    const searchTerm = containsPattern(word);
+                    params.push(searchTerm, searchTerm);
+                }
             }
         }
 
