@@ -484,16 +484,37 @@ router.post('/test-db', async (req: Request, res: Response) => {
     } catch (e: any) {
         const message = e && e.message ? e.message : 'Connection failed.';
         if (isCertificateError(e)) return res.json({ ok: false, error: `${message}. ${DB_TLS_VERIFY_HINT}` });
-        return res.json({ ok: false, error: explainDbConnectError(e, dbDriver, dbConn) });
+        // A timeout on a port that DOES accept connections is not a firewall: something else listens there
+        // and never answered as this engine (MySQL pointed at PostgreSQL's port waits for a greeting that
+        // never comes) — QA M3-33.
+        let listening = false;
+        if (isConnectTimeout(e) && dbConn && dbConn.host) listening = await tcpAccepts(String(dbConn.host), Number(dbConn.port) || (dbDriver === 'mysql' ? 3306 : 5432), 1500);
+        return res.json({ ok: false, error: explainDbConnectError(e, dbDriver, dbConn, { listening }) });
     }
 });
+
+function isConnectTimeout(e: any): boolean {
+    return String((e && e.code) || '') === 'ETIMEDOUT' || /timeout expired|timed out/i.test(String((e && e.message) || ''));
+}
+
+/** Whether host:port completes a TCP handshake within `ms` (never throws). */
+function tcpAccepts(host: string, port: number, ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+        if (!Number.isInteger(port) || port <= 0 || port > 65535) return resolve(false);
+        const socket = require('net').connect({ host, port });
+        const done = (ok: boolean) => { socket.destroy(); resolve(ok); };
+        socket.setTimeout(ms, () => done(false));
+        socket.once('connect', () => done(true));
+        socket.once('error', () => done(false));
+    });
+}
 
 /**
  * What a failed "Test connection" means, in words that say which field to check — the driver's own
  * message (kept at the end) is a code like ETIMEDOUT, or for a port of the other engine, "Received
  * unexpected copyData message".
  */
-function explainDbConnectError(e: any, dbDriver: string, dbConn: any): string {
+function explainDbConnectError(e: any, dbDriver: string, dbConn: any, probe: { listening?: boolean } = {}): string {
     const raw = String((e && e.message) || 'Connection failed.');
     const code = String((e && e.code) || '');
     const host = String((dbConn && dbConn.host) || '');
@@ -502,6 +523,7 @@ function explainDbConnectError(e: any, dbDriver: string, dbConn: any): string {
     let hint = '';
     if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') hint = `The host name "${host}" could not be found. Check the Host field.`;
     else if (code === 'ECONNREFUSED') hint = `Nothing accepts connections on ${host}:${port}. Check the Host and Port fields, and that the database server is running.`;
+    else if ((code === 'ETIMEDOUT' || /timeout expired|timed out/i.test(raw)) && probe.listening) hint = `Something accepts connections on ${host}:${port} but never answered as ${engine}: is this the port of another service (the other database engine uses ${dbDriver === 'mysql' ? '5432' : '3306'})? Check the Port field.`;
     else if (code === 'ETIMEDOUT' || /timeout expired|timed out/i.test(raw)) hint = `No answer from ${host}:${port} in time: the host is wrong or unreachable, or a firewall blocks the port.`;
     else if (code === '28P01' || code === 'ER_ACCESS_DENIED_ERROR' || /password authentication failed|Access denied/i.test(raw)) hint = 'The database refused this user and password. Check the User and Password fields.';
     else if (code === '3D000' || code === 'ER_BAD_DB_ERROR') hint = 'This database does not exist on the server. Check the Database field, or create the database first.';
