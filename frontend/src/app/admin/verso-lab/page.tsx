@@ -66,6 +66,7 @@ import OverlayLayer from "@/components/verso/overlay/OverlayLayer";
 import { editSelectedInline } from "@/components/verso/overlay/actionBarCommands";
 import DnDDriver from "@/components/verso/dnd/DnDDriver";
 import { registerCoreBlocks, coreBlockCategories } from "@/lib/verso/coreBlocks";
+import { UnstyledButton } from "@/components/ui";
 
 /* ------------------------------------------------------------------ */
 /* Registry: los 30 bloques core REALES (lib/verso/coreBlocks.tsx),     */
@@ -264,7 +265,7 @@ function VersoLabBench({ fixture }: { fixture: LabFixtureKey }) {
                         <h3 className={PANEL_TITLE_CLS}>{coreBlockCategories[categoryKey] ?? categoryKey}</h3>
                         <div className="flex flex-col gap-1">
                             {defs.map((def) => (
-                                <button
+                                <UnstyledButton
                                     key={def.type}
                                     type="button"
                                     className={`${TOOL_BTN_CLS} text-left`}
@@ -273,7 +274,7 @@ function VersoLabBench({ fixture }: { fixture: LabFixtureKey }) {
                                     onClick={() => insertType(def.type)}
                                 >
                                     {def.label ?? def.type}
-                                </button>
+                                </UnstyledButton>
                             ))}
                         </div>
                     </div>
@@ -284,7 +285,7 @@ function VersoLabBench({ fixture }: { fixture: LabFixtureKey }) {
             <main className="flex min-w-0 flex-1 flex-col">
                 <header className="flex items-center gap-2 border-b border-[var(--ed-outline-variant,#d5d2e0)] bg-[var(--ed-surface,#ffffff)] px-3 py-2">
                     <strong className="text-xs">Verso Lab</strong>
-                    <button
+                    <UnstyledButton
                         type="button"
                         className={TOOL_BTN_CLS}
                         aria-label="Deshacer"
@@ -292,8 +293,8 @@ function VersoLabBench({ fixture }: { fixture: LabFixtureKey }) {
                         onClick={() => handle.undo()}
                     >
                         ↶ Deshacer
-                    </button>
-                    <button
+                    </UnstyledButton>
+                    <UnstyledButton
                         type="button"
                         className={TOOL_BTN_CLS}
                         aria-label="Rehacer"
@@ -301,7 +302,7 @@ function VersoLabBench({ fixture }: { fixture: LabFixtureKey }) {
                         onClick={() => handle.redo()}
                     >
                         ↷ Rehacer
-                    </button>
+                    </UnstyledButton>
                     <ViewportControls value={device} onChange={setDevice} />
                     {/* HUD dev: re-renders del banco + coste del último transact + percentiles */}
                     <span
