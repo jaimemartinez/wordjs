@@ -11,6 +11,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   selects, colour fields, checkboxes, file choosers and buttons come from `@/components/ui`, with labels and
   help tied to each field. Icon-only actions have names, busy actions show the kit's pending state, and the
   Installed/Marketplace tabs say which one is on.
+- **The media library, its folders and the image editor use the admin's form kit.** The file details fields, the
+  search and filters, the folder dialogs, the crop ratio and final width, the private-file boxes and the file
+  chooser come from `@/components/ui`, with labels and help tied to each field; close buttons have names.
 
 ### Fixed
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend

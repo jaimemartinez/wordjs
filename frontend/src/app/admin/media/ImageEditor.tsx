@@ -11,7 +11,7 @@ import { mediaApi, type MediaItem } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
 import { useToast } from "@/contexts/ToastContext";
 import DialogLayer from "@/components/DialogLayer";
-import { Button } from "@/components/ui";
+import { Button, IconButton, Input, Select, UnstyledButton } from "@/components/ui";
 import {
     FULL_CROP, clampCrop, cropForAspect, dragCrop, editRequest, resultSize, rotatedSize, turn,
     type CropBox, type ImageEditState,
@@ -162,37 +162,35 @@ export default function ImageEditor({ item, onClose, onSaved }: { item: MediaIte
                         <h3 id="image-editor-title" className="text-xl font-black text-gray-900">{t("media.edit.title")}</h3>
                         <p className="text-xs font-medium text-gray-500 mt-1">{t("media.edit.keepsEarlier")}</p>
                     </div>
-                    <button type="button" onClick={onClose} aria-label={t("common.close")} className="w-11 h-11 shrink-0 rounded-full bg-gray-50 text-gray-500 hover:bg-gray-100 flex items-center justify-center">
-                        <i className="fa-solid fa-xmark text-lg"></i>
-                    </button>
+                    <IconButton icon="fa-xmark" label={t("common.close")} onClick={onClose} className="!rounded-full bg-gray-50" />
                 </div>
 
                 <div className="flex flex-wrap gap-2" role="toolbar" aria-label={t("media.edit.title")}>
-                    <button type="button" className={toolClass} onClick={() => reshape({ rotate: turn(state.rotate, -90) })}>
+                    <UnstyledButton className={toolClass} onClick={() => reshape({ rotate: turn(state.rotate, -90) })}>
                         <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>{t("media.edit.rotateLeft")}
-                    </button>
-                    <button type="button" className={toolClass} onClick={() => reshape({ rotate: turn(state.rotate, 90) })}>
+                    </UnstyledButton>
+                    <UnstyledButton className={toolClass} onClick={() => reshape({ rotate: turn(state.rotate, 90) })}>
                         <i className="fa-solid fa-rotate-right" aria-hidden="true"></i>{t("media.edit.rotateRight")}
-                    </button>
-                    <button type="button" className={toolClass} aria-pressed={state.flipH} onClick={() => reshape({ flipH: !state.flipH })}>
+                    </UnstyledButton>
+                    <UnstyledButton className={toolClass} aria-pressed={state.flipH} onClick={() => reshape({ flipH: !state.flipH })}>
                         <i className="fa-solid fa-left-right" aria-hidden="true"></i>{t("media.edit.flipH")}
-                    </button>
-                    <button type="button" className={toolClass} aria-pressed={state.flipV} onClick={() => reshape({ flipV: !state.flipV })}>
+                    </UnstyledButton>
+                    <UnstyledButton className={toolClass} aria-pressed={state.flipV} onClick={() => reshape({ flipV: !state.flipV })}>
                         <i className="fa-solid fa-up-down" aria-hidden="true"></i>{t("media.edit.flipV")}
-                    </button>
-                    <label className="flex items-center gap-2 text-sm font-bold text-gray-700">
-                        {t("media.edit.aspect")}
-                        <select className="min-h-11 rounded-xl border border-gray-200 px-2 text-sm" value={aspectKey} onChange={(e) => chooseAspect(e.target.value)}>
-                            {ASPECTS.map((a) => (
-                                <option key={a.key} value={a.key}>
-                                    {a.key === "free" ? t("media.edit.aspectFree") : a.key === "original" ? t("media.edit.aspectOriginal") : a.key}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    <button type="button" className={toolClass} onClick={() => { setAspectKey("free"); setState((s) => ({ ...s, crop: FULL_CROP })); }}>
+                    </UnstyledButton>
+                    <div className="flex items-center gap-2">
+                        <span id="image-editor-aspect" className="text-sm font-bold text-gray-700">{t("media.edit.aspect")}</span>
+                        <Select
+                            aria-labelledby="image-editor-aspect"
+                            containerClassName="w-40"
+                            value={aspectKey}
+                            onChange={chooseAspect}
+                            options={ASPECTS.map((a) => ({ value: a.key, label: a.key === "free" ? t("media.edit.aspectFree") : a.key === "original" ? t("media.edit.aspectOriginal") : a.key }))}
+                        />
+                    </div>
+                    <UnstyledButton className={toolClass} onClick={() => { setAspectKey("free"); setState((s) => ({ ...s, crop: FULL_CROP })); }}>
                         <i className="fa-solid fa-expand" aria-hidden="true"></i>{t("media.edit.resetCrop")}
-                    </button>
+                    </UnstyledButton>
                 </div>
 
                 <div className="flex items-center justify-center bg-gray-100 rounded-2xl p-3 sm:p-6 min-h-[200px]">
@@ -243,20 +241,18 @@ export default function ImageEditor({ item, onClose, onSaved }: { item: MediaIte
                 </div>
 
                 <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                        <label htmlFor="image-editor-width" className="text-[11px] font-black uppercase tracking-widest text-gray-500 block mb-1.5">{t("media.edit.width")}</label>
-                        <input
-                            id="image-editor-width"
-                            type="number"
-                            min={1}
-                            inputMode="numeric"
-                            className="w-40 min-h-11 rounded-xl border border-gray-200 px-3 text-sm"
-                            value={state.width ?? ""}
-                            onChange={(e) => setState((s) => ({ ...s, width: e.target.value ? Math.max(1, Math.floor(Number(e.target.value))) : null }))}
-                            aria-describedby="image-editor-width-help"
-                        />
-                        <p id="image-editor-width-help" className="text-[11px] text-gray-500 mt-1">{t("media.edit.widthHelp")}</p>
-                    </div>
+                    <Input
+                        id="image-editor-width"
+                        type="number"
+                        size="sm"
+                        min={1}
+                        inputMode="numeric"
+                        label={t("media.edit.width")}
+                        help={t("media.edit.widthHelp")}
+                        containerClassName="max-w-xs"
+                        value={state.width ?? ""}
+                        onChange={(e) => setState((s) => ({ ...s, width: e.target.value ? Math.max(1, Math.floor(Number(e.target.value))) : null }))}
+                    />
                     <p className="text-sm font-bold text-gray-700" aria-live="polite">
                         {t("media.edit.result").replace("{w}", String(result.width)).replace("{h}", String(result.height))}
                     </p>
