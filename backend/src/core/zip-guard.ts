@@ -68,4 +68,11 @@ export function assertZipWithinBudget(entries: any[], opts: ZipBudget = {}): voi
     }
 }
 
-module.exports = { assertZipWithinBudget };
+/**
+ * The largest plugin package (the ZIP itself) an upload or a marketplace install accepts. The expansion is
+ * bounded separately (DEFAULTS.maxTotalBytes, 200 MB uncompressed), so this only has to be large enough for
+ * a real plugin: it was 10 MB, and the conference manager already ships at about 9 MB.
+ */
+const PLUGIN_PACKAGE_MAX_BYTES = 50 * 1024 * 1024;
+
+module.exports = { assertZipWithinBudget, PLUGIN_PACKAGE_MAX_BYTES };

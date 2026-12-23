@@ -84,6 +84,12 @@
     background: var(--cf-card); color: var(--cf-ink);
     box-shadow: var(--cf-shadow-sm), 0 0 0 1px var(--cf-line);
 }
+/* On a phone the pills wrap onto a second row instead of running past the screen, where the last tab was
+   cut off (QA S4-R2-07: «Settings» / «Report» unreachable at 375 px). */
+@media (max-width: 640px) {
+    .plugin-admin-tickets .cf-tabs { display: flex; flex-wrap: wrap; max-width: 100%; }
+    .plugin-admin-tickets .cf-tab { padding: 0.5rem 0.8rem; }
+}
 .plugin-admin-tickets .cf-badge {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 1.3rem; height: 1.3rem; padding: 0 0.4rem;
