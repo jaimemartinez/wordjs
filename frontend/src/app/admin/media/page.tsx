@@ -15,7 +15,7 @@ import ImageEditor from "./ImageEditor";
 import { canEditImage } from "@/lib/imageEdit";
 import AiSuggestion from "@/components/AiSuggest";
 import { useToast } from "@/contexts/ToastContext";
-import { PageHeader, Button, EmptyState, DataTable, Pagination } from "@/components/ui";
+import { PageHeader, Button, EmptyState, DataTable, Pagination, Checkbox, HiddenFileInput, IconButton, Input, Select, Textarea, UnstyledButton } from "@/components/ui";
 import {
     LIBRARY_PAGE_SIZE,
     buildMediaQuery,
@@ -64,8 +64,6 @@ function PrivateBadge() {
     );
 }
 
-const fieldClass =
-    "w-full px-4 py-3 bg-gray-50 border-2 border-gray-100 rounded-2xl text-sm font-medium text-gray-700 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-gray-300";
 const labelClass = "text-[11px] font-black uppercase tracking-widest text-gray-500 block mb-1.5";
 
 /** An image without alt text is invisible until someone audits the site; the library says so. */
@@ -210,9 +208,7 @@ function MediaDetailModal({
                     )}
                 </div>
                 <div className="w-full md:w-[26rem] p-5 sm:p-8 bg-white md:border-l border-gray-100 flex flex-col md:h-full md:overflow-y-auto">
-                    <button type="button" onClick={onClose} aria-label={t('common.close')} className="absolute top-3 right-3 sm:top-6 sm:right-6 z-20 w-11 h-11 rounded-full bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-gray-900 flex items-center justify-center transition-colors">
-                        <i className="fa-solid fa-xmark text-lg"></i>
-                    </button>
+                    <IconButton icon="fa-xmark" label={t('common.close')} onClick={onClose} className="absolute top-3 right-3 sm:top-6 sm:right-6 z-20 !rounded-full bg-gray-50" />
 
                     <h3 className="text-2xl font-black text-gray-900 italic tracking-tighter mb-1 pr-12 break-words" title={item.title}>
                         {item.title}
@@ -221,24 +217,17 @@ function MediaDetailModal({
 
                     {/* Editable metadata — the four fields PUT /media/:id accepts. */}
                     <div className="space-y-4">
+                        <Input id="media-title" size="sm" label={t('media.field.title')} value={draft.title} onChange={setField("title")} />
                         <div>
-                            <label className={labelClass} htmlFor="media-title">{t('media.field.title')}</label>
-                            <input id="media-title" type="text" className={fieldClass} value={draft.title} onChange={setField("title")} />
-                        </div>
-                        <div>
-                            <label className={labelClass} htmlFor="media-alt">{t('media.field.alt')}</label>
-                            <input
+                            <Input
                                 id="media-alt"
-                                type="text"
-                                className={fieldClass}
+                                size="sm"
+                                label={t('media.field.alt')}
                                 value={draft.alt}
                                 onChange={setField("alt")}
                                 placeholder={t('media.field.altPlaceholder')}
-                                aria-describedby="media-alt-help"
+                                help={t('media.field.altHelp')}
                             />
-                            <p id="media-alt-help" className="text-[11px] font-medium text-gray-500 mt-1.5 leading-snug">
-                                {t('media.field.altHelp')}
-                            </p>
                             {/^image\/(png|jpe?g|webp|gif|avif)$/i.test(item.mimeType) && (
                                 <div className="mt-2">
                                     <AiSuggestion
@@ -250,34 +239,18 @@ function MediaDetailModal({
                                 </div>
                             )}
                         </div>
-                        <div>
-                            <label className={labelClass} htmlFor="media-caption">{t('media.field.caption')}</label>
-                            <input id="media-caption" type="text" className={fieldClass} value={draft.caption} onChange={setField("caption")} />
-                        </div>
-                        <div>
-                            <label className={labelClass} htmlFor="media-description">{t('media.field.description')}</label>
-                            <textarea id="media-description" rows={3} className={`${fieldClass} resize-y`} value={draft.description} onChange={setField("description")} />
-                        </div>
+                        <Input id="media-caption" size="sm" label={t('media.field.caption')} value={draft.caption} onChange={setField("caption")} />
+                        <Textarea id="media-description" rows={3} label={t('media.field.description')} className="resize-y" value={draft.description} onChange={setField("description")} />
                     </div>
 
-                    <div className="mt-6">
-                        <label className="flex items-start gap-3 cursor-pointer min-h-11">
-                            <input
-                                type="checkbox"
-                                className="mt-1 h-5 w-5 shrink-0"
-                                checked={isPrivate}
-                                disabled={changingVisibility}
-                                onChange={toggleVisibility}
-                                aria-describedby="media-private-help"
-                            />
-                            <span>
-                                <span className="text-sm font-bold text-gray-700">{t('media.field.private')}</span>
-                                <span id="media-private-help" className="block text-[11px] font-medium text-gray-500 mt-1 leading-snug">
-                                    {t('media.field.privateHelp')}
-                                </span>
-                            </span>
-                        </label>
-                    </div>
+                    <Checkbox
+                        containerClassName="mt-6"
+                        label={t('media.field.private')}
+                        help={t('media.field.privateHelp')}
+                        checked={isPrivate}
+                        disabled={changingVisibility}
+                        onChange={toggleVisibility}
+                    />
 
                     <div className="space-y-4 my-6">
                         <div>
@@ -322,22 +295,21 @@ function MediaDetailModal({
                         >
                             {saving ? t('common.saving') : t('media.saveChanges')}
                         </Button>
-                        <button
-                            type="button"
+                        <UnstyledButton
                             onClick={() => onRequestMove(item.id)}
                             className="w-full py-4 px-6 bg-gray-50 hover:bg-gray-100 text-gray-900 rounded-2xl transition-all font-bold flex items-center justify-center gap-3 group border border-gray-200 hover:border-gray-300"
                         >
                             <i className="fa-solid fa-folder-tree text-amber-500" aria-hidden="true"></i>
                             <span className="truncate">{t('media.folders.moveTo')}</span>
                             <span className="text-xs font-medium text-gray-500 truncate">({folderName || t('media.folders.unfiled')})</span>
-                        </button>
-                        <button
+                        </UnstyledButton>
+                        <UnstyledButton
                             onClick={copyUrl}
                             className="w-full py-4 px-6 bg-gray-50 hover:bg-gray-100 text-gray-900 rounded-2xl transition-all font-bold flex items-center justify-center gap-3 group border border-gray-200 hover:border-gray-300"
                         >
                             <i className="fa-solid fa-copy text-gray-400 group-hover:text-gray-900 transition-colors"></i>
                             {t('media.copy.url')}
-                        </button>
+                        </UnstyledButton>
                         <a
                             href={item.sourceUrl}
                             target="_blank"
@@ -346,12 +318,12 @@ function MediaDetailModal({
                         >
                             <i className="fa-solid fa-external-link-alt"></i> {t('media.open')}
                         </a>
-                        <button
+                        <UnstyledButton
                             onClick={() => onRequestDelete(item.id)}
                             className="w-full py-4 px-6 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-2xl transition-all font-bold flex items-center justify-center gap-3 border border-red-100 hover:border-red-600"
                         >
-                            <i className="fa-solid fa-trash-can"></i> {t('common.delete')}
-                        </button>
+                            <i className="fa-solid fa-trash-can" aria-hidden="true"></i> {t('common.delete')}
+                        </UnstyledButton>
                     </div>
                 </div>
             </div>
@@ -665,71 +637,57 @@ export default function MediaPage() {
                 actions={
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-3 md:gap-4 items-stretch lg:items-center w-full lg:w-auto">
                         {/* Search */}
-                        <div className="relative group">
-                            <i className="fa-solid fa-search absolute left-5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors"></i>
-                            <input
-                                type="search"
-                                aria-label={t('media.search.placeholder')}
-                                placeholder={t('media.search.placeholder')}
-                                value={searchInput}
-                                onChange={(e) => setSearchInput(e.target.value)}
-                                className="w-full lg:w-64 pl-12 pr-6 py-3.5 lg:py-4 bg-white border-2 border-gray-100 rounded-2xl text-sm font-bold text-gray-700 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-gray-300 shadow-sm"
-                            />
-                        </div>
+                        <Input
+                            type="search"
+                            size="md"
+                            icon="fa-search"
+                            aria-label={t('media.search.placeholder')}
+                            placeholder={t('media.search.placeholder')}
+                            value={searchInput}
+                            onChange={(e) => setSearchInput(e.target.value)}
+                            containerClassName="lg:w-64"
+                            className="bg-white shadow-sm"
+                        />
 
                         {/* Filtro por tipo — consulta al SERVIDOR (mime_type), igual que la búsqueda:
                             el total y el paginador se recalculan con el filtro puesto. */}
-                        <div className="relative group">
-                            <i className="fa-solid fa-filter absolute left-5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
-                            <label className="sr-only" htmlFor="media-type-filter">{t('media.filter.byType')}</label>
-                            <select
-                                id="media-type-filter"
-                                value={mimeType}
-                                onChange={(e) => { setMimeType(e.target.value); setPage(1); }}
-                                className="w-full lg:w-52 pl-12 pr-6 py-3.5 lg:py-4 bg-white border-2 border-gray-100 rounded-2xl text-sm font-bold text-gray-700 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-sm appearance-none cursor-pointer"
-                            >
-                                {MIME_FILTERS.map((option) => (
-                                    <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
-                                ))}
-                            </select>
-                        </div>
+                        <Select
+                            id="media-type-filter"
+                            aria-label={t('media.filter.byType')}
+                            value={mimeType}
+                            onChange={(v) => { setMimeType(v); setPage(1); }}
+                            options={MIME_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+                            containerClassName="lg:w-52"
+                        />
 
                         {/* Visibility filter (public / private items). */}
-                        <div className="relative group">
-                            <i className="fa-solid fa-lock absolute left-5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors pointer-events-none"></i>
-                            <label className="sr-only" htmlFor="media-visibility-filter">{t('media.filter.byVisibility')}</label>
-                            <select
-                                id="media-visibility-filter"
-                                value={visibility}
-                                onChange={(e) => { setVisibility(e.target.value as "" | "public" | "private"); setPage(1); }}
-                                className="w-full lg:w-52 pl-12 pr-6 py-3.5 lg:py-4 bg-white border-2 border-gray-100 rounded-2xl text-sm font-bold text-gray-700 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all shadow-sm appearance-none cursor-pointer"
-                            >
-                                {VISIBILITY_FILTERS.map((option) => (
-                                    <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
-                                ))}
-                            </select>
-                        </div>
+                        <Select
+                            id="media-visibility-filter"
+                            aria-label={t('media.filter.byVisibility')}
+                            value={visibility}
+                            onChange={(v) => { setVisibility(v as "" | "public" | "private"); setPage(1); }}
+                            options={VISIBILITY_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+                            containerClassName="lg:w-52"
+                        />
 
                         {/* View Toggles */}
                         <div role="group" aria-label={t('media.viewMode')} className="flex justify-center bg-white rounded-2xl p-1 border-2 border-gray-100 shadow-sm">
-                            <button
-                                type="button"
+                            <UnstyledButton
                                 onClick={() => setViewMode('grid')}
                                 aria-label={t('media.grid.view')}
                                 aria-pressed={viewMode === 'grid'}
                                 className={`flex-1 lg:flex-none w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-sm transition-all duration-300 ${viewMode === 'grid' ? 'bg-gray-100 text-gray-900 shadow-inner' : 'text-gray-400 hover:text-gray-600'}`}
                             >
                                 <i className="fa-solid fa-table-cells-large" aria-hidden="true"></i>
-                            </button>
-                            <button
-                                type="button"
+                            </UnstyledButton>
+                            <UnstyledButton
                                 onClick={() => setViewMode('list')}
                                 aria-label={t('media.list.view')}
                                 aria-pressed={viewMode === 'list'}
                                 className={`flex-1 lg:flex-none w-11 h-11 shrink-0 rounded-xl flex items-center justify-center text-sm transition-all duration-300 ${viewMode === 'list' ? 'bg-gray-100 text-gray-900 shadow-inner' : 'text-gray-400 hover:text-gray-600'}`}
                             >
-                                <i className="fa-solid fa-list"></i>
-                            </button>
+                                <i className="fa-solid fa-list" aria-hidden="true"></i>
+                            </UnstyledButton>
                         </div>
 
                         {/* Upload Button — the hidden input is triggered from the Button's own onClick
@@ -742,11 +700,13 @@ export default function MediaPage() {
                         >
                             {uploading ? (uploadStep ? `${t('media.uploading')} ${uploadStep.index} / ${uploadStep.total}` : t('media.uploading')) : t('media.upload')}
                         </Button>
-                        <label className="flex items-center gap-2 min-h-11 text-xs font-bold text-gray-600 cursor-pointer whitespace-nowrap">
-                            <input type="checkbox" className="h-5 w-5" checked={uploadPrivate} onChange={(e) => setUploadPrivate(e.target.checked)} />
-                            {t('media.uploadPrivate')}
-                        </label>
-                        <input ref={fileInputRef} type="file" onChange={handleInputChange} className="hidden" multiple accept="image/*,video/*,application/pdf" />
+                        <Checkbox
+                            containerClassName="flex items-center min-h-11 whitespace-nowrap"
+                            label={t('media.uploadPrivate')}
+                            checked={uploadPrivate}
+                            onChange={(e) => setUploadPrivate(e.target.checked)}
+                        />
+                        <HiddenFileInput ref={fileInputRef} onChange={handleInputChange} multiple accept="image/*,video/*,application/pdf" />
                     </div>
                 }
             />
@@ -757,9 +717,7 @@ export default function MediaPage() {
                 <div role="alert" className="mb-6 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700" data-testid="media-upload-failures">
                     <div className="flex items-start justify-between gap-3">
                         <p className="font-bold">{t('media.upload.failedTitle')}</p>
-                        <button type="button" onClick={() => setUploadFailures([])} className="min-h-11 min-w-11 -m-3 text-red-500 hover:text-red-700" aria-label={t('common.close')}>
-                            <i className="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
+                        <IconButton icon="fa-xmark" label={t('common.close')} variant="danger" size="sm" className="-m-1.5" onClick={() => setUploadFailures([])} />
                     </div>
                     <ul className="mt-2 space-y-1">
                         {uploadFailures.map((f, i) => (
@@ -827,7 +785,7 @@ export default function MediaPage() {
                 {/* Where we are, and where an upload goes. */}
                 {typeof folderSel === "number" && (
                     <nav aria-label={t('media.folders.path')} className="mb-4 flex flex-wrap items-center gap-1 text-sm font-bold text-gray-600" data-testid="media-folder-path">
-                        <button type="button" className="min-h-9 px-2 rounded-lg hover:bg-white" onClick={() => chooseFolder("all")}>{t('media.folders.all')}</button>
+                        <UnstyledButton className="min-h-9 px-2 rounded-lg hover:bg-white" onClick={() => chooseFolder("all")}>{t('media.folders.all')}</UnstyledButton>
                         {folderSel === 0 ? (
                             <><i className="fa-solid fa-chevron-right text-[10px] text-gray-400" aria-hidden="true"></i><span className="px-2">{t('media.folders.unfiled')}</span></>
                         ) : folderPath(folders, folderSel).map((f, i, all) => (
@@ -835,7 +793,7 @@ export default function MediaPage() {
                                 <i className="fa-solid fa-chevron-right text-[10px] text-gray-400" aria-hidden="true"></i>
                                 {i === all.length - 1
                                     ? <span className="px-2" aria-current="page">{f.name}</span>
-                                    : <button type="button" className="min-h-9 px-2 rounded-lg hover:bg-white" onClick={() => chooseFolder(f.id)}>{f.name}</button>}
+                                    : <UnstyledButton className="min-h-9 px-2 rounded-lg hover:bg-white" onClick={() => chooseFolder(f.id)}>{f.name}</UnstyledButton>}
                             </span>
                         ))}
                         {folderSel !== 0 && currentFolderName && <span className="ml-2 text-xs font-medium text-gray-500">{t('media.folders.uploadInto').replace('{name}', currentFolderName)}</span>}
@@ -847,7 +805,7 @@ export default function MediaPage() {
                     <div role="region" aria-label={t('media.folders.selection')} className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-blue-50 border border-blue-100 px-4 py-2" data-testid="media-bulk-bar">
                         <span className="text-sm font-bold text-blue-800">{t('media.folders.selected').replace('{n}', String(selectedIds.size))}</span>
                         <Button icon="fa-folder-tree" onClick={() => setMoveIds([...selectedIds])}>{t('media.folders.moveTo')}</Button>
-                        <button type="button" className="min-h-11 px-3 text-sm font-bold text-blue-700 hover:underline" onClick={() => setSelectedIds(new Set())}>{t('media.folders.clearSelection')}</button>
+                        <UnstyledButton className="min-h-11 px-3 text-sm font-bold text-blue-700 hover:underline" onClick={() => setSelectedIds(new Set())}>{t('media.folders.clearSelection')}</UnstyledButton>
                     </div>
                 )}
                 {loading ? (
@@ -880,7 +838,7 @@ export default function MediaPage() {
                                 className="group relative bg-white border-2 border-gray-50 rounded-3xl md:rounded-[32px] overflow-hidden shadow-lg shadow-gray-100/50 hover:shadow-2xl hover:shadow-blue-500/10 hover:border-blue-100 transition-all duration-500 focus-within:ring-2 focus-within:ring-blue-400"
                             >
                                 {/* The whole card opens the file's details: one real button, so it is reachable by keyboard. */}
-                                <button type="button" onClick={() => setPreviewItem(item)} className="block w-full text-left outline-none" aria-label={`${t('media.details')}: ${item.title}`}>
+                                <UnstyledButton onClick={() => setPreviewItem(item)} className="block w-full text-left outline-none" aria-label={`${t('media.details')}: ${item.title}`}>
                                     <div className="aspect-square bg-gray-50 flex items-center justify-center overflow-hidden relative">
                                         {item.mimeType.startsWith('image/') ? (
                                             <img src={mediaThumbnailUrl(item)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
@@ -902,22 +860,21 @@ export default function MediaPage() {
                                         {item.visibility === "private" && <div className="mt-2"><PrivateBadge /></div>}
                                         {item.mimeType.startsWith('image/') && !item.alt && <div className="mt-2"><MissingAltBadge /></div>}
                                     </div>
-                                </button>
+                                </UnstyledButton>
                                 {/* Select it (for «Move to…»): always visible where nothing can hover, and once anything is selected. */}
                                 <label className={`absolute top-2 left-2 w-11 h-11 shrink-0 bg-white/95 rounded-2xl shadow-xl flex items-center justify-center cursor-pointer transition-opacity duration-300 ${selectedIds.size ? "opacity-100" : "opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}>
-                                    <input type="checkbox" className="h-5 w-5" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item.id)}
+                                    <Checkbox className="h-5 w-5 !mt-0" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item.id)}
                                         aria-label={t('media.folders.select').replace('{name}', item.title)} />
                                 </label>
                                 {/* Delete sits on the image corner: always visible where nothing can hover. */}
-                                <button
-                                    type="button"
+                                <UnstyledButton
                                     onClick={(e) => confirmDelete(e, item.id)}
                                     className="absolute top-2 right-2 w-11 h-11 shrink-0 bg-white/95 text-red-500 rounded-2xl shadow-xl flex items-center justify-center opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity duration-300 hover:bg-red-50"
                                     title={t('common.delete')}
                                     aria-label={`${t('common.delete')}: ${item.title}`}
                                 >
                                     <i className="fa-solid fa-trash-can" aria-hidden="true"></i>
-                                </button>
+                                </UnstyledButton>
                             </li>
                         ))}
                     </ul>
@@ -950,9 +907,9 @@ export default function MediaPage() {
                                                 )}
                                             </div>
                                             <div className="min-w-0">
-                                                <button type="button" onClick={() => setPreviewItem(item)} className="text-left font-bold text-gray-700 hover:text-blue-600 transition-colors italic tracking-tight text-base md:text-lg break-all">
+                                                <UnstyledButton onClick={() => setPreviewItem(item)} className="text-left font-bold text-gray-700 hover:text-blue-600 transition-colors italic tracking-tight text-base md:text-lg break-all">
                                                     {item.title}
-                                                </button>
+                                                </UnstyledButton>
                                                 <div className="flex flex-wrap gap-2 mt-1">
                                                     {item.visibility === "private" && <PrivateBadge />}
                                                     {item.mimeType.startsWith('image/') && !item.alt && <MissingAltBadge />}

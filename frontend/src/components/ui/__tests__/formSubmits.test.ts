@@ -54,7 +54,7 @@ describe("forms on the kit say which button submits them", () => {
     });
 
     it("this batch's forms are among them", () => {
-        for (const f of ["app/admin/security/page.tsx", "app/admin/security/AutoRenewalPanel.tsx", "app/admin/security/ServerSettingsPanel.tsx", "app/login/page.tsx"]) {
+        for (const f of ["app/admin/security/page.tsx", "app/admin/security/AutoRenewalPanel.tsx", "app/admin/security/ServerSettingsPanel.tsx", "app/login/page.tsx", "app/admin/media/MediaFolderPanel.tsx"]) {
             expect(onTheKit, f).toContain(f);
         }
     });
