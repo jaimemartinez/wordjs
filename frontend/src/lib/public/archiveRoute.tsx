@@ -5,6 +5,7 @@ import ArchiveContent from "@/components/public/ArchiveContent";
 import type { Post } from "@/lib/api";
 import type { TemplateKind } from "@/lib/templateData";
 import { getSettings } from "@/lib/server-api";
+import { mediaBaseFromSettings } from "@/lib/mediaDelivery";
 import { buildArchiveMetadata, getPostsPerPage, paginate } from "@/lib/public/archives";
 
 /**
@@ -68,6 +69,7 @@ export async function archiveMetadata(spec: ArchiveSpec): Promise<Metadata> {
  */
 export default async function ArchivePage(spec: ArchiveSpec) {
     const perPage = await getPostsPerPage();
+    const settings = await getSettings();
     const page = paginate(spec.posts, spec.page, perPage);
     // `/category/news/page/99` on a three-page archive is not an empty listing, it is a URL that does
     // not exist: rendering it would answer 200 with a page whose only content is a pager pointing
@@ -86,6 +88,7 @@ export default async function ArchivePage(spec: ArchiveSpec) {
                 page={page}
                 basePath={spec.basePath}
                 emptyMessage={spec.emptyMessage}
+                mediaBase={mediaBaseFromSettings(settings)}
             />
         </ThemeTemplate>
     );

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
     VERIFY_COPY,
     classifyVerifyFailure,
+    verifyCopy,
     markVerifiedHere,
     parseVerifyLink,
     verifiedMarkerKey,
@@ -173,5 +174,17 @@ describe("VERIFY_COPY", () => {
     it("«ya confirmada» y «confirmado» son mensajes distintos — si no, el estado no valdría para nada", () => {
         expect(VERIFY_COPY.already.title).not.toBe(VERIFY_COPY.success.title);
         expect(VERIFY_COPY.already.tone).toBe("ok");
+    });
+});
+
+// QA M2-42: links that confirm a change of one's own address.
+describe("own email change links", () => {
+    it("a taken or refused new address has its own state; the success state leads to sign-in", () => {
+        expect(classifyVerifyFailure({ code: "rest_email_change_unavailable", status: 409 })).toBe("changeUnavailable");
+        expect(classifyVerifyFailure({ code: "rest_invalid_verification", status: 400 })).toBe("invalid");
+        const t = (k: string) => k;
+        expect(verifyCopy("changed", t).title).toBe("verify.changed.title");
+        expect(verifyCopy("changed", t).tone).toBe("ok");
+        expect(verifyCopy("changeUnavailable", t).body).toBe("verify.changeUnavailable.body");
     });
 });

@@ -107,6 +107,7 @@ const P = {
     change: { key: 'change', label: L('What changed', 'Qué cambió', 'O que mudou'), sample: L('Main address changed to www.example.com by admin (Settings → Site address).', 'Dirección principal cambiada a www.example.com por admin (Ajustes → Dirección del sitio).', 'Endereço principal alterado para www.example.com por admin (Configurações → Endereço do site).') },
     post_title: { key: 'post_title', label: L('Entry title', 'Título de la entrada', 'Título do post'), sample: L('Hello world', 'Hola mundo', 'Olá mundo') },
     comment_author: { key: 'comment_author', label: L('Commenter', 'Autor del comentario', 'Autor do comentário'), sample: L('Alex', 'Alex', 'Alex') },
+    new_email: { key: 'new_email', label: L('New email address', 'Nueva dirección de correo', 'Novo endereço de e-mail'), sample: L('jane@example.com', 'ana@example.com', 'ana@example.com') },
     comment_excerpt: { key: 'comment_excerpt', label: L('Comment text', 'Texto del comentario', 'Texto do comentário'), sample: L('Great post, thanks!', '¡Muy buena entrada, gracias!', 'Ótimo post, obrigado!') },
 } as const;
 
@@ -123,6 +124,29 @@ const CORE_TEMPLATES: EmailTemplateDef[] = [
             '<p>Welcome to <strong>{site_name}</strong>! Please confirm this email address to create your account (<strong>{user_name}</strong>).</p><p>The link is valid for {expires}.</p><p>If you did not ask for this account, you can safely ignore this email: nothing is created until the link is followed.</p>',
             '<p>¡Te damos la bienvenida a <strong>{site_name}</strong>! Confirma esta dirección de correo para crear tu cuenta (<strong>{user_name}</strong>).</p><p>El enlace es válido durante {expires}.</p><p>Si no pediste esta cuenta, puedes ignorar este correo: no se crea nada hasta que se sigue el enlace.</p>',
             '<p>Boas-vindas a <strong>{site_name}</strong>! Confirme este endereço de e-mail para criar sua conta (<strong>{user_name}</strong>).</p><p>O link é válido por {expires}.</p><p>Se você não pediu esta conta, pode ignorar este e-mail: nada é criado até que o link seja seguido.</p>'),
+    },
+    {
+        id: 'account.email_change', group: 'account', security: true, transport: 'account',
+        name: L('Confirm a new email address', 'Confirmar una dirección de correo nueva', 'Confirmar um novo endereço de e-mail'),
+        description: L('Sent to the new address when someone changes their own email, with the link that applies the change.', 'Se envía a la dirección nueva cuando alguien cambia su propio correo, con el enlace que aplica el cambio.', 'Enviado ao novo endereço quando alguém muda o próprio e-mail, com o link que aplica a mudança.'),
+        placeholders: [P.site_name, P.user_name, P.new_email, P.expires],
+        action: { label: L('Confirm this address', 'Confirmar esta dirección', 'Confirmar este endereço') },
+        subject: L('Confirm your new email for {site_name}', 'Confirma tu nuevo correo en {site_name}', 'Confirme seu novo e-mail em {site_name}'),
+        body: L(
+            '<p>The <strong>{site_name}</strong> account <strong>{user_name}</strong> asked to use this address ({new_email}) from now on.</p><p>Follow the link to confirm it. Until then the account keeps its current address. The link is valid for {expires}.</p><p>If you did not ask for this, ignore this email: nothing changes.</p>',
+            '<p>La cuenta <strong>{user_name}</strong> de <strong>{site_name}</strong> pidió usar esta dirección ({new_email}) a partir de ahora.</p><p>Sigue el enlace para confirmarla. Hasta entonces la cuenta conserva su dirección actual. El enlace es válido durante {expires}.</p><p>Si no lo pediste, ignora este correo: no cambia nada.</p>',
+            '<p>A conta <strong>{user_name}</strong> de <strong>{site_name}</strong> pediu para usar este endereço ({new_email}) a partir de agora.</p><p>Siga o link para confirmá-lo. Até lá a conta mantém o endereço atual. O link é válido por {expires}.</p><p>Se você não pediu isso, ignore este e-mail: nada muda.</p>'),
+    },
+    {
+        id: 'account.email_change_notice', group: 'account', security: true, transport: 'account',
+        name: L('Email change requested', 'Cambio de correo solicitado', 'Mudança de e-mail solicitada'),
+        description: L('Sent to the current address when its account asks to move to another one.', 'Se envía a la dirección actual cuando su cuenta pide pasar a otra.', 'Enviado ao endereço atual quando a conta pede para mudar para outro.'),
+        placeholders: [P.site_name, P.user_name, P.new_email],
+        subject: L('Email change requested on {site_name}', 'Cambio de correo solicitado en {site_name}', 'Mudança de e-mail solicitada em {site_name}'),
+        body: L(
+            '<p>Your <strong>{site_name}</strong> account (<strong>{user_name}</strong>) asked to change its email address to {new_email}.</p><p>The change applies only once it is confirmed from that address; until then this address stays in use.</p><p>If it was not you, sign in and change your password now.</p>',
+            '<p>Tu cuenta de <strong>{site_name}</strong> (<strong>{user_name}</strong>) pidió cambiar su dirección de correo a {new_email}.</p><p>El cambio solo se aplica cuando se confirma desde esa dirección; hasta entonces se sigue usando esta.</p><p>Si no fuiste tú, inicia sesión y cambia tu contraseña ahora.</p>',
+            '<p>Sua conta em <strong>{site_name}</strong> (<strong>{user_name}</strong>) pediu para mudar o endereço de e-mail para {new_email}.</p><p>A mudança só se aplica quando for confirmada a partir desse endereço; até lá este endereço continua em uso.</p><p>Se não foi você, entre na sua conta e mude sua senha agora.</p>'),
     },
     {
         id: 'account.signup_attempt', group: 'account', security: true, transport: 'account',

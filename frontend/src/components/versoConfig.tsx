@@ -19,6 +19,14 @@ import AccordionBlockIsland from "./content/AccordionBlock";
 import TabsBlockIsland from "./content/TabsBlock";
 import { HeadingBlock, TextBlock, ImageBlock, DividerBlock, ButtonBlock, SpacerBlock, SectionBlock, GridBlock, FlexRowBlock, ColumnsBlock, CardBlock, QuoteBlock, TableBlock, IconListBlock, SocialLinksBlock, StatsBlock, HTMLEmbedBlock, PricingTableBlock, TestimonialBlock, CTABannerBlock, VideoEmbedBlock, HeroBlock, PostsGridBlock, CategoryPostsBlock, AudioPlayerBlock, ParticleFieldBlock, NavMenuBlock, SiteLogoBlock, OffCanvasBlock, BreadcrumbsBlock, LangSwitcherBlock, TableOfContentsBlock, MegaMenuBlock } from "./content/blocks";
 import BackToTopBlockIsland from "./content/BackToTop";
+import { NoticeBlock, CodeBlock, ProgressBarsBlock, GalleryBlock } from "./content/extraBlocks";
+import CountdownBlock from "./content/CountdownBlock";
+import {
+    noticeBlockFields, noticeBlockDefaults, codeBlockFields, codeBlockDefaults,
+    progressBlockFields, progressBlockDefaults, countdownBlockFields, countdownBlockDefaults,
+    galleryBlockFields, galleryBlockDefaults,
+} from "./blocks/extraBlockFields";
+import { publicUiStringsFor } from "@/lib/public/uiStrings";
 import LinkField from "./blocks/LinkField";
 import { withSharedBlockFields } from "./blocks/VisibilityField";
 import { useEditorPosts } from "@/lib/useEditorPosts";
@@ -1279,7 +1287,7 @@ const baseConfig: any = {
             // The radius/overflow that used to be forced through inline `css` now live in
             // --wjs-video-radius, so a theme can round (or square off) every video at once.
             defaultProps: {
-                url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+                url: "",
                 poster: "",
                 aspectRatio: "56.25%",
                 radius: "",
@@ -2577,6 +2585,43 @@ const baseConfig: any = {
                 css: {}
             },
             render: (props: any) => <TableOfContentsBlock {...props} isEditing />
+        },
+        // Notice / Code / ProgressBars / Countdown / Gallery — one definition shared with the Verso
+        // registry (blocks/extraBlockFields.tsx).
+        Notice: {
+            label: "Aviso",
+            category: "content",
+            fields: { ...noticeBlockFields },
+            defaultProps: { ...noticeBlockDefaults },
+            render: (props: any) => <NoticeBlock {...props} />,
+        },
+        Code: {
+            label: "Código",
+            category: "content",
+            fields: { ...codeBlockFields },
+            defaultProps: { ...codeBlockDefaults },
+            render: (props: any) => <CodeBlock {...props} />,
+        },
+        ProgressBars: {
+            label: "Barras de progreso",
+            category: "content",
+            fields: { ...progressBlockFields },
+            defaultProps: { ...progressBlockDefaults },
+            render: (props: any) => <ProgressBarsBlock {...props} />,
+        },
+        Countdown: {
+            label: "Cuenta atrás",
+            category: "content",
+            fields: { ...countdownBlockFields },
+            defaultProps: { ...countdownBlockDefaults },
+            render: (props: any) => <CountdownBlock {...props} ui={publicUiStringsFor(getStoredLanguage())} />,
+        },
+        Gallery: {
+            label: "Galería",
+            category: "content",
+            fields: { ...galleryBlockFields },
+            defaultProps: { ...galleryBlockDefaults },
+            render: (props: any) => <GalleryBlock {...props} />,
         },
 
         ...versoPluginComponents,

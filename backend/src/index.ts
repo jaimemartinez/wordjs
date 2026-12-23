@@ -29,6 +29,8 @@ const config = require('./config/app');
 // actually fires — the NODE_ENV check is kept for a harness that does set it.
 const { consoleBridge } = require('./core/logger');
 if (config.nodeEnv !== 'test' && !process.env.NODE_TEST_CONTEXT) consoleBridge();
+// The last lines, in memory, for Security → Server → Recent log (core/recent-logs).
+require('./core/recent-logs').install();
 
 /**
  * WHERE THIS INSTALLATION LIVES ON DISK — the anchor every relative path in this file resolves
@@ -604,6 +606,7 @@ app.use(MFA_SUBTREE, (req: Request, res: Response, next: NextFunction) => {
 app.use(`${config.api.prefix}/auth/register`, authLimiter);
 app.use(`${config.api.prefix}/auth/forgot-password`, authLimiter); // public, unauthenticated — throttle abuse
 app.use(`${config.api.prefix}/auth/reset-password`, authLimiter);
+app.use(`${config.api.prefix}/auth/confirm-email-change`, authLimiter); // public token-consume
 app.use(`${config.api.prefix}/auth/verify-email`, authLimiter); // public token-consume — throttle abuse
 app.use(`${config.api.prefix}/media`, uploadLimiter);
 // A GraphQL upload (the multipart request spec, `uploadMedia`) is POST /media dispatched in process, which

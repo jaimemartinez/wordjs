@@ -21,6 +21,17 @@ import { ixSplitWords, ixTargetsWords, IX_SYS_CTX, type IxCompileCtx } from "@/l
 import { resolveVideoEmbedUrl, sameOriginPath, sanitizeHTML } from "@/lib/sanitize";
 
 /**
+ * Editor-only notices are written in their Spanish source form and rendered in the admin language by
+ * the canvas wrapper (coreBlocks passes `editorTr`, the useEditorTr translator). This module is shared
+ * with the server renderer, which never shows these notices, so it does not import the dictionary.
+ */
+type EditorTr = (s: string, vars?: Record<string, string | number>) => string;
+function editorText(editorTr: unknown): EditorTr {
+    if (typeof editorTr === "function") return editorTr as EditorTr;
+    return (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s);
+}
+
+/**
  * ── SPLIT POR PALABRAS (motor de interacciones, F9-D) ───────────────────────────────────────────
  *
  * Los bloques que lo declaran (`ixText: true` en su definición: Heading y Quote) parten su texto en
@@ -366,7 +377,8 @@ export function NavMenuBlock({ menu, orientation = "horizontal", depth = 2, subm
 const MEGA_MENU_PANEL_COUNT = 6;
 export const MEGA_MENU_PANEL_SLOTS = Array.from({ length: MEGA_MENU_PANEL_COUNT }, (_, i) => `panel${i}`);
 
-export function MegaMenuBlock({ menu, fullWidth = true, trigger = "hover", panels, css, isEditing }: any) {
+export function MegaMenuBlock({ menu, fullWidth = true, trigger = "hover", panels, css, isEditing, editorTr }: any) {
+    const t = editorText(editorTr);
     const flat: ChromeMenuItem[] = Array.isArray(menu) ? menu : [];
     const trig: "hover" | "click" = trigger === "click" ? "click" : "hover";
     const full = fullWidth !== false && fullWidth !== "false";
@@ -441,15 +453,14 @@ export function MegaMenuBlock({ menu, fullWidth = true, trigger = "hover", panel
             {isEditing && (
                 <div className="wjs-mega-menu__editor-panels mt-2 flex flex-col gap-2">
                     <p className="text-[var(--wjs-color-text-muted,#6b7280)] text-xs m-0">
-                        Paneles: se asignan a los 6 primeros elementos de nivel superior, en orden (panel 1 → primer
-                        elemento…). Un panel vacío deja su elemento como enlace simple.
+                        {t("Paneles: se asignan a los 6 primeros elementos de nivel superior, en orden (panel 1 → primer elemento…). Un panel vacío deja su elemento como enlace simple.")}
                     </p>
                     {top.slice(0, MEGA_MENU_PANEL_COUNT).map((item, i) => {
                         const fn = slotFns[i];
                         if (!fn) return null;
                         return (
                             <div key={item.id} className="rounded-lg border border-[var(--wjs-border-subtle,#e5e7eb)] p-2">
-                                <p className="text-[var(--wjs-color-text-muted,#6b7280)] text-xs m-0 mb-1">Panel de «{item.title}»</p>
+                                <p className="text-[var(--wjs-color-text-muted,#6b7280)] text-xs m-0 mb-1">{t("Panel de «{name}»", { name: String(item.title ?? "") })}</p>
                                 {fn("wjs-mega-menu__panel")}
                             </div>
                         );
@@ -596,7 +607,7 @@ export function OffCanvasBlock({ slot, triggerLabel = "Menú", triggerIcon = "fa
  */
 const BREADCRUMB_SEPARATORS = new Set(["›", "/", "—"]);
 
-export function BreadcrumbsBlock({ resolvedTrail, resolvedIsFront, separator = "›", showHome = true, homeLabel = "Inicio", hideOnHome = true, css, isEditing }: any) {
+export function BreadcrumbsBlock({ resolvedTrail, resolvedIsFront, separator = "›", showHome = true, homeLabel = "Inicio", hideOnHome = true, css, isEditing, editorTr }: any) {
     const sep = typeof separator === "string" && BREADCRUMB_SEPARATORS.has(separator) ? separator : "›";
     const home = typeof homeLabel === "string" && homeLabel.trim() ? homeLabel : "Inicio";
     const trail: Array<{ label?: unknown; href?: unknown }> = Array.isArray(resolvedTrail) ? resolvedTrail : [];
@@ -605,7 +616,7 @@ export function BreadcrumbsBlock({ resolvedTrail, resolvedIsFront, separator = "
     // visible while composing. Never faked on the public path (no trail → render nothing there).
     if (!trail.length) {
         if (isEditing) {
-            const parts = [showHome !== false ? home : null, "…", "Esta página"].filter(Boolean) as string[];
+            const parts = [showHome !== false ? home : null, "…", editorText(editorTr)("Esta página")].filter(Boolean) as string[];
             return (
                 <nav aria-label="Breadcrumb" className={cx(bc("breadcrumbs", "breadcrumbs--preview"), "wjs-breadcrumbs")} style={safeCss(css)}>
                     <ol className="wjs-breadcrumbs__list flex flex-wrap items-center gap-2 list-none m-0 p-0">
@@ -699,7 +710,7 @@ function langLabel(code: string, mode: string, displayLocale: string): string {
 
 const langDir = (code: string): "rtl" | "ltr" => (isRtlLocale(parseLocale(code)) ? "rtl" : "ltr");
 
-export function LangSwitcherBlock({ resolvedTranslations, style = "inline", labelMode = "native", showCurrent = true, css, isEditing }: any) {
+export function LangSwitcherBlock({ resolvedTranslations, style = "inline", labelMode = "native", showCurrent = true, css, isEditing, editorTr }: any) {
     const data = resolvedTranslations && typeof resolvedTranslations === "object" ? resolvedTranslations : null;
     const currentLang = typeof data?.language === "string" ? data.language : "";
     const currentHref = typeof data?.currentHref === "string" ? data.currentHref : "";
@@ -713,7 +724,7 @@ export function LangSwitcherBlock({ resolvedTranslations, style = "inline", labe
         if (isEditing) {
             return (
                 <div className={cx(bc("lang-switcher", "lang-switcher--empty"), "wjs-lang-switcher")} style={safeCss(css)}>
-                    Este bloque mostrará las traducciones de la página. Aún no hay ninguna (sitio monolingüe).
+                    {editorText(editorTr)("Este bloque mostrará las traducciones de la página. Aún no hay ninguna (sitio monolingüe).")}
                 </div>
             );
         }
@@ -781,7 +792,7 @@ export function LangSwitcherBlock({ resolvedTranslations, style = "inline", labe
 const TOC_ID_RE = /^[A-Za-z][\w-]*$/;
 const TOC_LEVEL_NUM: Record<string, number> = { H2: 2, H3: 3, H4: 4 };
 
-export function TableOfContentsBlock({ resolvedHeadings, title = "En esta página", minLevel = "H2", maxLevel = "H3", ordered = false, scrollSpy = true, css, isEditing }: any) {
+export function TableOfContentsBlock({ resolvedHeadings, title = "En esta página", minLevel = "H2", maxLevel = "H3", ordered = false, scrollSpy = true, css, isEditing, editorTr }: any) {
     const lo = Math.min(TOC_LEVEL_NUM[minLevel] || 2, TOC_LEVEL_NUM[maxLevel] || 3);
     const hi = Math.max(TOC_LEVEL_NUM[minLevel] || 2, TOC_LEVEL_NUM[maxLevel] || 3);
 
@@ -799,7 +810,7 @@ export function TableOfContentsBlock({ resolvedHeadings, title = "En esta págin
         if (isEditing) {
             return (
                 <div className={cx(bc("toc", "toc--empty"), "wjs-toc")} style={safeCss(css)}>
-                    La tabla de contenidos listará los títulos de esta página en el rango elegido (los que no tienen ID / ancla reciben uno al publicar).
+                    {editorText(editorTr)("La tabla de contenidos listará los títulos de esta página en el rango elegido (los que no tienen ID / ancla reciben uno al publicar).")}
                 </div>
             );
         }
@@ -1549,7 +1560,7 @@ export function CTABannerBlock({ title, subtitle, buttonText, buttonLink, varian
     );
 }
 
-export function VideoEmbedBlock({ url, poster, aspectRatio, radius, bg, css, ui }: any) {
+export function VideoEmbedBlock({ url, poster, aspectRatio, radius, bg, css, ui, isEditing }: any) {
     const vars = {
         ...blockVars('video', { aspect: aspectRatio, radius: unit(radius), bg }),
         ...safeCss(css),
@@ -1578,6 +1589,10 @@ export function VideoEmbedBlock({ url, poster, aspectRatio, radius, bg, css, ui 
     // picked the provider and the id that went into the iframe src. The resolver returns null for
     // anything that is not a video on a provider we embed → placeholder, never an iframe.
     const embedUrl = resolveVideoEmbedUrl(url);
+
+    // No video chosen: nothing on the published page (the block used to start on a demo video from
+    // youtube.com, which went live as is — QA S1-R2-03); the editor still shows where it is.
+    if (!url && isEditing === false) return null;
 
     // Show placeholder if no URL or the URL is not a trusted embed
     if (!url || !embedUrl) {

@@ -31,7 +31,7 @@ describe("bulk actions run one write per row and report what failed", () => {
         });
         expect(seen).toEqual([1, 2, 3]);
         expect(result.done).toEqual([1, 3]);
-        expect(result.failed).toEqual([{ id: 2, reason: "You cannot delete yourself." }]);
+        expect(result.failed).toEqual([{ id: 2, reason: "You cannot delete yourself.", error: expect.any(Error) }]);
     });
 
     it("an empty selection does nothing", async () => {
