@@ -243,8 +243,52 @@ function Mailboxes({ t, locale, toast }: any) {
     };
 
     const list = data?.mailboxes || [];
+
+    // After the mail domain changes, every mailbox keeps its address on the old one and can neither send nor
+    // receive (QA X4R2-03). One action moves them: the same name before the @, on the new domain, through the
+    // core's own account update (so its rules apply: step-up for privileged accounts, the main address).
+    const LOCAL_PART = /^[a-z0-9][a-z0-9._+-]{0,63}$/i;
+    const newAddressOf = (m: any): string => {
+        const local = String(m.email || '').split('@')[0] || String(m.login || '');
+        return LOCAL_PART.test(local) && data?.mailDomain ? `${local}@${data.mailDomain}`.toLowerCase() : '';
+    };
+    const offDomain = list.filter((m: any) => m.hasMailbox && m.missingAddress);
+    const [confirmMove, setConfirmMove] = useState(false);
+    const [moving, setMoving] = useState(false);
+    const moveAll = async () => {
+        setMoving(true);
+        let moved = 0;
+        const failed: string[] = [];
+        for (const m of offDomain) {
+            const email = newAddressOf(m);
+            if (!email) { failed.push(`${m.name}: ${t('srv.mbx.moveNoLocal')}`); continue; }
+            try { await api(`/users/${m.id}`, { method: 'PUT', body: { email } }); moved++; }
+            catch (e: any) { failed.push(`${m.name}: ${errorText(e, t)}`); }
+        }
+        setMoving(false);
+        setConfirmMove(false);
+        if (moved) toast('success', t('srv.mbx.moved', { count: moved, domain: data.mailDomain }));
+        if (failed.length) toast('error', `${t('srv.mbx.moveFailed', { count: failed.length })} ${failed.slice(0, 3).join(' · ')}`);
+        load();
+    };
+
     return (
         <div className="grid gap-4">
+            {data?.mailDomain && offDomain.length > 0 && (
+                <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <i className="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                    <span className="min-w-[200px] flex-1">{t('srv.mbx.offDomainCount', { count: offDomain.length, domain: data.mailDomain })}</span>
+                    {!confirmMove ? (
+                        <Button size="sm" icon="fa-solid fa-arrow-right-arrow-left" onClick={() => setConfirmMove(true)}>{t('srv.mbx.moveAll', { count: offDomain.length, domain: data.mailDomain })}</Button>
+                    ) : (
+                        <span className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs">{t('srv.mbx.moveConfirm', { example: newAddressOf(offDomain[0]) || `…@${data.mailDomain}` })}</span>
+                            <Button size="sm" onClick={moveAll} disabled={moving}>{moving ? <Spinner /> : t('srv.mbx.moveYes')}</Button>
+                            <Button size="sm" variant="secondary" onClick={() => setConfirmMove(false)} disabled={moving}>{t('common.cancel')}</Button>
+                        </span>
+                    )}
+                </div>
+            )}
             <div className="flex flex-wrap items-center gap-3">
                 <div className="relative min-w-[200px] flex-1">
                     <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>

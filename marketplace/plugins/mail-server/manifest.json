@@ -2,6 +2,7 @@
     "id": "mail-server",
     "name": "Mail Server",
     "version": "3.3.12",
+    "legacyOptions": ["mail_from_email", "mail_from_name", "mail_helo_host", "mail_port", "mail_queue_per_minute", "mail_quota_default_mb", "mail_relay_mode", "mail_relay_require_tls", "mail_secure", "mail_security_dmarc_enabled", "mail_security_dnsbl_enabled", "mail_security_spf_enabled", "mail_security_spf_reject", "mail_server", "mail_system_sent_retention", "mail_undo_send_seconds"],
     "requires": { "wordjs": ">=2.10.0" },
     "description": "Complete mail server: responsive webmail (filters, blocked senders, templates, scheduled send, auto-forward) and a server console (mailboxes and quotas, aliases, outbound queue, policies) on a real MTA with DKIM/SPF/DNS tooling",
     "author": "WordJS",
