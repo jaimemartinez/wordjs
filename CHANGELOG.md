@@ -7,6 +7,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **The install wizard uses the admin's form kit.** Its fields, checkboxes and buttons come from `@/components/ui`:
+  the address, the email and the password confirmation announce their errors on the field itself
+  (`aria-invalid`, tied message), help is tied to each field, and the busy steps show the kit's pending state.
 - **Themes, the header and footer editor and database migration use the admin's form kit.** Their fields,
   selects, colour fields, checkboxes, file choosers and buttons come from `@/components/ui`, with labels and
   help tied to each field. Icon-only actions have names, busy actions show the kit's pending state, and the
