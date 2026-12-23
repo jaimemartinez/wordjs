@@ -103,6 +103,7 @@ import { remoteSelections } from "./collabModel";
 import EditorHotkeys from "./EditorHotkeys";
 import { pickInsertZone } from "./insertZone";
 import ShortcutsDialog from "./ShortcutsDialog";
+import FindReplaceDialog from "./FindReplaceDialog";
 import SaveStateChip from "./SaveStateChip";
 import { settledPrimaryLabel } from "./saveChipModel";
 import { localizedDefaults, newBlockProps } from "@/lib/verso/defaultContent";
@@ -483,6 +484,8 @@ export default function VersoEditor({
     const [viewport, setViewport] = useState<DeviceKind>("desktop");
     const [cmdkOpen, setCmdkOpen] = useState(false);
     const [shortcutsOpen, setShortcutsOpen] = useState(false);
+    const [findOpen, setFindOpen] = useState(false);
+    const closeFind = useCallback(() => setFindOpen(false), []);
     const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
     const [toastMsg, setToastMsg] = useState<string | null>(null);
     const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -968,8 +971,10 @@ export default function VersoEditor({
                 toggleGuides: () => setGuidesOn((v) => !v),
                 saveSymbol: handleSaveSymbol,
                 openShortcuts: () => setShortcutsOpen(true),
+                openFindReplace: () => setFindOpen(true),
+                registry,
             }),
-        [handle, language, status, onSave, previewSlug, handleManualSave, handlePreview, handleExportDoc, handleImportDoc, frameDoc, pageId, runAudit, handleSaveSymbol],
+        [registry, handle, language, status, onSave, previewSlug, handleManualSave, handlePreview, handleExportDoc, handleImportDoc, frameDoc, pageId, runAudit, handleSaveSymbol],
     );
 
     /* ---------------- geometría del canvas (piel PreviewFrame) ---------------- */
@@ -1026,9 +1031,11 @@ export default function VersoEditor({
                     onSave={handleManualSave}
                     onCommandPalette={() => setCmdkOpen((v) => !v)}
                     onShortcuts={() => setShortcutsOpen(true)}
+                    onFindReplace={() => setFindOpen(true)}
                 />
 
                 <ShortcutsDialog open={shortcutsOpen} onClose={closeShortcuts} />
+                <FindReplaceDialog open={findOpen} onClose={closeFind} handle={handle} registry={registry} frameDocument={frameDoc} />
 
                 {/* ⌘K — CommandPalette completa (W29): acciones + inserción de bloques (portal a <body>) */}
                 <VersoCommandPalette
