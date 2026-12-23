@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { settingsApi, themesApi, Theme } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
-import { PageHeader, Button } from "@/components/ui";
+import { PageHeader, Button, HiddenFileInput, IconButton, Input } from "@/components/ui";
 import { sanitizeThemeMods } from "@/lib/themeTokenPolicy";
 
 // The single settings key that stores the live theme overlay. The public site SSR-injects this
@@ -359,11 +359,9 @@ export default function ThemeCustomizerPage() {
                     }
                     actions={
                         <>
-                            <input
+                            <HiddenFileInput
                                 ref={importInputRef}
-                                type="file"
                                 accept="application/json,.json"
-                                className="hidden"
                                 onChange={handleImportFile}
                             />
                             <Button
@@ -459,26 +457,25 @@ export default function ThemeCustomizerPage() {
                                                             className="h-11 w-12 shrink-0 cursor-pointer rounded-xl border-2 border-gray-100 bg-white p-1"
                                                         />
                                                     )}
-                                                    <input
+                                                    <Input
                                                         id={tok.key}
-                                                        type="text"
+                                                        size="md"
+                                                        containerClassName="w-full"
+                                                        className="font-mono"
                                                         value={value}
                                                         placeholder={placeholder || t("customizer.themeDefault")}
                                                         onChange={(e) =>
                                                             setToken(tok.key, e.target.value)
                                                         }
-                                                        className="w-full bg-gray-50/50 border-2 border-gray-100 focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none font-medium placeholder:text-gray-300 placeholder:font-normal px-4 py-3 text-sm rounded-xl font-mono"
                                                     />
                                                     {value && (
-                                                        <button
-                                                            type="button"
+                                                        <IconButton
+                                                            size="sm"
+                                                            icon="fa-xmark"
                                                             title={t("customizer.clearOverride")}
-                                                            aria-label={t("customizer.clearOverrideAria").replace("{label}", t(tok.label))}
+                                                            label={t("customizer.clearOverrideAria").replace("{label}", t(tok.label))}
                                                             onClick={() => setToken(tok.key, "")}
-                                                            className="shrink-0 w-9 h-9 rounded-xl text-gray-300 hover:text-rose-500 hover:bg-rose-50 transition-colors flex items-center justify-center"
-                                                        >
-                                                            <i className="fa-solid fa-xmark"></i>
-                                                        </button>
+                                                        />
                                                     )}
                                                 </div>
                                             </div>

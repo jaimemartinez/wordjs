@@ -5,6 +5,7 @@ import DialogLayer from "@/components/DialogLayer";
 import { themesApi } from "@/lib/api";
 import { useI18n } from "@/contexts/I18nContext";
 import { contrastRatio, onColor, readableColor, surfaceOf } from "@/lib/colorContrast";
+import { Button, ColorInput, Input, Select } from "@/components/ui";
 
 /**
  * Themes → New theme: the panel path for `node backend/cli/wordjs.js create theme <slug> --primary
@@ -114,28 +115,16 @@ export default function CreateThemeDialog({ onClose, onCreated }: { onClose: () 
                     <i className="fa-solid fa-swatchbook text-blue-600" aria-hidden="true"></i>{t("themes.create.title")}
                 </h2>
                 <p className="text-sm text-gray-500">{t("themes.create.help")}</p>
-                <div className="space-y-2">
-                    <label htmlFor="create-theme-name" className="text-xs font-bold uppercase tracking-wide text-gray-600">{t("themes.create.name")}</label>
-                    <input id="create-theme-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900" />
-                    {slug && <p className="text-xs text-gray-400 font-mono">themes/{slug}</p>}
-                </div>
+                <Input id="create-theme-name" size="md" label={t("themes.create.name")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={80}
+                    help={slug ? <span className="font-mono">themes/{slug}</span> : undefined} />
                 <div className="grid grid-cols-2 gap-3">
                     {SEEDS.map((s) => (
-                        <label key={s.key} className="flex items-center gap-3 rounded-xl border border-gray-100 px-3 py-2">
-                            <input type="color" value={seeds[s.key]} onChange={(e) => setSeeds((v) => ({ ...v, [s.key]: e.target.value }))} className="h-9 w-12 cursor-pointer rounded" aria-label={t(s.label)} />
-                            <span className="text-sm text-gray-700">{t(s.label)}</span>
-                        </label>
+                        <ColorInput key={s.key} label={t(s.label)} value={seeds[s.key]} onChange={(v) => { if (v) setSeeds((prev) => ({ ...prev, [s.key]: v })); }} />
                     ))}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {([["create-theme-heading-font", "themes.create.headingFont", headingFont, setHeadingFont], ["create-theme-body-font", "themes.create.bodyFont", bodyFont, setBodyFont]] as const).map(([id, label, value, set]) => (
-                        <div key={id} className="space-y-1">
-                            <label htmlFor={id} className="text-xs font-bold uppercase tracking-wide text-gray-600">{t(label)}</label>
-                            <select id={id} value={value} onChange={(e) => set(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 text-sm">
-                                {FONT_STACKS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                            </select>
-                        </div>
+                        <Select key={id} id={id} label={t(label)} value={value} onChange={set} options={FONT_STACKS.map((f) => ({ value: f.id, label: f.label }))} />
                     ))}
                 </div>
                 <div className="rounded-2xl p-5 border" style={{ background: seeds.bg, color: seeds.text, borderColor: seeds.secondary }} data-testid="create-theme-preview">
@@ -156,9 +145,9 @@ export default function CreateThemeDialog({ onClose, onCreated }: { onClose: () 
                     ))}
                 </ul>
                 {failing.length > 0 && (
-                    <button type="button" onClick={fixContrast} className="text-sm font-bold text-blue-700 underline" data-testid="create-theme-fix-contrast">
+                    <Button variant="link" onClick={fixContrast} data-testid="create-theme-fix-contrast">
                         {t("themes.create.fixContrast")}
-                    </button>
+                    </Button>
                 )}
                 {error && (
                     <div role="alert" className="text-sm text-red-600 break-words">
@@ -167,10 +156,10 @@ export default function CreateThemeDialog({ onClose, onCreated }: { onClose: () 
                     </div>
                 )}
                 <div className="flex justify-end gap-3">
-                    <button type="button" onClick={onClose} className="px-5 py-3 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm">{t("cancel")}</button>
-                    <button type="submit" disabled={busy || failing.length > 0} className="px-5 py-3 rounded-xl bg-gray-900 text-white font-bold text-sm disabled:opacity-50">
-                        {busy ? <i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> : t("themes.create.submit")}
-                    </button>
+                    <Button variant="secondary" size="md" onClick={onClose}>{t("cancel")}</Button>
+                    <Button type="submit" size="md" disabled={failing.length > 0} pending={busy}>
+                        {t("themes.create.submit")}
+                    </Button>
                 </div>
             </form>
         </DialogLayer>
