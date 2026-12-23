@@ -52,6 +52,7 @@ import { createChromeVersoSetup } from "./chromeVersoAdapter";
 import { chromeRootFields, VISIBILITY_FIELDS } from "./chromeEditorConfig";
 import { withBlockIds } from "./chromeContract";
 import { ChromeDeviceContext, ChromeRootContext, DEVICE_WIDTH, type ChromeDevice, type ChromeEditorRoot } from "./chromeEditorDevice";
+import { UnstyledButton } from "@/components/ui";
 
 /** What the page drives from outside the editor (templates gallery, legacy-text insertion). */
 export interface ChromeEditorApi {
@@ -232,7 +233,7 @@ function SheetTabs({
     return (
         <nav className="xl:hidden shrink-0 flex items-stretch border-t border-gray-100 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]" aria-label={label} data-wjs-chrome-tabs="">
             {tabs.map((tab) => ({ ...tab, active: isActive(tab.id) })).map((tab) => (
-                <button
+                <UnstyledButton
                     key={tab.id}
                     type="button"
                     aria-pressed={tab.active}
@@ -244,7 +245,7 @@ function SheetTabs({
                         <i className={`fa-solid ${tab.icon} text-sm`} aria-hidden="true"></i>
                     </span>
                     <span className={`text-[10px] leading-none truncate max-w-full ${tab.active ? "text-indigo-700 font-semibold" : "text-gray-500"}`}>{tab.label}</span>
-                </button>
+                </UnstyledButton>
             ))}
         </nav>
     );
@@ -257,12 +258,12 @@ function HistoryButtons({ handle }: { handle: EditorHandle }) {
     const btn = "w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-30 disabled:hover:bg-transparent transition-colors";
     return (
         <div className="flex items-center gap-1" role="group" aria-label={t("chrome.admin.history")}>
-            <button type="button" className={btn} onClick={() => handle.undo()} disabled={!handle.canUndo()} aria-label={t("chrome.admin.undo")} title={`${t("chrome.admin.undo")} (Ctrl+Z)`} data-wjs-chrome-undo="">
+            <UnstyledButton type="button" className={btn} onClick={() => handle.undo()} disabled={!handle.canUndo()} aria-label={t("chrome.admin.undo")} title={`${t("chrome.admin.undo")} (Ctrl+Z)`} data-wjs-chrome-undo="">
                 <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
-            </button>
-            <button type="button" className={btn} onClick={() => handle.redo()} disabled={!handle.canRedo()} aria-label={t("chrome.admin.redo")} title={`${t("chrome.admin.redo")} (Ctrl+Shift+Z)`} data-wjs-chrome-redo="">
+            </UnstyledButton>
+            <UnstyledButton type="button" className={btn} onClick={() => handle.redo()} disabled={!handle.canRedo()} aria-label={t("chrome.admin.redo")} title={`${t("chrome.admin.redo")} (Ctrl+Shift+Z)`} data-wjs-chrome-redo="">
                 <i className="fa-solid fa-rotate-right" aria-hidden="true"></i>
-            </button>
+            </UnstyledButton>
         </div>
     );
 }
@@ -482,7 +483,7 @@ export default function ChromeVersoEditor({ part, initialData, onChange, onInit,
         <div className="relative flex flex-1 h-full min-h-0 w-full overflow-hidden">
             {/* Velo de las hojas (solo pantalla compacta): tocarlo cierra la hoja. */}
             {sheet && (
-                <button
+                <UnstyledButton
                     type="button"
                     aria-label={t("close")}
                     onClick={() => setSheet(null)}
@@ -502,7 +503,7 @@ export default function ChromeVersoEditor({ part, initialData, onChange, onInit,
                     </h3>
                     <div className="grid grid-cols-2 xl:grid-cols-1 gap-1">
                         {setup.registry.list().map((def) => (
-                            <button
+                            <UnstyledButton
                                 key={def.type}
                                 type="button"
                                 data-wjs-palette-type={def.type}
@@ -510,7 +511,7 @@ export default function ChromeVersoEditor({ part, initialData, onChange, onInit,
                                 className="w-full text-left px-3 py-2 max-xl:min-h-11 rounded-lg border border-gray-100 bg-white text-xs font-semibold text-gray-600 hover:border-indigo-200 hover:text-indigo-600 transition-colors cursor-grab"
                             >
                                 {def.label ?? def.type}
-                            </button>
+                            </UnstyledButton>
                         ))}
                     </div>
                 </div>
@@ -529,7 +530,7 @@ export default function ChromeVersoEditor({ part, initialData, onChange, onInit,
                     <HistoryButtons handle={handle} />
                     <div className="flex items-center bg-gray-100 rounded-xl p-1 gap-1" role="group" aria-label={t("chrome.admin.device")}>
                         {DEVICES.map((d) => (
-                            <button
+                            <UnstyledButton
                                 key={d.id}
                                 type="button"
                                 onClick={() => setDevice(d.id)}
@@ -541,7 +542,7 @@ export default function ChromeVersoEditor({ part, initialData, onChange, onInit,
                             >
                                 <i className={`fa-solid ${d.icon}`} aria-hidden="true"></i>
                                 <span className="hidden 2xl:inline">{t(`chrome.admin.device.${d.id}`)}</span>
-                            </button>
+                            </UnstyledButton>
                         ))}
                     </div>
                     <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-widest text-gray-300 w-24 text-right" data-wjs-chrome-scale="">
@@ -609,9 +610,9 @@ export default function ChromeVersoEditor({ part, initialData, onChange, onInit,
                         <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-400">
                             {t("chrome.admin.pane.fields")}
                         </h3>
-                        <button type="button" onClick={() => setSheet(null)} className="xl:hidden w-11 h-11 -m-2 rounded-lg text-gray-400 hover:text-gray-700" aria-label={t("close")}>
+                        <UnstyledButton type="button" onClick={() => setSheet(null)} className="xl:hidden w-11 h-11 -m-2 rounded-lg text-gray-400 hover:text-gray-700" aria-label={t("close")}>
                             <i className="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
+                        </UnstyledButton>
                     </div>
                     <SelectedBlockFields handle={handle} registry={setup.registry} part={part} rootDefaults={rootDefaults} />
                 </div>

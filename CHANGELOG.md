@@ -6,6 +6,12 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Changed
+- **Themes, the header and footer editor and database migration use the admin's form kit.** Their fields,
+  selects, colour fields, checkboxes, file choosers and buttons come from `@/components/ui`, with labels and
+  help tied to each field. Icon-only actions have names, busy actions show the kit's pending state, and the
+  Installed/Marketplace tabs say which one is on.
+
 ### Fixed
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.

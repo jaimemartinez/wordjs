@@ -7,6 +7,7 @@ import { permMeta } from "@/lib/permissionMeta";
 import { useI18n } from "@/contexts/I18nContext";
 import BreakableToken from "../plugins/BreakableToken";
 import { RiskBadge, TOKEN_CLASS, REASON_LABEL_CLASS, PERMISSION_TOGGLE_CLASS, PERMISSION_DETAILS_CLASS } from "../plugins/PermissionRow";
+import { Button, UnstyledButton } from "@/components/ui";
 
 /**
  * Which permissions the dialog starts with switched on. An administrator who already decided this theme's
@@ -79,7 +80,7 @@ export default function ThemePermissionsDialog({ themeName, data, mode, busy, on
                             const knobOn = highRisk ? "bg-rose-500" : meta.risk === "med" ? "bg-amber-500" : "bg-emerald-500";
                             return (
                                 <div key={row.token} className={`rounded-2xl border transition-all duration-300 ${on ? activeClasses : "bg-slate-50/50 border-slate-200/60 hover:bg-slate-50"}`}>
-                                    <button
+                                    <UnstyledButton
                                         type="button"
                                         onClick={() => { if (row.grantable) toggle(row.token); }}
                                         disabled={!row.grantable}
@@ -102,23 +103,23 @@ export default function ThemePermissionsDialog({ themeName, data, mode, busy, on
                                             {meta.description && <span className="block text-xs text-slate-600 font-medium leading-relaxed mt-1.5">{meta.description}</span>}
                                             {row.reason && <span className="block text-xs text-slate-600 font-semibold leading-relaxed mt-1.5 italic"><span className={REASON_LABEL_CLASS}>{t("themes.permissions.themeSays")} </span>{row.reason}</span>}
                                         </span>
-                                    </button>
+                                    </UnstyledButton>
                                 </div>
                             );
                         })}
                     </div>
                 </div>
                 <div className="p-8 pt-6 flex justify-end gap-3 flex-shrink-0 border-t border-slate-100 mt-2">
-                    <button type="button" onClick={onCancel} className="px-5 py-2.5 text-xs font-extrabold uppercase tracking-widest text-slate-500 hover:text-slate-950 hover:bg-slate-100/80 rounded-xl transition-all">{t("cancel")}</button>
-                    <button
-                        type="button"
+                    <Button variant="ghost" size="md" onClick={onCancel}>{t("cancel")}</Button>
+                    <Button
+                        size="md"
                         onClick={() => onConfirm(Array.from(draft).filter((tok) => data.declared.some((r) => r.token === tok && r.grantable)).sort())}
-                        disabled={busy}
+                        pending={busy}
+                        pendingLabel={t("themes.permissions.saving")}
                         data-theme-permissions-confirm=""
-                        className="px-6 py-3 bg-blue-600 text-white rounded-xl text-xs font-extrabold uppercase tracking-widest hover:bg-blue-700 disabled:opacity-50 shadow-lg shadow-blue-500/20 transition-all"
                     >
-                        {busy ? t("themes.permissions.saving") : mode === "activate" ? t("themes.permissions.activate") : t("themes.permissions.save")}
-                    </button>
+                        {mode === "activate" ? t("themes.permissions.activate") : t("themes.permissions.save")}
+                    </Button>
                 </div>
             </div>
         </DialogLayer>
