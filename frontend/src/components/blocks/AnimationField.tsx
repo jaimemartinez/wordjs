@@ -30,6 +30,7 @@ export type { AnimSpec };
 // Runtime (hook + replay event) lives in entranceAnimation.ts so the public AnimatedShell
 // island can use it without this module's editor UI. Re-exported for existing imports.
 import { useEntranceAnimation, ANIM_REPLAY_EVENT, replayAnimations } from "./entranceAnimation";
+import { UnstyledButton } from "@/components/ui";
 export { useEntranceAnimation, ANIM_REPLAY_EVENT, replayAnimations };
 
 const EFFECTS: { value: NonNullable<AnimSpec["type"]>; label: string }[] = [
@@ -88,7 +89,7 @@ export function AnimationControl({ value, onChange }: { value: AnimSpec; onChang
                         {DURATIONS.map((d) => {
                             const selected = (anim.duration || 600) === d.value;
                             return (
-                                <button
+                                <UnstyledButton
                                     key={d.value}
                                     type="button"
                                     onClick={() => onChange({ ...anim, duration: d.value })}
@@ -99,7 +100,7 @@ export function AnimationControl({ value, onChange }: { value: AnimSpec; onChang
                                     }`}
                                 >
                                     {tr(d.label)}
-                                </button>
+                                </UnstyledButton>
                             );
                         })}
                     </div>

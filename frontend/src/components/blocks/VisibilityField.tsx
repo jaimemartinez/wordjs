@@ -20,6 +20,7 @@ import { Appearance, AppearanceControl, appearanceToStyle } from "./AppearanceFi
 // Hide + hideClasses live in blockShell.ts (pure, server-safe) — re-exported here.
 import { hideClasses } from "./blockShell";
 import type { Hide } from "./blockShell";
+import { UnstyledButton } from "@/components/ui";
 export { hideClasses };
 export type { Hide };
 
@@ -39,7 +40,7 @@ export function VisibilityControl({ value, onChange }: { value: Hide; onChange: 
                 {DEVICES.map((d) => {
                     const hidden = !!hide[d.key];
                     return (
-                        <button
+                        <UnstyledButton
                             key={d.key}
                             type="button"
                             title={trf(hidden ? "Oculto en {device} — clic para mostrar" : "Visible en {device} — clic para ocultar", { device: tr(d.label) })}
@@ -52,7 +53,7 @@ export function VisibilityControl({ value, onChange }: { value: Hide; onChange: 
                         >
                             <MSym name={hidden ? "visibility_off" : d.icon} size={16} />
                             {tr(d.label)}
-                        </button>
+                        </UnstyledButton>
                     );
                 })}
             </div>

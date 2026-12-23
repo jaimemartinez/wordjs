@@ -63,8 +63,7 @@ export const AccordionItem = ({ title, children, defaultOpen = false }: { title:
     const contentId = React.useId();
     return (
         <div className="border-b border-[var(--ed-outline-variant)] last:border-0 group">
-            <button
-                type="button"
+            <UnstyledButton
                 onClick={() => setIsOpen(!isOpen)}
                 aria-expanded={isOpen}
                 aria-controls={contentId}
@@ -72,7 +71,7 @@ export const AccordionItem = ({ title, children, defaultOpen = false }: { title:
             >
                 {tr(title)}
                 <MSym name="expand_more" size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-            </button>
+            </UnstyledButton>
             {isOpen && <div id={contentId} className="px-3 pb-3 space-y-3">{children}</div>}
         </div>
     );
@@ -170,6 +169,7 @@ const shadowPresets = {
 };
 
 import { apiGet } from "@/lib/api";
+import { UnstyledButton } from "@/components/ui";
 
 export const CSSPropertiesControl = ({ value, onChange }: { value: CSSData, onChange: (val: CSSData) => void }) => {
     const { tr } = useEditorTr();
