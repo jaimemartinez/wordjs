@@ -11,6 +11,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.
   It now recognises a node by its own role's config, keeps that config and the node's certificates, and no longer
   writes a gateway config on a backend or frontend node.
+- A core release no longer puts an older plugin back in the marketplace. The release built the catalog from its tag,
+  so a plugin published from `main` after the tag's commit went back to the tag's version on every site until the
+  catalog was published again by hand. The release, and the Publish marketplace workflow, now keep any plugin the
+  live catalog serves at a newer version, its package checked against the live entry. Publish marketplace has an
+  `allow_older` switch for a deliberate rollback.
 
 ## [2.12.0] - 2026-12-23
 

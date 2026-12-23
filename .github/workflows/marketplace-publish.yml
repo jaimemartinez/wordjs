@@ -20,6 +20,11 @@ on:
         required: true
         default: 'main'
         type: string
+      allow_older:
+        description: 'Publish plugin versions older than the ones the live catalog serves (a rollback)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -74,6 +79,32 @@ jobs:
       # would make a plugin uninstallable for everyone. Same gate as release.yml and ci.yml.
       - name: Verify the catalog matches the artifacts it publishes
         run: npm run verify:marketplace
+
+      # The live catalog may serve a plugin NEWER than this build's, when this run builds an older tag or
+      # a plugin was published from main after it. Publishing this catalog as it is would put the older
+      # version back in front of every site. marketplace-keep-published.js keeps each such package (its
+      # zip checked against the live entry's size and sha256) and changes nothing else; `allow_older`
+      # turns it off for a deliberate rollback. After the verify step and before signing, as in release.yml.
+      - name: Keep plugins the live catalog serves at a newer version
+        if: ${{ !inputs.allow_older }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          live="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)"
+          if [[ -z "$live" ]]; then echo "No release yet: nothing is published."; exit 0; fi
+          pub="$RUNNER_TEMP/published-marketplace"
+          mkdir -p "$pub"
+          for f in marketplace-index.json marketplace-themes-index.json; do
+            gh release download "$live" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir "$pub"
+          done
+          node backend/scripts/marketplace-keep-published.js plan marketplace/dist "$pub" > "$pub/needed.txt"
+          while IFS= read -r z; do
+            if [[ -n "$z" ]]; then
+              gh release download "$live" --repo "$GITHUB_REPOSITORY" --pattern "$z" --dir "$pub"
+            fi
+          done < "$pub/needed.txt"
+          node backend/scripts/marketplace-keep-published.js apply marketplace/dist "$pub" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Detached Ed25519 signatures over both index files (<index>.sig). Sites verify them against the
       # public key embedded in backend/src/routes/marketplace.ts (OFFICIAL_CATALOG_PUBLIC_KEY). Runs AFTER
