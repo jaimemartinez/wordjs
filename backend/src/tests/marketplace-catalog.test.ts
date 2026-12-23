@@ -864,9 +864,9 @@ test('the catalog merge strips a review claim that did not come from the officia
 test('every plugin in marketplace/plugins has a review ledger entry', () => {
     const repo = path.join(__dirname, '..', '..', '..');
     const ledger = JSON.parse(fs.readFileSync(path.join(repo, 'marketplace', 'reviews.json'), 'utf8'));
-    const shipped = fs.readdirSync(path.join(repo, 'marketplace', 'plugins'), { withFileTypes: true })
-        .filter((d) => d.isDirectory() && fs.existsSync(path.join(repo, 'marketplace', 'plugins', d.name, 'manifest.json')))
-        .map((d) => d.name);
+    const shipped: string[] = fs.readdirSync(path.join(repo, 'marketplace', 'plugins'), { withFileTypes: true })
+        .filter((d: import('fs').Dirent) => d.isDirectory() && fs.existsSync(path.join(repo, 'marketplace', 'plugins', d.name, 'manifest.json')))
+        .map((d: import('fs').Dirent) => d.name);
     assert.ok(shipped.length > 20, `positive control: ${shipped.length} plugins`);
-    assert.deepEqual(shipped.filter((slug) => !ledger[slug] || !ledger[slug].status), []);
+    assert.deepEqual(shipped.filter((slug: string) => !ledger[slug] || !ledger[slug].status), []);
 });
