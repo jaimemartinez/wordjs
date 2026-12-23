@@ -214,7 +214,7 @@ npm run dev    # concurrently launches all three: gateway + backend (watch / ts-
 
 `npm run dev` uses `concurrently` to bring up the gateway (`dev:gateway` → `cd gateway && node src/index.js`), backend (`dev:backend` → `npm run dev`), and frontend (`dev:frontend` → `npm run dev`) together, with `-k` so killing one tears down the rest.
 
-For a production-style local run, `npm start` likewise uses `concurrently` to bring up the gateway (`prod:gateway` → `cd gateway && node src/index.js`), backend (`npm start`), and frontend (`npm start`) together.
+For a production-style local run, `npm start` runs `scripts/start-split.js`, which brings up the gateway (`gateway/src/index.js`), the backend (`backend/server.js`) and the frontend (`frontend/scripts/start-frontend.js prod`) under one supervisor: each is started again when it exits with the restart code 75, and any of them ending for good stops the others.
 
 > **Tip:** if you'd rather watch the logs of one service at a time, run each in its own terminal — e.g. `cd gateway && node src/index.js`, `cd backend && npm run dev`, `cd frontend && npm run dev` — instead of the combined `concurrently` script.
 

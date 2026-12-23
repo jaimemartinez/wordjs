@@ -1279,7 +1279,7 @@ const baseConfig: any = {
             // The radius/overflow that used to be forced through inline `css` now live in
             // --wjs-video-radius, so a theme can round (or square off) every video at once.
             defaultProps: {
-                url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+                url: "",
                 poster: "",
                 aspectRatio: "56.25%",
                 radius: "",
