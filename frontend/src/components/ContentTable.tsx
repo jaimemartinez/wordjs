@@ -88,7 +88,7 @@ export default function ContentTable({ type, basePath, emptyIcon, emptyTitle, ne
     const load = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await postsApi.listPaged({ type, status, page, perPage: PER_PAGE, search: search || undefined });
+            const res = await postsApi.listPaged({ type, status, page, perPage: PER_PAGE, search: search || undefined, summary: true });
             setItems(res.data);
             setTotal(res.total);
             setTotalPages(res.totalPages);

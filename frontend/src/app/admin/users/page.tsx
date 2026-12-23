@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usersApi, User, withSudoProof } from "@/lib/api";
+import { usersApi, User, withSudoProof, accountBoundSessionAddress, userSaveErrorText } from "@/lib/api";
+import { apiErrorText } from "@/lib/apiErrorText";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/contexts/I18nContext";
 import { plural } from "@/lib/i18n";
@@ -43,6 +44,16 @@ export default function UsersPage() {
         return ids.every((id) => s.has(id)) ? new Set<number>() : new Set(ids);
     });
     const selectedUsers = users.filter((u) => selected.has(u.id));
+    /**
+     * Why a row failed, in the panel's language: the bound-session refusal names the main address exactly
+     * as the single editor does, other API errors go through the catalogue, and only an unknown error shows
+     * the server's words (QA X2R-04: the reason came out in English after a Spanish prefix).
+     */
+    const bulkFailureText = (f: { reason: string; error?: unknown }): string => {
+        if (f.error !== undefined && accountBoundSessionAddress(f.error) !== null) return userSaveErrorText(f.error, t);
+        return (f.error !== undefined ? apiErrorText(t, f.error) : "") || f.reason;
+    };
+
     const applyBulkRole = async () => {
         if (!bulkRole || selectedUsers.length === 0) return;
         setBulkBusy(true);
@@ -52,19 +63,19 @@ export default function UsersPage() {
         // administrator instead: the first row tells whether the server asks for it, before the rest run.
         const stepUp = bulkStepUp.payload();
         const [firstId, ...restIds] = selectedUsers.map((u) => u.id);
-        let firstFailed: { id: number; reason: string } | null = null;
+        let firstFailed: { id: number; reason: string; error?: unknown } | null = null;
         try {
             await usersApi.update(firstId, { ...withSudoProof({}, { role: bulkRole, email: undefined }, null), ...stepUp });
         } catch (e) {
             if (bulkStepUp.absorb(e)) { setBulkBusy(false); return; }
-            firstFailed = { id: firstId, reason: e instanceof Error && e.message ? e.message : String(e) };
+            firstFailed = { id: firstId, reason: e instanceof Error && e.message ? e.message : String(e), error: e };
         }
         const result = await runEach(restIds, (id) => usersApi.update(id, { ...withSudoProof({}, { role: bulkRole, email: undefined }, null), ...stepUp }));
         if (firstFailed) result.failed.unshift(firstFailed); else result.done.unshift(firstId);
         bulkStepUp.reset();
         setBulkBusy(false);
         setBulkMessage(result.failed.length
-            ? `${t("users.bulk.roleFailed").replace("{n}", String(result.failed.length))} ${result.failed[0].reason}`
+            ? `${t("users.bulk.roleFailed").replace("{n}", String(result.failed.length))} ${bulkFailureText(result.failed[0])}`
             : t("users.bulk.roleDone").replace("{n}", String(result.done.length)));
         setSelected(new Set());
         loadUsers();

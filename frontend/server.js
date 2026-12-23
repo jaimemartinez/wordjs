@@ -127,6 +127,13 @@ if (process.env.WORDJS_LOCAL_GATEWAY_WATCH === '1') {
     }
 }
 
+// A one-machine split install updated from Admin → Updates: restart onto the new build once it is in place
+// (scripts/update-follow.js; only under the root scripts/start-split.js). The supervisor starts it again.
+try {
+    const follow = path.join(__dirname, '..', 'scripts', 'update-follow.js');
+    if (fs.existsSync(follow)) require(follow).followUpdates({ root: path.join(__dirname, '..'), name: 'frontend' });
+} catch (e) { console.warn(`could not follow panel updates: ${e && e.message}`); }
+
 app.prepare().then(() => {
     let httpsOptions = null;
 
