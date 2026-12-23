@@ -79,7 +79,7 @@ export function CodeBlock({ code, language, wrap, css }: any) {
 
 /** "75", "75%", 75 → 75; anything else → 0; clamped to 0…100. */
 export function progressValue(raw: unknown): number {
-    const n = typeof raw === "number" ? raw : parseFloat(String(raw ?? "").replace("%", "").replace(",", "."));
+    const n = typeof raw === "number" ? raw : parseFloat(String(raw ?? "").replaceAll("%", "").replaceAll(",", "."));
     if (!Number.isFinite(n)) return 0;
     return Math.round(Math.min(100, Math.max(0, n)));
 }

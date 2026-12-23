@@ -61,6 +61,7 @@ describe("ProgressBars", () => {
         expect(progressValue("12,6")).toBe(13);
         expect(progressValue(140)).toBe(100);
         expect(progressValue(-3)).toBe(0);
+        expect(progressValue("%80%")).toBe(80);
         expect(progressValue("abc")).toBe(0);
     });
 
