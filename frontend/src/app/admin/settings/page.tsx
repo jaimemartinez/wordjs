@@ -17,7 +17,7 @@ import { useModal } from "@/contexts/ModalContext";
 import { useOptionalAuth } from "@/contexts/AuthContext";
 import { withServerReason } from "@/lib/errorText";
 import { isSignupSafeRole } from "@/lib/signupRoles";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, Button, Input, Switch, UnstyledButton } from "@/components/ui";
 import { DateTimeFormats, ImageSizes, ReadingExtras, SITE_BEHAVIOUR_DEFAULTS, WritingDiscussion, siteBehaviourFrom, type SiteBehaviourValues } from "./SiteBehaviourSettings";
 import RedisServerPanel from "./RedisServerPanel";
 import MapTileSettings, { mapTileProblem } from "./MapTileSettings";
@@ -399,15 +399,14 @@ export default function SettingsPage() {
                                                 alt={t('settings.site.logo')}
                                                 className="max-h-full max-w-full object-contain"
                                             />
-                                            <button
-                                                type="button"
+                                            <UnstyledButton
                                                 onClick={() => setSettings({ ...settings, site_logo: "" })}
                                                 aria-label={t('settings.remove.logo')}
                                                 title={t('settings.remove.logo')}
                                                 className="absolute top-2 right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center shadow-lg opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity transform hover:scale-110"
                                             >
                                                 <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
-                                            </button>
+                                            </UnstyledButton>
                                         </div>
                                     ) : (
                                         <div className="h-32 w-32 shrink-0 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 group-hover:border-blue-400 group-hover:bg-blue-50/30 transition-all">
@@ -419,14 +418,9 @@ export default function SettingsPage() {
                                 <div className="flex-1">
                                     <h3 className="text-sm font-bold text-gray-900 mb-2">{t('settings.site.logo')}</h3>
                                     <p className="text-sm text-gray-500 mb-4 leading-relaxed">{t('settings.site.logo.help')}</p>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePicker("logo")}
-                                        className="bg-white hover:bg-gray-50 text-gray-700 font-bold px-5 py-2.5 rounded-xl border-2 border-gray-100 transition-all flex items-center gap-2 text-sm shadow-sm"
-                                    >
-                                        <i className="fa-solid fa-cloud-arrow-up text-blue-500"></i>
+                                    <Button variant="secondary" size="md" icon="fa-cloud-arrow-up" onClick={() => setActivePicker("logo")}>
                                         {settings.site_logo ? t('settings.change.logo') : t('settings.select.logo')}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
 
@@ -440,15 +434,14 @@ export default function SettingsPage() {
                                                 alt={t('settings.site.icon')}
                                                 className="max-h-full max-w-full object-contain"
                                             />
-                                            <button
-                                                type="button"
+                                            <UnstyledButton
                                                 onClick={() => setSettings({ ...settings, site_icon: "" })}
                                                 aria-label={t('settings.remove.icon')}
                                                 title={t('settings.remove.icon')}
                                                 className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center shadow-lg opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity transform hover:scale-110"
                                             >
                                                 <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true"></i>
-                                            </button>
+                                            </UnstyledButton>
                                         </div>
                                     ) : (
                                         <div className="h-20 w-20 shrink-0 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 group-hover:border-purple-400 group-hover:bg-purple-50/30 transition-all">
@@ -460,66 +453,47 @@ export default function SettingsPage() {
                                 <div className="flex-1">
                                     <h3 className="text-sm font-bold text-gray-900 mb-2">{t('settings.site.icon')}</h3>
                                     <p className="text-sm text-gray-500 mb-4 leading-relaxed">{t('settings.site.icon.help')}</p>
-                                    <button
-                                        type="button"
-                                        onClick={() => setActivePicker("icon")}
-                                        className="bg-white hover:bg-gray-50 text-gray-700 font-bold px-5 py-2.5 rounded-xl border-2 border-gray-100 transition-all flex items-center gap-2 text-sm shadow-sm"
-                                    >
-                                        <i className="fa-solid fa-wand-magic-sparkles text-purple-500"></i>
+                                    <Button variant="secondary" size="md" icon="fa-wand-magic-sparkles" onClick={() => setActivePicker("icon")}>
                                         {settings.site_icon ? t('settings.change.icon') : t('settings.select.icon')}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <div className="space-y-2">
-                                    <label htmlFor="settings-site-title" className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                                        {t('settings.site.title')}
-                                    </label>
-                                    <div className="relative group">
-                                        <i className="fa-solid fa-signature absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors"></i>
-                                        <input id="settings-site-title"
-                                            type="text"
-                                            value={settings.blogname}
-                                            onChange={(e) => setSettings({ ...settings, blogname: e.target.value })}
-                                            className="w-full pl-12 pr-4 py-3.5 bg-gray-50/50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none"
-                                            placeholder={t('settings.site.title.placeholder')}
-                                        />
-                                    </div>
-                                </div>
+                                <Input
+                                    id="settings-site-title"
+                                    size="md"
+                                    icon="fa-signature"
+                                    type="text"
+                                    label={t('settings.site.title')}
+                                    value={settings.blogname}
+                                    onChange={(e) => setSettings({ ...settings, blogname: e.target.value })}
+                                    placeholder={t('settings.site.title.placeholder')}
+                                />
 
-                                <div className="space-y-2">
-                                    <label htmlFor="settings-tagline" className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                                        {t('settings.tagline')}
-                                    </label>
-                                    <div className="relative group">
-                                        <i className="fa-solid fa-quote-left absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors"></i>
-                                        <input id="settings-tagline"
-                                            type="text"
-                                            value={settings.blogdescription}
-                                            onChange={(e) => setSettings({ ...settings, blogdescription: e.target.value })}
-                                            className="w-full pl-12 pr-4 py-3.5 bg-gray-50/50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none"
-                                            placeholder={t('settings.tagline.placeholder')}
-                                        />
-                                    </div>
-                                </div>
+                                <Input
+                                    id="settings-tagline"
+                                    size="md"
+                                    icon="fa-quote-left"
+                                    type="text"
+                                    label={t('settings.tagline')}
+                                    value={settings.blogdescription}
+                                    onChange={(e) => setSettings({ ...settings, blogdescription: e.target.value })}
+                                    placeholder={t('settings.tagline.placeholder')}
+                                />
 
-                                <div className="space-y-2 md:col-span-2">
-                                    <label htmlFor="settings-admin-email" className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                                        {t('settings.admin.email')}
-                                    </label>
-                                    <div className="relative group">
-                                        <i className="fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors"></i>
-                                        <input id="settings-admin-email"
-                                            type="email"
-                                            value={settings.admin_email}
-                                            onChange={(e) => setSettings({ ...settings, admin_email: e.target.value })}
-                                            className="w-full pl-12 pr-4 py-3.5 bg-gray-50/50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none"
-                                            placeholder="admin@example.com"
-                                        />
-                                    </div>
-                                    <p className="text-xs text-gray-400 mt-1">{t('settings.admin.email.help')}</p>
-                                </div>
+                                <Input
+                                    id="settings-admin-email"
+                                    size="md"
+                                    icon="fa-envelope"
+                                    type="email"
+                                    label={t('settings.admin.email')}
+                                    help={t('settings.admin.email.help')}
+                                    value={settings.admin_email}
+                                    onChange={(e) => setSettings({ ...settings, admin_email: e.target.value })}
+                                    placeholder="admin@example.com"
+                                    containerClassName="md:col-span-2"
+                                />
 
                                 {/* Site locale + writing direction — the two options that become
                                     <html lang> and <html dir> (frontend/src/lib/documentLanguage.ts).
@@ -601,15 +575,14 @@ export default function SettingsPage() {
                                     />
                                 </div>
 
-                                <div className="space-y-2">
-                                    <label htmlFor="settings-posts-per-page" className="text-sm font-bold text-gray-700">{t('settings.posts.per.page')}</label>
-                                    <input id="settings-posts-per-page"
-                                        type="number"
-                                        value={settings.posts_per_page}
-                                        onChange={(e) => setSettings({ ...settings, posts_per_page: e.target.value })}
-                                        className="w-full px-4 py-3.5 bg-gray-50/50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none"
-                                    />
-                                </div>
+                                <Input
+                                    id="settings-posts-per-page"
+                                    size="md"
+                                    type="number"
+                                    label={t('settings.posts.per.page')}
+                                    value={settings.posts_per_page}
+                                    onChange={(e) => setSettings({ ...settings, posts_per_page: e.target.value })}
+                                />
                             </div>
 
                             <ReadingExtras values={behaviour} onChange={setBehaviour} pages={pages} homepageId={settings.homepage_id ? String(settings.homepage_id) : ""} />
@@ -625,18 +598,7 @@ export default function SettingsPage() {
                                             <p className="text-xs text-gray-500 mt-0.5">{t('settings.membership.help')}</p>
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={settings.users_can_register === "1"}
-                                        aria-label={t('settings.membership')}
-                                        onClick={() => setSettings({ ...settings, users_can_register: settings.users_can_register === "1" ? "0" : "1" })}
-                                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${settings.users_can_register === "1" ? 'bg-blue-500' : 'bg-gray-200'}`}
-                                    >
-                                        <span
-                                            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${settings.users_can_register === "1" ? 'translate-x-6' : 'translate-x-1'}`}
-                                        />
-                                    </button>
+                                    <Switch checked={settings.users_can_register === "1"} aria-label={t('settings.membership')} onChange={() => setSettings({ ...settings, users_can_register: settings.users_can_register === "1" ? "0" : "1" })} />
                                 </div>
 
                                 {settings.users_can_register === "1" && (
@@ -683,18 +645,7 @@ export default function SettingsPage() {
                                             </p>
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={settings.require_email_verification === "1"}
-                                        aria-label={t("settings.verifyEmail.title")}
-                                        onClick={() => setSettings({ ...settings, require_email_verification: settings.require_email_verification === "1" ? "0" : "1" })}
-                                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${settings.require_email_verification === "1" ? 'bg-indigo-500' : 'bg-gray-200'}`}
-                                    >
-                                        <span
-                                            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${settings.require_email_verification === "1" ? 'translate-x-6' : 'translate-x-1'}`}
-                                        />
-                                    </button>
+                                    <Switch checked={settings.require_email_verification === "1"} aria-label={t("settings.verifyEmail.title")} onChange={() => setSettings({ ...settings, require_email_verification: settings.require_email_verification === "1" ? "0" : "1" })} />
                                 </div>
 
                                 {settings.require_email_verification === "1" && (accountMail ? !accountMail.ready : emailProviderAvailable === false) && (
@@ -722,18 +673,7 @@ export default function SettingsPage() {
                                         <p className="text-xs text-gray-500 mt-0.5">{t('settings.comments.enable.help')}</p>
                                     </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={settings.comments_enabled === "1"}
-                                    aria-label={t('settings.comments.enable')}
-                                    onClick={() => setSettings({ ...settings, comments_enabled: settings.comments_enabled === "1" ? "0" : "1" })}
-                                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 ${settings.comments_enabled === "1" ? 'bg-amber-500' : 'bg-gray-200'}`}
-                                >
-                                    <span
-                                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${settings.comments_enabled === "1" ? 'translate-x-6' : 'translate-x-1'}`}
-                                    />
-                                </button>
+                                <Switch checked={settings.comments_enabled === "1"} aria-label={t('settings.comments.enable')} onChange={() => setSettings({ ...settings, comments_enabled: settings.comments_enabled === "1" ? "0" : "1" })} />
                             </div>
 
                             <div className="p-5 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex items-center justify-between gap-6 group hover:bg-emerald-100/50 transition-colors">
@@ -746,18 +686,7 @@ export default function SettingsPage() {
                                         <p className="text-xs text-gray-500 mt-0.5">{t('settings.comments.registered.help')}</p>
                                     </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={settings.comment_registration === "1"}
-                                    aria-label={t('settings.comments.registered')}
-                                    onClick={() => setSettings({ ...settings, comment_registration: settings.comment_registration === "1" ? "0" : "1" })}
-                                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 ${settings.comment_registration === "1" ? 'bg-emerald-500' : 'bg-gray-200'}`}
-                                >
-                                    <span
-                                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${settings.comment_registration === "1" ? 'translate-x-6' : 'translate-x-1'}`}
-                                    />
-                                </button>
+                                <Switch checked={settings.comment_registration === "1"} aria-label={t('settings.comments.registered')} onChange={() => setSettings({ ...settings, comment_registration: settings.comment_registration === "1" ? "0" : "1" })} />
                             </div>
 
                             <div className="p-5 bg-sky-50/50 rounded-2xl border border-sky-100 space-y-3" data-testid="comment-notify">
@@ -770,16 +699,7 @@ export default function SettingsPage() {
                                 {([['moderation_notify', 'settings.comments.notifyModeration'], ['comments_notify', 'settings.comments.notifyAuthor']] as const).map(([key, label]) => (
                                     <div key={key} className="flex items-center justify-between gap-6 pl-16">
                                         <p className="text-xs text-gray-700">{t(label)}</p>
-                                        <button
-                                            type="button"
-                                            role="switch"
-                                            aria-checked={(settings as any)[key] === "1"}
-                                            aria-label={t(label)}
-                                            onClick={() => setSettings({ ...settings, [key]: (settings as any)[key] === "1" ? "0" : "1" })}
-                                            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 ${(settings as any)[key] === "1" ? 'bg-sky-500' : 'bg-gray-200'}`}
-                                        >
-                                            <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${(settings as any)[key] === "1" ? 'translate-x-6' : 'translate-x-1'}`} />
-                                        </button>
+                                        <Switch checked={(settings as any)[key] === "1"} aria-label={t(label)} onChange={() => setSettings({ ...settings, [key]: (settings as any)[key] === "1" ? "0" : "1" })} />
                                     </div>
                                 ))}
                                 {emailProviderAvailable === false && (
@@ -804,18 +724,7 @@ export default function SettingsPage() {
                                             <p className="text-xs text-gray-500 mt-0.5">{t('settings.authorLegacySlugs.help')}</p>
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={settings.author_legacy_slugs === "1"}
-                                        aria-label={t('settings.authorLegacySlugs')}
-                                        onClick={() => setSettings({ ...settings, author_legacy_slugs: settings.author_legacy_slugs === "1" ? "0" : "1" })}
-                                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 ${settings.author_legacy_slugs === "1" ? 'bg-rose-500' : 'bg-gray-200'}`}
-                                    >
-                                        <span
-                                            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${settings.author_legacy_slugs === "1" ? 'translate-x-6' : 'translate-x-1'}`}
-                                        />
-                                    </button>
+                                    <Switch checked={settings.author_legacy_slugs === "1"} aria-label={t('settings.authorLegacySlugs')} onChange={() => setSettings({ ...settings, author_legacy_slugs: settings.author_legacy_slugs === "1" ? "0" : "1" })} />
                                 </div>
                                 <p className="pl-16 text-xs text-rose-800 leading-relaxed">
                                     <i className="fa-solid fa-triangle-exclamation mr-1.5"></i>
@@ -833,23 +742,23 @@ export default function SettingsPage() {
                                 <i className="fa-solid fa-photo-film text-pink-500" aria-hidden="true"></i> {t('settings.media.title')}
                             </h2>
                         </div>
-                        <div className="p-8 space-y-2 max-w-md">
-                            <label htmlFor="settings-upload-max" className="text-sm font-bold text-gray-700">{t('settings.media.maxUpload')}</label>
-                            <input
+                        <div className="p-8 max-w-md">
+                            <Input
                                 id="settings-upload-max"
+                                size="md"
                                 type="number"
                                 min={1}
                                 max={2048}
                                 inputMode="numeric"
+                                label={t('settings.media.maxUpload')}
+                                help={<>
+                                    {t('settings.media.maxUpload.help')}
+                                    {uploadLimitBytes ? " " + t('settings.media.maxUpload.current').replace('{mb}', String(Math.round((uploadLimitBytes / 1048576) * 10) / 10)) : ''}
+                                </>}
                                 value={settings.upload_max_size_mb}
                                 placeholder={t('settings.media.maxUpload.default')}
                                 onChange={(e) => setSettings({ ...settings, upload_max_size_mb: e.target.value })}
-                                className="w-full px-4 py-3.5 bg-gray-50/50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all outline-none"
                             />
-                            <p className="text-xs text-gray-500">
-                                {t('settings.media.maxUpload.help')}
-                                {uploadLimitBytes ? " " + t('settings.media.maxUpload.current').replace('{mb}', String(Math.round((uploadLimitBytes / 1048576) * 10) / 10)) : ''}
-                            </p>
                         </div>
                         <ImageSizes values={behaviour} onChange={setBehaviour} />
                     </div>
@@ -877,20 +786,13 @@ export default function SettingsPage() {
                                         <p className="text-xs text-gray-500 mt-0.5">{t('settings.redis.cache.help')}</p>
                                     </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={settings.redis_cache_enabled === "1"}
+                                <Switch
+                                    checked={settings.redis_cache_enabled === "1"}
                                     aria-label={t('settings.redis.cache')}
                                     disabled={!networkToolsOffered}
                                     data-network-only={networkToolsOffered ? undefined : ""}
-                                    onClick={() => setSettings({ ...settings, redis_cache_enabled: settings.redis_cache_enabled === "1" ? "0" : "1" })}
-                                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${settings.redis_cache_enabled === "1" ? 'bg-blue-500' : 'bg-gray-200'}`}
-                                >
-                                    <span
-                                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-in-out ${settings.redis_cache_enabled === "1" ? 'translate-x-6' : 'translate-x-1'}`}
-                                    />
-                                </button>
+                                    onChange={() => setSettings({ ...settings, redis_cache_enabled: settings.redis_cache_enabled === "1" ? "0" : "1" })}
+                                />
                             </div>
 
                             {/* The real state of the connection and the server to use (QA M2-09): the old tip
@@ -907,18 +809,9 @@ export default function SettingsPage() {
                                 <i className="fa-solid fa-circle-check"></i> {t('settings.saved.success')}
                             </span>
                         )}
-                        <button
-                            type="submit"
-                            disabled={saving}
-                            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white px-10 py-4 rounded-2xl font-bold transition-all flex items-center gap-3 shadow-lg shadow-blue-200 hover:shadow-blue-300 transform hover:-translate-y-0.5 active:translate-y-0 active:shadow-md"
-                        >
-                            {saving ? (
-                                <i className="fa-solid fa-spinner fa-spin"></i>
-                            ) : (
-                                <i className="fa-solid fa-floppy-disk"></i>
-                            )}
+                        <Button type="submit" icon="fa-floppy-disk" pending={saving} disabled={saving}>
                             {saving ? t('settings.saving') : t('settings.save')}
-                        </button>
+                        </Button>
                     </div>
                 </form>
             </div>

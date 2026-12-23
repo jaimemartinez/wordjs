@@ -19,6 +19,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   with labels and help tied to each field. A role's capability boxes are real checkboxes a keyboard can reach
   (they were hidden), and a menu item's label field is now named. The `user_form_email_input_props` filter still
   works: a `className` a plugin returns is added to the kit field's own.
+- **Settings and My account use the admin's form kit.** Their fields, switches, checkboxes and buttons, the Redis
+  server panel and the motion settings come from `@/components/ui`, with labels and help tied to each field and
+  the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend

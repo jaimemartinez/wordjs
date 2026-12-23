@@ -1,10 +1,5 @@
 {
-  "app/admin/account/page.tsx": 17,
   "app/admin/chrome/chromeEditorConfig.tsx": 1,
-  "app/admin/settings/interactions/page.tsx": 4,
-  "app/admin/settings/page.tsx": 17,
-  "app/admin/settings/RedisServerPanel.tsx": 9,
-  "app/admin/settings/SiteBehaviourSettings.tsx": 5,
   "app/admin/themes/customize/page.tsx": 1,
   "app/install/page.tsx": 27,
   "components/blocks/AnimationField.tsx": 5,
