@@ -527,7 +527,7 @@ export default function ContactFormsAdminPage() {
                         </div>
                     ) : (
                         <div className="cf-table-wrap">
-                            <table className="cf-table">
+                            <table className="cf-table cf-inbox-table">
                                 <thead>
                                     <tr>
                                         <th style={{ width: "1rem" }}></th>
@@ -545,16 +545,16 @@ export default function ContactFormsAdminPage() {
                                             onClick={() => openSubmission(s)}
                                             className={s.is_read ? "" : "is-unread"}
                                         >
-                                            <td>
+                                            <td className="cf-cell-dot">
                                                 {!s.is_read && <span className="cf-dot" title={t("inbox.unread")}></span>}
                                             </td>
                                             <td className="cf-cell-date">{fmtDate(s.created_at, locale)}</td>
                                             {!filterFormId && (
-                                                <td style={{ whiteSpace: "nowrap" }}>{formsById[s.form_id]?.name || `#${s.form_id}`}</td>
+                                                <td className="cf-cell-form">{formsById[s.form_id]?.name || `#${s.form_id}`}</td>
                                             )}
                                             <td className="cf-cell-preview">{previewOf(s) || <span className="cf-void">{t("inbox.emptyValue")}</span>}</td>
                                             <td className="cf-cell-url">{s.page_url || ""}</td>
-                                            <td style={{ textAlign: "right" }}>
+                                            <td className="cf-cell-del">
                                                 <button
                                                     type="button"
                                                     title={t("inbox.deleteMessage")}
