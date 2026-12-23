@@ -72,6 +72,7 @@ export const CategoryField = ({ value, onChange }: { value: string; onChange: (v
 
     return (
         <ModernSelect
+            aria-label={trStr("Categoría", getStoredLanguage())}
             value={current}
             onChange={(e) => onChange(e.target.value)}
             disabled={loading}
@@ -112,6 +113,7 @@ export const TemplateField = ({ value, onChange }: { value: string; onChange: (v
     const current = typeof value === "string" ? value : "";
     return (
         <ModernSelect
+            aria-label={trStr("Plantilla del tema", lang)}
             value={current}
             onChange={(e) => onChange(e.target.value)}
             disabled={loading}
