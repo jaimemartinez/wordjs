@@ -7,6 +7,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { usersApi, selfEditNeedsCurrentPassword, withSudoProof, isBadCurrentPassword, type PendingEmailChange } from "@/lib/api";
 import MfaSetup from "@/components/MfaSetup";
+import { UnstyledButton } from "@/components/ui";
 import { avatarInitial } from "@/lib/avatarInitial";
 import { roleDisplayName } from "@/lib/roleOptions";
 import { registerTranslations } from "@/lib/i18n";
@@ -327,7 +328,7 @@ export default function AccountPage() {
                                     {pendingEmail && (
                                         <div role="status" data-pending-email="" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 leading-relaxed">
                                             <p className="break-words">{t('account.emailChange.pending').replace('{email}', pendingEmail.email)}</p>
-                                            <button type="button" onClick={cancelEmailChange} className="mt-1 font-semibold underline hover:text-amber-700">{t('account.emailChange.cancel')}</button>
+                                            <UnstyledButton type="button" onClick={cancelEmailChange} className="mt-1 font-semibold underline hover:text-amber-700">{t('account.emailChange.cancel')}</UnstyledButton>
                                         </div>
                                     )}
                                 </div>
