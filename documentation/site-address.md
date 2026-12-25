@@ -159,7 +159,8 @@ where a 7-day session cookie is handed out, so in production a session is minted
 
 | Address | Development | Production |
 |---|---|---|
-| Main address, loopback | Allowed | Allowed (unchanged) |
+| Loopback | Allowed | Allowed |
+| Main address | Allowed | Allowed. On an **https** main address, a page the browser loaded over plain `http://` is refused: its password would cross the network in clear text, and the browser drops the Secure cookie. Judged by the page (`Origin`, or `Referer`), so a proxy that ends TLS and does not say so changes nothing. |
 | No `Host` at all | Refused | Refused (nothing names an address to bind the session to) |
 | Named alias or `WORDJS_ALLOWED_HOSTS` entry | Allowed | Allowed by default. On an **https** main address the connection itself must really be https (see [TLS termination](#tls-terminating-proxies)). |
 | `http://` alias on an `https` main address | Allowed | Refused, unless the alias was added with sign-in explicitly on (`--http-signin`, or the checkbox). The cookie then crosses the network in clear text; the admin screen says so. An `http://` entry in `WORDJS_ALLOWED_HOSTS` cannot opt in. |
@@ -456,7 +457,7 @@ reports the scheme of its own listener (see below).
 
 ### TLS-terminating proxies
 
-The main address is unaffected by where TLS ends: sign-in there is always allowed and its cookie is
+The main address is unaffected by where TLS ends: sign-in from its https page is always allowed and the cookie is
 Secure when `siteUrl` is https. Other addresses sign in on an https site only when the request really
 arrived over https, which WordJS can only know from a trusted hop:
 
@@ -635,7 +636,7 @@ LAN or `www` names that were never declared.
 | Log: `<peer> is in trustProxy but addresses WordJS as <name>, a DNS name, so its X-Forwarded-Host is not read` | The trusted peer dials WordJS by a dotted name. Point it at WordJS by IP (or a single-label name), or make it forward the browser's `Host`. |
 | 421 on an address that used to work | The alias expired (`expired-alias`), or `ipLiterals` is `own`/`none` (`ip-not-own`, `ip-literals-none`). Behind a gateway, `own` is the gateway's addresses, not the backend node's. |
 | `400 rest_invalid_host` | A malformed `Host`, or two of them. Usually a misconfigured client or proxy. |
-| `403 rest_insecure_transport`, `data.reason: "transport"` | An https site reached over plain http on an address other than the main one. Use https, or make the proxy's scheme trusted (`WORDJS_TRUST_PROXY`). |
+| `403 rest_insecure_transport`, `data.reason: "transport"` | An https site reached over plain http. Open it at its `https://` address; on an address other than the main one behind a proxy, make the proxy's scheme trusted (`WORDJS_TRUST_PROXY`). |
 | `403 rest_insecure_transport`, `data.reason: "address"` | Sign-in is off for this address in production: an IP (`npm run site -- ip-signin on`), a tunnel or `.local` name, or an `http://` alias on an https site (re-add it with `--http-signin`). |
 | `401 rest_token_revoked` right after removing an address, or after adding a removed one back | Expected: sessions started on a removed address end with it, and stay ended. Sign in again on an accepted address. |
 | `503 rest_address_retiring` when signing in | The address was retired a few seconds ago (removed and added back, or the IP policy narrowed and widened again). A session started on it now would already be ended; sign in again after the seconds in `Retry-After` (at most six). |

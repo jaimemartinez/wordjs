@@ -47,6 +47,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   be one `create-wordjs` embeds. A fork without the key still builds its own bundle, unsigned, with a warning.
 - **The live hook inspector re-checks its viewer while it is open.** Signing out, or losing the administrator role,
   ends the stream at once on every node, and the screen shows it as disconnected.
+- **On an https site, signing in from a page loaded over plain http is refused at the main address too.** The login
+  screen says so before a password is typed and points to the https address. Sites behind a proxy that ends TLS are not
+  affected: the rule looks at the address of the page, not at the connection.
 
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
