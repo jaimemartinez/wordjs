@@ -294,7 +294,10 @@ function pack(opts) {
         }
 
         console.log(`🔎 Checking ${slug} ${version} the way the installer does…`);
-        try { installer.validatePluginPermissions(slug, stageDir, packed, { mode: 'grant' }); } catch (e) {
+        // DECLARATION mode (the default), as the upload itself checks (routes/plugins.ts): nothing is granted
+        // to a plugin that is not installed yet, so the grant-aware pass refused every plugin that declares a
+        // raw capability it uses (filesystem, network…). That pass runs at activation, after the approval.
+        try { installer.validatePluginPermissions(slug, stageDir, packed); } catch (e) {
             fail(`the installer would refuse this plugin: ${e.message}`);
         }
         // The merged dependency set (package.json folded into the manifest above) and the browser:script

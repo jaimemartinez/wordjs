@@ -40,6 +40,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- `npm run pack:plugin` packs a plugin that declares the raw capabilities it uses (file access, network). It checked
+  them against permissions already granted, which a plugin not installed yet never has; it now checks the
+  declaration, as the upload does.
 - Windows: the plugin AppContainer is ready on a busy first start. When the call that creates its profile runs out
   of time (Windows compiling and scanning it for the first time) it is asked once more, and a failure is no longer
   remembered until the next restart.
