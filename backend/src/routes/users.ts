@@ -1999,7 +1999,10 @@ router.post('/:id/sessions/revoke', can('edit_users'), asyncHandler(async (req: 
 
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 const AVATAR_SIZE = 256;
-const avatarUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: AVATAR_MAX_BYTES, files: 1 } });
+const avatarUpload = require('multer')({ storage: require('multer').memoryStorage(),
+    // The form is one image; a couple of small text fields are tolerated and ignored.
+    limits: { fileSize: AVATAR_MAX_BYTES, files: 1, fields: 2, fieldSize: 16 * 1024, fieldNameSize: 100, parts: 3, headerPairs: 200 },
+});
 
 /** The folder avatars live in (public uploads, `avatars/`), created on first use. */
 function avatarDir(): string {

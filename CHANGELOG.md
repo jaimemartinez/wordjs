@@ -52,6 +52,7 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   affected: the rule looks at the address of the page, not at the connection.
 - **Moving the site to another database, and deleting an old database file, ask for your password** and, with two-factor
   on, a current code, like restoring a backup. The Database migration screen asks for them.
+- The profile picture upload limits the text fields sent with the image, in number and size, like the other uploads.
 
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
