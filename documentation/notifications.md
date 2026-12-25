@@ -35,7 +35,7 @@ await wordjs.notify({
     message: 'The daily backup finished successfully.',
     icon: 'fa-database',        // FontAwesome class
     color: 'green',             // Tailwind color name
-    action_url: '/admin/backups', // Optional click destination
+    action_url: '/admin/settings/backups', // Optional click destination
     transports: ['db', 'sse']   // Optional: restrict to specific transports
 });
 ```

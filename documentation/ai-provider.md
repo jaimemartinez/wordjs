@@ -124,7 +124,7 @@ const { text, model } = await wordjs.ai.complete({
 |---|---|---|---|
 | `GET` | `/ai/status` | signed in | `{ enabled, tasks }` |
 | `GET` | `/ai/settings` | administrator, session | settings without the key (`hasKey`, `keyHint`) |
-| `PUT` | `/ai/settings` | administrator, session | `{ provider, model?, baseUrl?, apiKey?, clearKey? }`; `400 rest_invalid_param` on an unknown provider/model or a bad base URL or key |
+| `PUT` | `/ai/settings` | administrator, session | `{ provider, model?, baseUrl?, apiKey?, clearKey?, currentPassword? }`; `400 rest_invalid_param` on an unknown provider/model or a bad base URL or key; `403 rest_sudo_required` when the stored key would go to another server and `currentPassword` is missing |
 | `POST` | `/ai/test` | administrator, session | `{ ok, provider, model, ms }` or the provider error |
 | `POST` | `/ai/suggest` | edit rights (see §3) | `{ task, title?, content?, mediaId?, language? }` → `{ suggestion, model }`; `409 ai_not_configured`, `422 ai_refused`, `429 ai_rate_limited`, and the provider codes of §1 |
 
