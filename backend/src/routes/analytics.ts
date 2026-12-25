@@ -30,7 +30,7 @@ const STATS_QUERY_FIELDS: readonly string[] = Object.freeze(['period']);
  * /analytics/stats:
  *   get:
  *     summary: Get aggregated analytics stats
- *     description: One row per day in the window, each carrying a traffic count (page_view events) and an engagement count (everything else). The day label is the short weekday name.
+ *     description: One entry per calendar day of the site (its time zone), oldest first and today last, each carrying a traffic count (page_view events) and an engagement count (everything else). Days without events are included with zeros. The label is the short weekday name for the week and the day and month for the 30 days.
  *     tags: [Analytics]
  *     security:
  *       - bearerAuth: []
@@ -38,14 +38,14 @@ const STATS_QUERY_FIELDS: readonly string[] = Object.freeze(['period']);
  *       - in: query
  *         name: period
  *         required: false
- *         description: weekly is the last 7 days; anything else is the last 30. Sending it more than once is refused rather than resolved.
+ *         description: weekly is today and the 6 days before it; anything else is today and the 29 before it. Sending it more than once is refused rather than resolved.
  *         schema:
  *           type: string
  *           enum: [weekly, monthly]
  *           default: weekly
  *     responses:
  *       200:
- *         description: One entry per day that has events in the window
+ *         description: One entry per day of the window
  *         content:
  *           application/json:
  *             schema:
@@ -55,6 +55,9 @@ const STATS_QUERY_FIELDS: readonly string[] = Object.freeze(['period']);
  *                 properties:
  *                   name:
  *                     type: string
+ *                   date:
+ *                     type: string
+ *                     format: date
  *                   traffic:
  *                     type: integer
  *                   engagement:

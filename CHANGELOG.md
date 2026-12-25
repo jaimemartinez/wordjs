@@ -40,6 +40,12 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- **The dashboard's 30-day activity chart shows 30 days.** It grouped visits by weekday name, so it had seven bars
+  and each one added four or five different days together; the weekly chart added part of the same weekday of last
+  week to today. Both now have one point per calendar day of the site's time zone, days without visits included, and
+  the counting runs in the database instead of loading every row. `GET /analytics/stats` entries also carry `date`.
+- Visit data is removed at the configured age on a PostgreSQL server whose time zone is not UTC. The cutoff was off
+  by the zone's hours.
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.

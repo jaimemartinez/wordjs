@@ -57,46 +57,36 @@ class Analytics {
     }
 
     /**
-     * Get aggregated stats for a period
-     * @param {string} period 'weekly' | 'monthly'
+     * The dashboard chart: one entry per calendar day of the site, oldest first, today last. Days without
+     * events are there with zeros.
+     *
+     * Grouped by DATE. It used to be grouped by weekday name, so a 30-day chart had seven bars and each one
+     * added four or five different days together.
+     *
+     * @param {string} period 'weekly' (7 days) | anything else (30 days)
+     * @param now test seam: the instant "today" is taken from.
      */
-    async getStats(period = 'weekly') {
-        const days = period === 'weekly' ? 7 : 30;
+    async getStats(period = 'weekly', now: number = Date.now()) {
+        const weekly = period === 'weekly';
+        const count = weekly ? 7 : 30;
+        const { siteDate, shiftDate, siteDays, aggregateByDay, databaseClockOffsetMs } = require('../core/analytics-days');
 
-        // SQLite/Postgres syntax difference handling might be needed in core/database, 
-        // but assuming standard SQL for now or DB wrapper handles it.
-        // Let's use JS processing for safety across drivers for now if specific date functions differ too much.
+        const today = await siteDate(now);
+        const days = await siteDays(shiftDate(today, 1 - count), count, await databaseClockOffsetMs());
+        const rows = await aggregateByDay(dbAsync, this.tableName, days,
+            "COUNT(*) AS events, SUM(CASE WHEN type = 'page_view' THEN 1 ELSE 0 END) AS views");
 
-        // Driver-agnostic cutoff: compute the boundary in JS and bind it, instead of
-        // SQLite-only datetime('now', ...) with string interpolation.
-        const cutoff = new Date(Date.now() - days * 86400000).toISOString();
-
-        const result = await dbAsync.all(`
-            SELECT
-                created_at,
-                type
-            FROM ${this.tableName}
-            WHERE created_at > ?
-        `, [cutoff]);
-
-        // Process in JS to ensure format matches Recharts expectation
-        // Group by Day
-        const grouped: Record<string, any> = {};
-
-        result.forEach((row: any) => {
-            const date = new Date(row.created_at).toLocaleDateString(undefined, { weekday: 'short' }); // "Mon", "Tue"
-            // For Monthly: maybe use date number?
-
-            if (!grouped[date]) grouped[date] = { traffic: 0, engagement: 0 };
-
-            if (row.type === 'page_view') grouped[date].traffic++;
-            else grouped[date].engagement++; // 'comment', 'login', etc
+        // The label is unique within the chart: a weekday names one day of a week, not of a month.
+        const label: Intl.DateTimeFormatOptions = weekly ? { weekday: 'short' } : { month: 'short', day: 'numeric' };
+        return days.map((day: any, i: number) => {
+            const traffic = Number(rows[i].views) || 0;   // PostgreSQL returns counts as strings
+            return {
+                name: new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { ...label, timeZone: 'UTC' }),
+                date: day.date,
+                traffic,
+                engagement: (Number(rows[i].events) || 0) - traffic,   // 'comment', 'login', etc
+            };
         });
-
-        return Object.keys(grouped).map(key => ({
-            name: key,
-            ...grouped[key]
-        }));
     }
 }
 
