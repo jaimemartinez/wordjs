@@ -47,7 +47,7 @@ export default function ImportPreview({ csv, preview, onDone, onCancel }: {
                         columns={[
                             { key: "source", header: t("redirects.source"), primary: true, cell: (r) => <span className="break-all">{r.source || "—"}</span> },
                             { key: "line", header: t("redirects.importLine"), cell: (r) => r.line },
-                            { key: "reason", header: t("redirects.importReason"), cell: (r) => refusalText(t, r.code, r.code) },
+                            { key: "reason", header: t("redirects.importReason"), headerClassName: "min-w-80", cell: (r) => refusalText(t, r.code, r.code) },
                         ]}
                     />
                 </div>

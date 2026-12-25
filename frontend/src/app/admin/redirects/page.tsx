@@ -91,7 +91,7 @@ export default function RedirectsPage() {
         <>
             <div className="flex flex-col lg:flex-row lg:items-end gap-4 mb-6">
                 <div className="flex-1 min-w-0">
-                    <Input type="search" label={t("redirects.search")} icon="fa-magnifying-glass" value={typed} onChange={(e) => setTyped(e.target.value)} />
+                    <Input type="search" size="md" label={t("redirects.search")} icon="fa-magnifying-glass" value={typed} onChange={(e) => setTyped(e.target.value)} />
                 </div>
                 <div className="lg:w-56">
                     <Select label={t("redirects.origin")} value={origin} onChange={(v) => { setOrigin(v); setPage(1); }} options={[

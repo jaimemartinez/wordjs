@@ -44,7 +44,7 @@ export function Tabs<V extends string = string>({ tabs, value, onChange, childre
     const selected = tabs.findIndex((t) => t.value === value);
     return (
         <div className={className}>
-            <div role="tablist" aria-label={rest["aria-label"]} className={`flex gap-1 overflow-x-auto border-b border-gray-200 ${listClassName}`}>
+            <div role="tablist" aria-label={rest["aria-label"]} className={`flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 ${listClassName}`}>
                 {tabs.map((t, i) => {
                     const on = i === selected;
                     return (

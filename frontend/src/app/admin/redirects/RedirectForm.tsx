@@ -50,9 +50,9 @@ export default function RedirectForm({ editing, source: initialSource = "", onSa
             <h2 className="text-lg font-bold text-gray-900 mb-5">{t(editing ? "redirects.edit" : "redirects.add")}</h2>
             <form onSubmit={save} className="space-y-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <Input label={t("redirects.source")} help={t("redirects.sourceHelp")} error={error?.field === "source" ? error.text : undefined}
+                    <Input size="md" label={t("redirects.source")} help={t("redirects.sourceHelp")} error={error?.field === "source" ? error.text : undefined}
                         value={source} onChange={(e) => setSource(e.target.value)} placeholder="/old-page" required autoFocus={!initialSource} autoCapitalize="none" spellCheck={false} />
-                    <Input label={t("redirects.target")} help={t("redirects.targetHelp")} error={error?.field === "target" ? error.text : undefined}
+                    <Input size="md" label={t("redirects.target")} help={t("redirects.targetHelp")} error={error?.field === "target" ? error.text : undefined}
                         value={target} onChange={(e) => setTarget(e.target.value)} placeholder="/new-page" required={!editing || editing.target !== null} autoFocus={!!initialSource} autoCapitalize="none" spellCheck={false} />
                     <Select label={t("redirects.type")} help={t("redirects.typeHelp")} value={status} onChange={setStatus} options={[
                         { value: "301", label: t("redirects.permanent") },
