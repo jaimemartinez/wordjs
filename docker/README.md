@@ -80,7 +80,7 @@ container (`docker compose exec wordjs npm run site -- list`). A **regular** fil
 | `WORDJS_DB_DRIVER` | `sqlite-native` | `postgres` for multi-node |
 | `WORDJS_DB_HOST` / `WORDJS_DB_PORT` | `localhost` / `5432` | shared Postgres address |
 | `WORDJS_DB_USER` / `WORDJS_DB_NAME` | `postgres` / `wordjs` | Postgres role + database |
-| `WORDJS_DB_PASSWORD` | `wordjs` | **must not be `password`** (see gotcha) |
+| `WORDJS_DB_PASSWORD` | *(none — required)* | the entrypoint exits with an error without it. **Must not be `password`** (see gotcha) |
 | `WORDJS_DB_SSL` | `false` | `true` connects to the database over TLS and **verifies its certificate** (chain and host name) |
 | `WORDJS_DB_SSL_CA` | *(unset)* | path inside the container to the CA certificate (PEM) that signed the database server's certificate — mount it as a secret. Needed for a private CA, a managed database's own CA or a self-signed server |
 | `WORDJS_DB_SSL_REJECT_UNAUTHORIZED` | `true` | `false` skips certificate verification: encrypted but **unauthenticated**. The entrypoint and the backend both log a warning. Prefer `WORDJS_DB_SSL_CA` |
