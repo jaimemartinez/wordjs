@@ -68,6 +68,10 @@ describe("proxy: the main site (and every single site)", () => {
     it("cannot reach another site's tree directly", () => {
         expect(outcome(proxy(req("/wjs-site/two.example.org")))).toBe("404");
         expect(outcome(proxy(req("/wjs-site/two.example.org/hello")))).toBe("404");
+        // ...nor on another site's address, whatever the path under it looks like.
+        for (const path of ["/wjs-site", "/wjs-site/two.example.org/hello", "/wjs-site/three.example.org/page.html", "/wjs-site/three.example.org/feed.xml"]) {
+            expect(outcome(proxy(req(path, { "x-wordjs-site-host": "two.example.org" }))), path).toBe("404");
+        }
     });
 
     it("removes a client's own routing header, on every path", () => {

@@ -71,6 +71,7 @@ Options:
   --version <tag>       Install/upgrade to a specific release tag (e.g. vX.Y.Z) instead of the latest.
   --allow-unverified    Install a GitHub release that publishes no .sha256 for its bundle (only very old
                         releases). Without it such a release is refused: nothing would be verified.
+                        No effect on newer releases: those always need a valid signature.
   --http                Serve plain HTTP instead of self-signed HTTPS (sets WORDJS_HTTP=1). (create)
   --no-start            Scaffold + install dependencies only; don't start the server.
   --yes, -y             Skip the confirmation prompt (required when upgrading non-interactively).
@@ -261,7 +262,8 @@ function readBody(res) {
 // extracted. release.yml publishes `wordjs-<tag>.zip.sha256` (sha256sum format: `<hex>  <name>`) next
 // to every tag-named bundle; the GitHub flow downloads it and refuses a ZIP whose digest differs.
 // A release that publishes no checksum (only those from before that asset existed) is refused unless
-// the operator passes --allow-unverified, which says out loud that nothing was checked. `--sha256 <hex>`
+// the operator passes --allow-unverified, which says out loud that nothing was checked; the flag never
+// applies to a release that must be signed (SIGNATURE_REQUIRED_SINCE below). `--sha256 <hex>`
 // pins a digest the user obtained out of band, for `--zip` sources (and on top of the release checksum
 // when both are present).
 //
@@ -279,6 +281,12 @@ const RELEASE_SIGNING_KEYS = [
 ];
 /** The first release tag every later release must be signed from (e.g. 'v2.12.0'), or null. */
 const SIGNATURE_REQUIRED_SINCE = 'v2.11.30';
+
+/** Must this release be signed? A tag that is not a version cannot be shown to be older, so it must. */
+function signatureRequired(tag, keys = RELEASE_SIGNING_KEYS, requiredSince = SIGNATURE_REQUIRED_SINCE) {
+    if (!Array.isArray(keys) || !keys.length || !requiredSince) return false;
+    return !/^v?\d+\.\d+\.\d+(?:[-+]|$)/.test(String(tag || '')) || compareTags(tag, requiredSince) >= 0;
+}
 
 /** Numeric x.y.z compare of two tags (pre-release suffixes ignored); <0, 0 or >0. */
 function compareTags(a, b) {
@@ -314,7 +322,7 @@ function signatureVerdict({ tag, checksumText, signatureText, keys = RELEASE_SIG
             ? { ok: true, state: 'verified' }
             : { ok: false, reason: `the release's checksum signature does not match the WordJS release key` };
     }
-    if (haveKeys && requiredSince && compareTags(tag, requiredSince) >= 0) {
+    if (signatureRequired(tag, keys, requiredSince)) {
         return { ok: false, reason: `release ${tag} publishes no checksum signature, and every release since ${requiredSince} must` };
     }
     return { ok: true, state: 'unsigned' };
@@ -642,6 +650,12 @@ async function obtainBundleZip(opts) {
         const asset = await resolveReleaseAsset(opts.version);
         tag = asset.tag;
         console.log(`  Found ${asset.tag} → ${asset.name}`);
+        // The signature is over the checksum file, so without that file there is nothing to verify: a
+        // release that must be signed is refused here, whatever the flags.
+        if (!asset.checksumUrl && signatureRequired(asset.tag)) {
+            fail(`Release ${asset.tag} publishes no signed ${asset.name}.sha256, and every release since ${SIGNATURE_REQUIRED_SINCE} must.`,
+                'Refusing to install it, with or without --allow-unverified: the download may not come from the WordJS project.');
+        }
         if (!asset.checksumUrl && !opts.allowUnverified) {
             fail(`Release ${asset.tag} publishes no ${asset.name}.sha256, so its download cannot be verified.`,
                 'Refusing to install it. Pick a release that publishes a checksum, or pass --allow-unverified if you accept installing it unchecked.');
@@ -667,7 +681,7 @@ async function obtainBundleZip(opts) {
             }
             checks.push({ expected, source: asset.checksumName });
         } else {
-            // Only reachable with --allow-unverified: say plainly that nothing was verified.
+            // Only reachable with --allow-unverified on a release from before signatures: say plainly that nothing was verified.
             console.warn(`  ⚠️  Release ${asset.tag} publishes no ${asset.name}.sha256 — the download's integrity`);
             console.warn('     could NOT be verified (--allow-unverified).');
             console.warn('     Pin one with --sha256 <hex> if you have it from a trusted source.');
@@ -1804,7 +1818,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-    pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, compareTags,
+    pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, signatureRequired, compareTags,
     RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, extractZip, normalizeSha256, parseChecksumFile, classifyZipSource, sha256File,
     canOpenBrowser, openerFor, waitForPage, openWhenReady,
     parseArgs, askDirectory, isInteractive, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,

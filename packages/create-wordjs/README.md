@@ -209,7 +209,9 @@ need `openssl` on the PATH. Full details, port matrix and the manual (source-che
   (`sha256sum` format) next to the bundle. `create-wordjs` — including `upgrade`, `gateway` and
   `join` — downloads it and refuses to extract a ZIP whose SHA-256 differs. A release that
   publishes **no** checksum (only those from before the asset was introduced) is refused unless you
-  pass `--allow-unverified`, which installs it with a clear warning that nothing was verified.
+  pass `--allow-unverified`, which installs it with a clear warning that nothing was verified. The
+  flag has no effect on releases published since releases are signed: those always need a valid
+  signature.
 - **Release signature.** The checksum comes from the same release, so it proves the download is
   intact, not who published it. Releases therefore also publish `wordjs-<tag>.zip.sha256.sig`, an
   Ed25519 signature of the checksum file made with the project's release key; `create-wordjs`

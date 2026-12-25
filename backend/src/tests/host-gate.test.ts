@@ -558,8 +558,28 @@ describe('sign-in per address class (production, https main address)', () => {
         assert.strictEqual(cookieNamed(res, 'wordjs_token'), undefined, `${what}: no session cookie, not even a Secure one`);
     }
 
-    test('the main address keeps today\'s rule: signed in, Secure because the site is https', async () => {
-        await expectSignedIn(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com', true, 'canonical');
+    test('the main address from an https page → signed in, even when the proxy says nothing about TLS', async () => {
+        await expectSignedIn(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com', true, 'no X-Forwarded-Proto');
+        await expectSignedIn(viaHop('post', `${API}/auth/login`, 'example.com', 'https'), 'https://example.com', true, 'forwarded https');
+    });
+
+    test('the https main address from a page loaded over plain http → refused before the password is read', async () => {
+        await expectRefused(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com', 'transport', 'main address over http');
+        await expectRefused(viaHop('post', `${API}/auth/login`, 'example.com', 'http'), 'http://example.com', 'transport', 'main address, forwarded http');
+        const wrong = await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com', 'not-the-password');
+        assert.strictEqual(wrong.body.code, 'rest_insecure_transport', 'the same answer whatever the password');
+        // The login screen learns it from GET /auth/me, which carries a Referer and no Origin.
+        const me = (page: string) => direct('get', `${API}/auth/me`, 'example.com').set('Referer', page);
+        assert.strictEqual((await me('http://example.com/login')).body.data?.signInRefused, 'transport');
+        assert.ok(!(await me('https://example.com/login')).body.data?.signInRefused);
+    });
+
+    test('an http main address keeps signing in over http', async () => {
+        stageConfig({ siteUrl: 'http://example.com', frontendUrl: 'http://example.com' });
+        try {
+            const res = await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com');
+            assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+        } finally { restoreConfig(); }
     });
 
     test('loopback keeps today\'s rule', async () => {
@@ -696,7 +716,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
         const alias = await login(viaHop('post', `${API}/auth/login`, 'www.example.com', 'https'), 'https://www.example.com');
         assert.strictEqual(alias.status, 200, JSON.stringify(alias.body));
         assert.strictEqual(jwt.decode(sessionFrom(alias)).mh, 'www.example.com');
-        const main = await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com');
+        const main = await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com');
         assert.strictEqual(main.status, 200, JSON.stringify(main.body));
         const claims = jwt.decode(sessionFrom(main));
         assert.strictEqual(claims.mh, 'example.com');
@@ -708,7 +728,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
 
     test('review #10: dropping the old main address ends the sessions minted on it; keep and redirect do not', async () => {
         const siteAddress = require('../core/site-address');
-        const res = await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com');
+        const res = await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com');
         assert.strictEqual(res.status, 200, JSON.stringify(res.body));
         const token = sessionFrom(res);
         const me = () => direct('get', `${API}/auth/me`, 'new.example.com').set('Cookie', `wordjs_token=${token}`);
@@ -727,7 +747,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
     });
 
     test('a config with no valid main address does not revoke main-address sessions (the gate answers every address then)', async () => {
-        const res = await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com');
+        const res = await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com');
         const token = sessionFrom(res);
         assert.strictEqual(jwt.decode(token).mh, 'example.com');
         stageConfig({ siteUrl: 'https,https://example.com' });
@@ -765,7 +785,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
             .set('Cookie', `wordjs_token=${token}; wjs_csrf=t`).set('X-CSRF-Token', 't');
         const meWith = (token: string) => direct('get', `${API}/auth/me`, 'example.com').set('Cookie', `wordjs_token=${token}`);
         const alias = sessionFrom(await login(viaHop('post', `${API}/auth/login`, 'www.example.com', 'https'), 'https://www.example.com'));
-        const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com'));
+        const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com'));
         stageConfig({ siteAliases: STAGED.siteAliases.filter((a: any) => a.url !== 'https://www.example.com') });
         try {
             assert.strictEqual((await meWith(alias)).status, 401, 'the alias session is dead');
@@ -778,7 +798,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
         assert.strictEqual((await logoutWith(main)).status, 200);
         assert.strictEqual((await meWith(main)).status, 401);
         await new Promise((resolve) => setTimeout(resolve, 1100)); // the epoch has one-second granularity
-        const next = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com'));
+        const next = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com'));
         assert.strictEqual((await logoutWith(main)).status, 200);
         assert.strictEqual((await meWith(next)).status, 200, 'replaying the revoked cookie does not end the new session');
         assert.strictEqual((await logoutWith(next)).status, 200);
@@ -815,7 +835,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
         const SOON_SECONDS = Math.floor(SOON.getTime() / 1000);
         const WITH_SOON = [...STAGED.siteAliases, { url: 'https://soon.example.com', expiresAt: SOON.toISOString(), source: 'admin' }];
         /** What the next holder of soon.example.com does with a returning victim's cookies: replay them on the main address. */
-        const onMain = (method: string, url: string, token: string) => direct(method, url, 'example.com').set('Origin', 'http://example.com')
+        const onMain = (method: string, url: string, token: string) => direct(method, url, 'example.com').set('Origin', 'https://example.com')
             .set('Cookie', `wordjs_token=${token}; wjs_csrf=t`).set('X-CSRF-Token', 't');
         async function aliasSession(): Promise<string> {
             const res = await login(viaHop('post', `${API}/auth/login`, 'soon.example.com', 'https'), 'https://soon.example.com');
@@ -842,7 +862,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
         });
 
         test('(a\') a main-address session keeps sliding: a refresh gives the full lifetime again', async () => {
-            const main = await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com');
+            const main = await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com');
             const refreshed = await onMain('post', `${API}/auth/refresh`, sessionFrom(main));
             assert.strictEqual(refreshed.status, 200, JSON.stringify(refreshed.body));
             const claims = jwt.decode(sessionFrom(refreshed));
@@ -855,7 +875,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
             assert.strictEqual(bound.status, 403, JSON.stringify(bound.body));
             assert.strictEqual(bound.body.code, 'rest_token_bound_session');
             assert.strictEqual(bound.body.token, undefined);
-            const main = await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com');
+            const main = await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com');
             const created = await onMain('post', `${API}/auth/tokens`, sessionFrom(main)).send({ name: 'from-main', scopes: ['read'] });
             assert.strictEqual(created.status, 201, JSON.stringify(created.body));
             assert.match(created.body.token, /^wjt_/);
@@ -876,7 +896,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
                 assert.strictEqual(bound.status, 403, JSON.stringify(bound.body));
                 assert.strictEqual(bound.body.code, 'rest_token_bound_session');
                 assert.deepStrictEqual((await AgentConnection.findById(connection.id)).granted, [], 'nothing was granted');
-                const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com'));
+                const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com'));
                 const granted = await onMain('put', `${API}/agents/${connection.id}/grant`, main).send({ granted: ['content:read'] });
                 assert.strictEqual(granted.status, 200, JSON.stringify(granted.body));
             } finally {
@@ -885,7 +905,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
         });
 
         test('(d) an alias-bound session may not create an account nor change someone else\'s; its own profile and a main-address session still may', async () => {
-            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com'));
+            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com'));
             const stamp = Date.now();
             const other = await onMain('post', `${API}/users`, main).send({ username: `bound_other_${stamp}`, email: `bound_other_${stamp}@example.com`, password: 'Str0ng-Passw0rd-xyz!', role: 'subscriber' });
             assert.strictEqual(other.status, 201, `a main-address session creates accounts: ${JSON.stringify(other.body)}`);
@@ -908,7 +928,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
         });
 
         test('(e) lab M-23/N3: nor delete someone else\'s account or reset their second factor — every write on another account is refused by default', async () => {
-            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com'));
+            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com'));
             const stamp = Date.now();
             const other = await onMain('post', `${API}/users`, main).send({ username: `bound_victim_${stamp}`, email: `bound_victim_${stamp}@example.com`, password: 'Str0ng-Passw0rd-xyz!', role: 'subscriber' });
             assert.strictEqual(other.status, 201, JSON.stringify(other.body));
@@ -942,7 +962,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
         });
 
         test('(f) nor change roles, the two-factor policy, or who may register (settings and imports); unchanged values and a main-address session pass', async () => {
-            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com'));
+            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com'));
             const bound = await aliasSession();
             const refused = (res: any, what: string) => {
                 assert.strictEqual(res.status, 403, `${what}: ${JSON.stringify(res.body)}`);
@@ -983,7 +1003,7 @@ describe('R2: retiring an address retires the sessions minted on it', () => {
 
         test('(g) review: a site import is no second way to the two-factor policy or the email-verification switch', async () => {
             const options = require('../core/options');
-            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'http://example.com'));
+            const main = sessionFrom(await login(direct('post', `${API}/auth/login`, 'example.com'), 'https://example.com'));
             const bound = await aliasSession();
             const importing = (token: string, settings: Record<string, unknown>) => onMain('post', `${API}/import`, token).send({ currentPassword: PASSWORD, data: { version: '1.0', settings } });
             const saved = { rev: await options.getOption('require_email_verification', '0'), ready: await options.getOption('mail_delivery_ready', '0') };

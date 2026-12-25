@@ -2663,7 +2663,7 @@ export const translations: Record<Language, Record<string, string>> = {
         'hostNotice.goTo': 'Ir a {canonical}',
         'hostNotice.admins': 'Administradores: abrid el panel en una dirección aceptada (la dirección principal, la IP de este servidor o localhost) o ejecutad {command} en el servidor.',
         'hostNotice.signinDisabled': 'El inicio de sesión no está disponible en esta dirección.',
-        'hostNotice.signinRefused.transport': 'No se puede iniciar sesión en esta dirección por una conexión sin cifrar. Abre el sitio en su dirección principal para entrar.',
+        'hostNotice.signinRefused.transport': 'No se puede iniciar sesión en esta dirección por una conexión sin cifrar. Abre el sitio en su dirección principal, con https, para entrar.',
         'hostNotice.signinRefused.address': 'El inicio de sesión no está habilitado en esta dirección. Abre el sitio en su dirección principal para entrar.',
 
         // Public site (visitor-facing) — resolved on the server from the site language (WPLANG)
@@ -6241,7 +6241,7 @@ export const translations: Record<Language, Record<string, string>> = {
         'hostNotice.goTo': 'Go to {canonical}',
         'hostNotice.admins': 'Administrators: open the admin at an accepted address (the main address, this server\'s IP or localhost) or run {command} on the server.',
         'hostNotice.signinDisabled': 'Sign-in is not available at this address.',
-        'hostNotice.signinRefused.transport': 'Signing in over an unencrypted connection is not allowed at this address. Open the site at its main address to sign in.',
+        'hostNotice.signinRefused.transport': 'Signing in over an unencrypted connection is not allowed at this address. Open the site at its main address, over https, to sign in.',
         'hostNotice.signinRefused.address': 'Signing in is not enabled at this address. Open the site at its main address to sign in.',
 
         // Public site (visitor-facing) — resolved on the server from the site language (WPLANG)
@@ -9820,7 +9820,7 @@ export const translations: Record<Language, Record<string, string>> = {
         'hostNotice.goTo': 'Ir para {canonical}',
         'hostNotice.admins': 'Administradores: abram o painel em um endereço aceito (o endereço principal, o IP deste servidor ou localhost) ou executem {command} no servidor.',
         'hostNotice.signinDisabled': 'O login não está disponível neste endereço.',
-        'hostNotice.signinRefused.transport': 'Não é permitido entrar neste endereço por uma conexão sem criptografia. Abra o site no endereço principal para entrar.',
+        'hostNotice.signinRefused.transport': 'Não é permitido entrar neste endereço por uma conexão sem criptografia. Abra o site no endereço principal, com https, para entrar.',
         'hostNotice.signinRefused.address': 'O login não está habilitado neste endereço. Abra o site no endereço principal para entrar.',
 
         // Public site (visitor-facing) — resolved on the server from the site language (WPLANG)

@@ -107,7 +107,7 @@ describe("wiring", () => {
     });
 
     it("authority over privileged accounts goes through the shared step-up on every screen that exercises it", () => {
-        for (const rel of ["app/admin/users/UserFormModal.tsx", "app/admin/users/[id]/page.tsx", "app/admin/users/UserMfaReset.tsx", "app/admin/users/page.tsx", "app/admin/settings/media-storage/page.tsx"]) {
+        for (const rel of ["app/admin/users/UserFormModal.tsx", "app/admin/users/[id]/page.tsx", "app/admin/users/UserMfaReset.tsx", "app/admin/users/page.tsx", "app/admin/settings/media-storage/page.tsx", "app/admin/db-migration/page.tsx"]) {
             const s = src(rel);
             expect(s, rel).toMatch(/useMfaStepUp\(\)/);
             expect(s, rel).toMatch(/<MfaStepUpFields\b/);

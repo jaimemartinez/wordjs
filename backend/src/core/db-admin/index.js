@@ -17,9 +17,23 @@ const migration = require('./migration');
 // anything is read or connected (middleware/auth.ts refuseAccountAuthority). POST /cleanup deletes
 // database files from data/ — irreversible, and before migration.js belongsToActiveDatabase existed it
 // deleted the live one on request — so it takes the same gate: an interactive session at the main address.
+// Both then take the caller's password and, with 2FA on, a current code (stepUp below), like a backup restore.
 const { authenticate, accountAuthorityOnly } = require('../../middleware/auth');
 const { can } = require('../../middleware/permissions');
 const log = require('../module-logger').moduleLogger('core/db-admin/index');
+
+/** Confirm with the account's password (and a current code with 2FA) before the action runs. */
+async function stepUp(req, res, next) {
+    try {
+        if (await require('../../routes/users').requireAccountStepUp(req, res)) return;
+        // Consumed here: the handlers read connection settings from the same body.
+        delete req.body.currentPassword;
+        delete req.body.mfaCode;
+        next();
+    } catch (e) {
+        next(e);
+    }
+}
 
 /**
  * Mount the DB-admin API on the given Express app. The admin menu item is a core entry in the
@@ -35,8 +49,8 @@ function register(app) {
 
     // Migration API
     router.get('/status', migration.getStatus);
-    router.post('/migrate', accountAuthorityOnly, migration.runMigration);
-    router.post('/cleanup', accountAuthorityOnly, migration.cleanup);
+    router.post('/migrate', accountAuthorityOnly, stepUp, migration.runMigration);
+    router.post('/cleanup', accountAuthorityOnly, stepUp, migration.cleanup);
 
     // Multisite: the database the tool migrates (and the config it rewrites) is the main site's — the
     // whole network's, like backups — so on any other site the subtree does not exist (404), exactly as

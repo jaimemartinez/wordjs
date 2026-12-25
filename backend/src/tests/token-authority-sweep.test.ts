@@ -509,7 +509,7 @@ describe('a token never gets a copy of the credentials at rest', () => {
         const res = await request(app).post(`${B}/db-migration/migrate`).set('Authorization', asToken()).send({ targetDriver: 'not-a-driver' });
         assertTokenRefused(res, 'POST /db-migration/migrate');
         // Control: an interactive administrator reaches the handler (and its own 400).
-        const ctl = await request(app).post(`${B}/db-migration/migrate`).set('Authorization', session('owner')).send({ targetDriver: 'not-a-driver' });
+        const ctl = await request(app).post(`${B}/db-migration/migrate`).set('Authorization', session('owner')).send({ targetDriver: 'not-a-driver', currentPassword: PASSWORD });
         assert.strictEqual(ctl.status, 400, JSON.stringify(ctl.body));
     });
 });

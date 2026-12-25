@@ -107,6 +107,27 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   server panel and the motion settings come from `@/components/ui`, with labels and help tied to each field and
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
+### Security
+- **`create-wordjs` installs a release from v2.11.30 on only with a valid signature, whatever the flags.**
+  `--allow-unverified` applies only to older releases that publish no checksum; it has no effect on a release that
+  must be signed. `--zip`, with or without `--sha256`, works as before.
+- **The release run stops before publishing when the release cannot be signed.** The signing key must be present and
+  be one `create-wordjs` embeds. A fork without the key still builds its own bundle, unsigned, with a warning.
+- **The live hook inspector re-checks its viewer while it is open.** Signing out, or losing the administrator role,
+  ends the stream at once on every node, and the screen shows it as disconnected.
+- **On an https site, signing in from a page loaded over plain http is refused at the main address too.** The login
+  screen says so before a password is typed and points to the https address. Sites behind a proxy that ends TLS are not
+  affected: the rule looks at the address of the page, not at the connection.
+- **Moving the site to another database, and deleting an old database file, ask for your password** and, with two-factor
+  on, a current code, like restoring a backup. The Database migration screen asks for them.
+- A plugin webhook's exemption from the CSRF check applies only when the webhook's own handler serves the request. An
+  ordinary route of the plugin whose pattern also matches that path keeps the check.
+- The profile picture upload limits the text fields sent with the image, in number and size, like the other uploads.
+- Multisite: the frontend's internal per-site paths (`/wjs-site/…`) answer 404 on every site's address, as they already
+  did on the main one.
+- Backend dependencies: `glob` 14.0.9 and `minimatch` 11.0.21, used to read the API documentation comments and by the
+  test and lint tools.
+
 ### Fixed
 - **conference-manager 2.36.78: one «Sugerir reparto» at a time, within the time a request may take.** On a large
   conference with about as many beds as people the plan could take longer than that, and the plugin was restarted. The
