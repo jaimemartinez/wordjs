@@ -220,7 +220,15 @@ describe("the platform's permission wording is in the admin's language (permMeta
         const tEs = (k: string) => ES[k] ?? k;
         expect(permMeta("database:write", tEs).label).toBe(ES["perm.database:write.label"]);
         expect(permMeta("database:write", tEs).risk).toBe("high");
-        expect(permMeta("database:write").label).toBe("Write database");
+        expect(permMeta("database:write").label).toBe("Write its own data");
+        // What the bridge enforces (core/plugin-api): only the plugin's own tables; mail is sent, never configured.
+        for (const table of [translations.es, translations.en, translations.pt]) {
+            for (const token of ["database:read", "database:write"]) {
+                expect(table[`perm.${token}.description`]).toMatch(/este plugin|this plugin|propias? tablas|its own|próprias tabelas/);
+                expect(table[`perm.${token}.description`]).not.toMatch(/destr/i);
+            }
+            expect(table["perm.email:admin.label"]).toMatch(/^(Enviar correo|Send email|Enviar e-mail)$/);
+        }
         expect(permMeta("x:y", tEs)).toEqual({ label: "x:y", risk: "med" });
         expect(permMeta("network", (k) => k).label).toBe("Outbound network"); // a missing key falls back
     });
