@@ -213,8 +213,8 @@ need `openssl` on the PATH. Full details, port matrix and the manual (source-che
   intact, not who published it. Releases therefore also publish `wordjs-<tag>.zip.sha256.sig`, an
   Ed25519 signature of the checksum file made with the project's release key; `create-wordjs`
   verifies it against the public keys embedded in this package and refuses one that does not verify.
-  Every release from **v2.11.30** on must carry it: one without a signature is refused. Older releases
-  have none and are checked by SHA-256 only.
+  Every release since signing was introduced must carry it: one without a signature is refused. Releases
+  from before that have none and are checked by SHA-256 only.
 - **`--zip` sources**: a URL must be `https://` (plain `http://` and other schemes are refused); a
   local path is accepted as is. Neither is verified unless you pass `--sha256 <hex>` (a URL
   without it prints a warning).
