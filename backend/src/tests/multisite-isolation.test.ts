@@ -273,6 +273,19 @@ describe('content with the same ids (I1)', () => {
         assert.notStrictEqual(main.body.blogdescription, 'only on two');
     });
 
+    test("the traffic report counts one site's own visits, also while another site's report is cached", async () => {
+        const visit = (host: string, resource: string) => direct('post', `${API}/analytics/track`, host).send({ type: 'page_view', resource });
+        const report = async (host: string, token: string) => {
+            const res = await bearer('get', `${API}/analytics/report`, host, token);
+            assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+            return res.body.pages.map((p: any) => [p.path, p.views]);
+        };
+        assert.strictEqual((await visit(TWO, '/only-on-two')).status, 200);
+        assert.deepStrictEqual(await report(TWO, tokens.two), [['/only-on-two', 1]]);
+        assert.deepStrictEqual(await report(THREE, tokens.three), []);
+        assert.strictEqual((await bearer('get', `${API}/analytics/report`, THREE, tokens.two)).status, 401, "one site's session opens no other site's report");
+    });
+
     test('the header & footer are per site: a composition and a legacy migration stay on their own site (I1)', async () => {
         const footer = { root: { props: { width: 'full' } }, content: [{ type: 'ChromeCopyright', props: { text: '© {year} Two only' } }] };
         const save = await bearer('put', `${API}/chrome/footer`, TWO, tokens.two).send({ data: footer });

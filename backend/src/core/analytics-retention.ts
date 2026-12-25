@@ -127,9 +127,11 @@ function parseDbNow(raw: any, fallbackMs: number): number {
     return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
 }
 
-async function databaseNowMs(fallbackMs: number): Promise<number> {
+async function databaseNowMs(fallbackMs: number, db: any = dbAsync): Promise<number> {
     try {
-        const row = await dbAsync.get('SELECT CURRENT_TIMESTAMP AS now_ts');
+        // AS TEXT: the PostgreSQL driver turns a timestamptz into a Date, i.e. the instant, and the clock
+        // face the column is written with was lost on a server whose TimeZone is not UTC.
+        const row = await db.get('SELECT CAST(CURRENT_TIMESTAMP AS CHAR(19)) AS now_ts');
         return parseDbNow(row && (row.now_ts ?? row.NOW_TS ?? row.now ?? row.NOW), fallbackMs);
     } catch {
         return fallbackMs;
@@ -229,6 +231,6 @@ function initAnalyticsRetention(): void {
 }
 
 module.exports = {
-    initAnalyticsRetention, pruneAnalytics, retentionState, dbTimestamp, databaseNowMs, parseDbNow,
+    initAnalyticsRetention, pruneAnalytics, retentionState, retentionDays, dbTimestamp, databaseNowMs, parseDbNow,
     HOOK, DEFAULT_RETENTION_DAYS, INGEST_MAX_PER_MINUTE_PER_IP, MAX_ROWS_PER_RUN,
 };

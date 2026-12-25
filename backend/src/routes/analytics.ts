@@ -8,6 +8,7 @@ const { isAdmin } = require('../middleware/permissions');
 const { asyncHandler } = require('../middleware/errorHandler');
 // THE SCALAR QUERY RULE — see core/query-params.
 const { requireScalarQuery } = require('../core/query-params');
+const { isRobot, ReportRangeError } = require('../core/analytics-report');
 
 /**
  * The one parameter GET /stats reads. THE GUARD IS IN ANOTHER FILE, which is why this site outlived
@@ -30,7 +31,7 @@ const STATS_QUERY_FIELDS: readonly string[] = Object.freeze(['period']);
  * /analytics/stats:
  *   get:
  *     summary: Get aggregated analytics stats
- *     description: One row per day in the window, each carrying a traffic count (page_view events) and an engagement count (everything else). The day label is the short weekday name.
+ *     description: One entry per calendar day of the site (its time zone), oldest first and today last, each carrying a traffic count (page_view events) and an engagement count (everything else). Days without events are included with zeros. The label is the short weekday name for the week and the day and month for the 30 days.
  *     tags: [Analytics]
  *     security:
  *       - bearerAuth: []
@@ -38,14 +39,14 @@ const STATS_QUERY_FIELDS: readonly string[] = Object.freeze(['period']);
  *       - in: query
  *         name: period
  *         required: false
- *         description: weekly is the last 7 days; anything else is the last 30. Sending it more than once is refused rather than resolved.
+ *         description: weekly is today and the 6 days before it; anything else is today and the 29 before it. Sending it more than once is refused rather than resolved.
  *         schema:
  *           type: string
  *           enum: [weekly, monthly]
  *           default: weekly
  *     responses:
  *       200:
- *         description: One entry per day that has events in the window
+ *         description: One entry per day of the window
  *         content:
  *           application/json:
  *             schema:
@@ -55,6 +56,9 @@ const STATS_QUERY_FIELDS: readonly string[] = Object.freeze(['period']);
  *                 properties:
  *                   name:
  *                     type: string
+ *                   date:
+ *                     type: string
+ *                     format: date
  *                   traffic:
  *                     type: integer
  *                   engagement:
@@ -81,6 +85,131 @@ router.get('/stats', authenticate, isAdmin, asyncHandler(async (req: Request, re
     } catch (error) {
         log.error({ err: error }, 'Analytics Error');
         res.status(500).json({ error: 'Failed to fetch analytics' });
+    }
+}));
+
+const REPORT_QUERY_FIELDS: readonly string[] = Object.freeze(['from', 'to']);
+
+/**
+ * @swagger
+ * /analytics/report:
+ *   get:
+ *     summary: Get the traffic report of a period
+ *     description: Public page views and daily visitors of a period, by day, with the most viewed pages and the campaigns (utm_source and utm_campaign) that brought views. Days are the site's (its time zone). A visitor is counted once per day; the stored code changes every day, so the same person on two days counts twice. The admin's own screens are left out. The answer may be up to a minute old.
+ *     tags: [Analytics]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: from
+ *         required: false
+ *         description: First day, YYYY-MM-DD. Without it, 30 days ending at `to`. Moved forward to the oldest day that is kept.
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: to
+ *         required: false
+ *         description: Last day, YYYY-MM-DD, included. Without it, or after today, today.
+ *         schema:
+ *           type: string
+ *           format: date
+ *     responses:
+ *       200:
+ *         description: The report. `from` and `to` are the period actually covered.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 from:
+ *                   type: string
+ *                   format: date
+ *                 to:
+ *                   type: string
+ *                   format: date
+ *                 days:
+ *                   type: integer
+ *                 timeZone:
+ *                   type: string
+ *                 retentionDays:
+ *                   type: integer
+ *                   description: How many days visits are kept; 0 means they are not deleted.
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     views:
+ *                       type: integer
+ *                     visitors:
+ *                       type: integer
+ *                 previous:
+ *                   type: object
+ *                   nullable: true
+ *                   description: The period of the same length just before (up to the same time of day while today is included), or null when part of it is no longer kept.
+ *                   properties:
+ *                     from:
+ *                       type: string
+ *                       format: date
+ *                     to:
+ *                       type: string
+ *                       format: date
+ *                     views:
+ *                       type: integer
+ *                     visitors:
+ *                       type: integer
+ *                 series:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       date:
+ *                         type: string
+ *                         format: date
+ *                       views:
+ *                         type: integer
+ *                       visitors:
+ *                         type: integer
+ *                 pages:
+ *                   type: array
+ *                   description: The 20 most viewed paths, without their query strings.
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       path:
+ *                         type: string
+ *                       views:
+ *                         type: integer
+ *                       visitors:
+ *                         type: integer
+ *                 campaigns:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       source:
+ *                         type: string
+ *                       campaign:
+ *                         type: string
+ *                       views:
+ *                         type: integer
+ *                 listsFrom:
+ *                   type: string
+ *                   format: date
+ *                   description: First day the pages and campaigns lists cover. Later than `from` when the period holds more than 200,000 views.
+ *       400:
+ *         description: Not a date, from after to, more than 366 days, a period older than what is kept, or a repeated parameter (rest_invalid_param)
+ *       401:
+ *         description: Not logged in (rest_not_logged_in)
+ *       403:
+ *         description: Not an administrator
+ */
+router.get('/report', authenticate, isAdmin, asyncHandler(async (req: Request, res: Response) => {
+    requireScalarQuery(req.query, REPORT_QUERY_FIELDS);
+    try {
+        res.json(await analytics.getReport({ from: req.query.from, to: req.query.to }));
+    } catch (error) {
+        if (error instanceof ReportRangeError) return badRequest(res, error.message);
+        throw error;
     }
 }));
 
@@ -145,7 +274,7 @@ function boundedMetadata(raw: any): Record<string, string | number | boolean> | 
  * /analytics/track:
  *   post:
  *     summary: Record one analytics event (the public tracking beacon)
- *     description: Anonymous and unauthenticated - this is the beacon the frontend fires on page load. It is bounded in three ways because it writes a permanent row - a dedicated per-IP rate limit mounted on this exact route, the hard input bounds below, and a retention job that prunes the table. The visitor IP is salted and hashed, never stored raw, and the calling user id is recorded only when a session happens to be present.
+ *     description: Anonymous and unauthenticated - this is the beacon the frontend fires on page load. It is bounded in three ways because it writes a permanent row - a dedicated per-IP rate limit mounted on this exact route, the hard input bounds below, and a retention job that prunes the table. The visitor IP is salted and hashed, never stored raw, and the calling user id is recorded only when a session happens to be present. An event whose user agent names itself as a robot is answered the same way and not stored; the user agent is never stored.
  *     tags: [Analytics]
  *     security: []
  *     requestBody:
@@ -169,7 +298,7 @@ function boundedMetadata(raw: any): Record<string, string | number | boolean> | 
  *                 description: A FLAT object of at most 20 string, number or boolean values - keys up to 60 characters, values up to 200, and at most 2048 bytes once serialised. Nested objects and arrays are refused, not coerced.
  *     responses:
  *       200:
- *         description: Event recorded
+ *         description: Event recorded, or left out because the user agent names itself as a robot
  *         content:
  *           application/json:
  *             schema:
@@ -210,6 +339,9 @@ router.post('/track', async (req: Request, res: Response) => {
     if (evMetadata === null) {
         return badRequest(res, `"metadata" must be a flat object of at most ${MAX_META_KEYS} string/number/boolean values (${MAX_META_BYTES} bytes serialized).`);
     }
+
+    // A program that says it is one is not a visit. Answered like any other event: it has nothing to retry.
+    if (isRobot(req.headers['user-agent'])) return res.status(200).send({ success: true });
 
     try {
         await analytics.track({

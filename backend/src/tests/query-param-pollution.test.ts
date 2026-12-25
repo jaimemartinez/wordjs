@@ -379,6 +379,8 @@ describe('CLASS: every guard that compares a query value to a string refuses the
             decided: 'which compiled stylesheet is served' },
         { where: 'GET /analytics/stats', persona: 'admin', path: '/analytics/stats?period=weekly&period=weekly', field: 'period',
             decided: 'whether the numbers cover 7 days or 30' },
+        { where: 'GET /analytics/report', persona: 'admin', path: '/analytics/report?from=2026-12-01&from=2026-12-02', field: 'from',
+            decided: 'which period the report covers' },
         // ── round 1: the twins that were already closed, re-asserted HERE so the rule is one rule ──
         { where: 'GET /export', persona: 'admin', path: '/export?users=true&users=true', field: 'users',
             decided: 'whether the archive contains the user rows' },

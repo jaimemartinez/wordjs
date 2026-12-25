@@ -203,6 +203,7 @@ describe('authz: anonymous → 401 on protected routes', () => {
         { m: 'get', label: '/roles', path: () => '/roles' },
         { m: 'post', label: '/roles', path: () => '/roles' },
         { m: 'get', label: '/analytics/stats', path: () => '/analytics/stats' },
+        { m: 'get', label: '/analytics/report', path: () => '/analytics/report' },
     ];
     for (const c of cases) {
         test(`${c.m.toUpperCase()} ${c.label} without a token → 401`, async () => {
@@ -430,6 +431,7 @@ describe('authz: admin-only routes reject non-admins', () => {
         ['post', '/roles'],
         ['get', '/export'],
         ['get', '/analytics/stats'],
+        ['get', '/analytics/report'],
         ['post', '/plugins/upload'],
         ['post', '/themes/upload'],
     ];
