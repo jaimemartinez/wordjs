@@ -37,12 +37,12 @@ describe("the page-view beacon", () => {
     it("sends the path and the campaign tags, and nothing else of the address", () => {
         expect(view("/blog")).toBe("/blog");
         expect(view("/blog?fbclid=IwAR2abc&utm_source=news&email=ana%40example.com&utm_campaign=winter%20sale")).toBe("/blog?utm_source=news&utm_campaign=winter+sale");
-        expect(view("/reset-password?uid=4&token=0123abcd")).toBe("/reset-password");
+        expect(view("/blog?uid=4&token=0123abcd")).toBe("/blog");
     });
 
-    it("leaves out the admin, an editor's preview and the installer, but not pages whose address only starts like them", () => {
-        for (const url of ["/admin", "/admin/posts/4", "/preview/draft", "/install", "/migration"]) expect(view(url)).toBeNull();
-        for (const url of ["/administration", "/previews", "/"]) expect(view(url)).toBe(url);
+    it("leaves out the admin, an editor's preview, the installer and the account screens, but not pages whose address only starts like them", () => {
+        for (const url of ["/admin", "/admin/posts/4", "/preview/draft", "/install", "/migration", "/login", "/register", "/reset-password?uid=4&token=0123abcd", "/verify-email"]) expect(view(url)).toBeNull();
+        for (const url of ["/administration", "/previews", "/login-help", "/"]) expect(view(url)).toBe(url);
         expect(pageViewResource(null, new URLSearchParams())).toBeNull();
     });
 });
