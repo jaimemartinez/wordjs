@@ -1035,3 +1035,113 @@ test('boot switch check: with no network store, the store table is never read (n
         assert.deepStrictEqual(lines, [], `${engine}: no error line`);
     }
 });
+
+// ── conference-manager: the lodging-suggestion tables and columns arrive on a site that already has data ─────────
+// 2.36.73 added one table and four columns. The schema of the versions before it (2.36.56 and 2.36.72 have the same
+// one) is today's without them: the upgrade must add them on every engine, keep every row, and work.
+
+const CM = 'wjp_conference_manager_';
+/** The plugin's `wordjs.db` over a real driver: createTable maps the type aliases as config/database.createPluginTable does. */
+function cmDb(driver: any, engine: 'sqlite' | 'postgres' | 'mysql') {
+    const { assertColumnDefinition, buildCreateTable } = require('../core/safe-sql');
+    const pk = engine === 'postgres' ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    const when = engine === 'postgres' ? 'TIMESTAMP' : 'DATETIME';
+    const map = (c: string) => assertColumnDefinition(c, 'createTable').replace(/\bINT_PK\b/g, pk).replace(/\bINT\b/g, 'INTEGER').replace(/\b(?:DATETIME|TIMESTAMP)\b/g, when);
+    return {
+        tablePrefix: CM,
+        all: (sql: string, params: any[] = []) => driver.all(sql, params),
+        get: (sql: string, params: any[] = []) => driver.get(sql, params),
+        run: (sql: string, params: any[] = []) => driver.run(sql, params),
+        async batch(statements: any[]) {
+            const out: any[] = [];
+            for (const e of statements) {
+                const [sql, params = []] = Array.isArray(e) ? e : [e, []];
+                out.push(await (/^\s*(?:select|with)\b/i.test(sql) ? driver.all(sql, params) : driver.run(sql, params)));
+            }
+            return out;
+        },
+        createTable: (name: string, columns: string[]) => driver.exec(buildCreateTable(name, columns.map(map))),
+        getType: () => engine,
+    };
+}
+
+async function cmLodgingUpgrade(driver: any, engine: 'sqlite' | 'postgres' | 'mysql') {
+    const { bootPlugin } = require('./fixtures/conference-manager-harness');
+    const db = cmDb(driver, engine);
+    const ok = (r: any, what = '') => { assert.strictEqual(r.status, 200, `${what} ${JSON.stringify(r.body)}`); return r.body; };
+    let p = await bootPlugin({ db });
+    const cid = ok(await p.call('post', '/create', { body: { name: 'Congreso', slug: 'upgrade' } }), 'create').id;
+    for (const template of ['first_name', 'gender']) ok(await p.call('post', '/fields', { body: { conference_id: cid, template } }), template);
+    const loc = ok(await p.call('post', '/locations', { body: { conference_id: cid, name: 'Norte', capacity: 50 } }), 'location').id;
+    const hotel = ok(await p.call('post', '/hotels', { body: { conference_id: cid, name: 'Hotel Sol' } }), 'hotel').id;
+    const rooms: number[] = [];
+    for (const n of ['A', 'B']) rooms.push(ok(await p.call('post', '/rooms', { body: { hotel_id: hotel, room_number: n, capacity: 2, gender: 'Mixed' } }), n).id);
+    ok(await p.call('post', `/hotels/${hotel}/allot`, { body: { location_id: loc, room_ids: rooms } }), 'allot');
+    const ana = ok(await p.call('post', '/inscriptions', { body: { conference_id: cid, first_name: 'Ana', gender: 'F', location_id: loc } }), 'Ana').id;
+    ok(await p.call('post', `/inscriptions/${ana}/assign`, { body: { room_id: rooms[0] } }), 'assign');
+
+    // A start recomputes every fee (nobody owes anything here: 'paid'): done before the snapshot, so only the upgrade shows.
+    p = await bootPlugin({ db });
+
+    // The schema of the earlier versions, with that data in it.
+    await driver.run(`DROP TABLE ${CM}lodging_suggested`);
+    const added: [string, string][] = [['conferences', 'lodging_revert'], ['conferences', 'lodging_suggested_at'], ['locations', 'lodging_reverted_at'], ['locations', 'lodging_reverted_moves']];
+    for (const [table, col] of added) await driver.run(`ALTER TABLE ${CM}${table} DROP COLUMN ${col}`);
+    const TABLES = ['conferences', 'locations', 'hotels', 'rooms', 'inscriptions', 'fields'];
+    const dump = async () => {
+        const out: any = {};
+        for (const t of TABLES) out[t] = (await driver.all(`SELECT * FROM ${CM}${t} ORDER BY id`)).map((r: any) => {
+            const row = { ...r };
+            for (const [table, col] of added) if (table === t) delete row[col];
+            return row;
+        });
+        return JSON.parse(JSON.stringify(out));
+    };
+    const before = await dump();
+    assert.strictEqual(before.inscriptions.length, 1);
+
+    // The upgrade, and one more start.
+    for (const start of ['the upgrade', 'the next start']) {
+        p = await bootPlugin({ db });
+        assert.deepStrictEqual(p.logs.filter(([l, m]: [string, string]) => l !== 'log' && /failed|lodging/i.test(m)), [], start);
+        const after = await dump();
+        for (const t of TABLES) assert.deepStrictEqual(after[t], before[t], `${start} keeps every row of ${t}`);
+        for (const [table, col] of added) await driver.all(`SELECT ${col} FROM ${CM}${table}`);
+    }
+    const conf = await driver.get(`SELECT lodging_revert, lodging_suggested_at FROM ${CM}conferences WHERE id = ?`, [cid]);
+    assert.strictEqual(Number(conf.lodging_revert), 0, 'going back is off after an upgrade');
+    assert.strictEqual(conf.lodging_suggested_at, null);
+
+    // And they work: save the suggestion, move the person, close the window.
+    ok(await p.call('put', `/${cid}`, { body: { lodging_revert: true } }), 'switch on');
+    await driver.run(`UPDATE ${CM}inscriptions SET room_id = ? WHERE id = ?`, [rooms[1], ana]);
+    ok(await p.call('put', `/${cid}`, { body: { lodging_deadline: '2000-01-01' } }), 'close');
+    const view = ok(await p.call('get', `/locations?conference_id=${cid}`), 'locations');
+    assert.strictEqual(Number((await driver.get(`SELECT room_id FROM ${CM}inscriptions WHERE id = ?`, [ana])).room_id), Number(rooms[0]));
+    assert.strictEqual(Number(view.locations[0].lodging_reverted_moves), 1);
+}
+
+test('sqlite: conference-manager upgrades from the schema before the lodging suggestion, keeping its data', async (t: any) => {
+    let shared: any;
+    try { shared = require('../drivers/sqlite-native-async'); } catch { return t.skip('better-sqlite3 unavailable'); }
+    const file = path.join(os.tmpdir(), `wjs-b-cm-${SUFFIX}.db`);
+    const driver = new shared.constructor();
+    driver.dbPath = file;
+    try { await driver.connect(); await cmLodgingUpgrade(driver, 'sqlite'); }
+    finally {
+        try { await driver.close(); } catch { /* */ }
+        for (const f of [file, file + '-wal', file + '-shm']) { try { fs.rmSync(f, { force: true }); } catch { /* */ } }
+    }
+});
+
+test('postgres (real): conference-manager upgrades from the schema before the lodging suggestion, keeping its data', async (t: any) => {
+    const ctx = await pgScratch(t);
+    if (!ctx) return;
+    try { await cmLodgingUpgrade(ctx.driver, 'postgres'); } finally { await pgDrop(ctx); }
+});
+
+test('mysql (real): conference-manager upgrades from the schema before the lodging suggestion, keeping its data', async (t: any) => {
+    const ctx = await mysqlScratch(t);
+    if (!ctx) return;
+    try { await cmLodgingUpgrade(ctx.driver, 'mysql'); } finally { await mysqlDrop(ctx); }
+});

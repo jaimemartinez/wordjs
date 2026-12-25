@@ -20,7 +20,7 @@ import { qrSvg, qrPng } from "../lib/qr";
 import { parseGeo, GEO_MESSAGES, mapsUrl } from "../lib/geo";
 import { PlacePicker } from "./PlacePicker";
 import { buildXlsx, downloadXlsx } from "../lib/xlsx";
-import { availableColumns, defaultColumnKeys, filterRoster, buildRosterSheet, buildHotelReport, exportFilename, transportByPerson, withoutColumn } from "../lib/exports";
+import { availableColumns, defaultColumnKeys, restoreColumnKeys, filterRoster, buildRosterSheet, buildHotelReport, exportFilename, transportByPerson, withoutColumn } from "../lib/exports";
 import { StatCard } from "../../../../../frontend/src/components/ui/StatCard";
 import { ActionCard } from "../../../../../frontend/src/components/ui/ActionCard";
 import { Overlay } from "./Overlay";
@@ -29,17 +29,21 @@ import { canAutoFocus, LAYER } from "../lib/overlay";
 import { DECO_LAYER_CLASS, HERO_HEAD_CLASS, SHELL_CSS, STAT_GRID_CLASS } from "../lib/phoneLayout";
 import { capacityTotals } from "../lib/locationFilter";
 import { LocationsExcelModal } from "./LocationsExcel";
+import { LodgingExcelModal } from "./LodgingExcel";
 import { SectionPicker } from "./SectionPicker";
 import { WithdrawDeadlineSetting } from "./WithdrawDeadline";
+import { LodgingRevertSetting } from "./LodgingRevert";
 import { RegistrationClosesSetting, LocationRegistrationCloses } from "./RegistrationCloses";
 import { LocationName } from "./LocationName";
 // Lodging explorer (2.13.0) and the pure helpers it shares with this page (status meta, display
 // names, field values, {placeholder} filling) — they live in lib/lodgingView.ts so the explorer never
 // imports this file.
 import LodgingExplorer from "./LodgingExplorer";
+import { roomSexHint } from "../portal/lodgingView";
 import InfantsCard from "./InfantsCard";
+import UnlinkedMinorsCard from "./UnlinkedMinorsCard";
 import PreferredHotelsCard from "./PreferredHotelsCard";
-import { fillVars, genderKey, hotelStats, lodgingStatusMeta, personDisplayName, indexOccupants, moveAdjustments, occupantLocationIds, reviewedLocationOf, reviewedLocationsAmong, runSummaryOf, sharedBedFree, lockMismatch, lockText, pinnedHere, needsLodging } from "../lib/lodgingView";
+import { LODGING_STATUS_META, fillVars, filterReviewLocations, genderKey, hotelStats, searchLodging, lodgingStatusMeta, personDisplayName, indexOccupants, moveAdjustments, occupantLocationIds, reviewedLocationOf, reviewedLocationsAmong, runSummaryOf, sharedBedFree, lockMismatch, lockText, pinnedHere, needsLodging } from "../lib/lodgingView";
 // Staff & permissions (2.15.0): who sees which view and which controls (perms.tsx); «Equipo y permisos».
 import { PermsProvider, usePerms, hasAnySection, ReadOnlyNotice, canReadRoster, canReadHotels } from "./perms";
 import type { Perms } from "./perms";
@@ -1024,8 +1028,7 @@ function ExcelExportModal({ conferenceId, slug, onClose }: { conferenceId: numbe
                 const all = new Set(availableColumns(f as any).filter(c => canBarcode || c.key !== 'reg_code').map(c => c.key));
                 let saved: any = null;
                 try { saved = JSON.parse(localStorage.getItem(storeKey) || 'null'); } catch { saved = null; }
-                const keys = Array.isArray(saved?.columns) ? saved.columns.filter((k: string) => all.has(k)) : [];
-                setSelected(keys.length ? keys : defaultColumnKeys(f as any).filter(k => all.has(k)));
+                setSelected(restoreColumnKeys(saved, defaultColumnKeys(f as any), all));
                 if (saved && typeof saved.barcode === 'boolean') setBarcode(saved.barcode);
             })
             .catch((e: any) => addToast(e?.message || 'Error', 'error'))
@@ -1050,7 +1053,7 @@ function ExcelExportModal({ conferenceId, slug, onClose }: { conferenceId: numbe
 
     const generate = async () => {
         if (!selected.length) { addToast(t('excel.columns.none') || 'Elige al menos una columna.', 'warning'); return; }
-        try { localStorage.setItem(storeKey, JSON.stringify({ columns: selected, barcode })); } catch { /* private mode */ }
+        try { localStorage.setItem(storeKey, JSON.stringify({ columns: selected, barcode, dayTime: true })); } catch { /* private mode */ }
         try {
             let images: Map<number, any> | null = null;
             if (barcode && canBarcode) {
@@ -2032,7 +2035,7 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
         <div
             data-room-tile={room.id}
             className={`
-            group/room rounded-3xl border-2 transition-all duration-300 relative overflow-hidden
+            group/room rounded-3xl border-2 transition-all duration-300 relative overflow-hidden flex flex-col
             ${selected
                 ? 'bg-indigo-50 border-indigo-500 shadow-lg'
                 : isFull
@@ -2043,10 +2046,10 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
             {isFull && <div className="absolute inset-0 bg-rose-50/10 pointer-events-none"></div>}
             <Body
                 {...bodyProps}
-                className={`relative w-full h-full text-left p-4 sm:p-5 ${onSplit || onDelete || onEdit ? 'pr-11 sm:pr-12' : ''} flex flex-col justify-between gap-3 min-h-[9rem] rounded-3xl ${onActivate ? 'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-200' : ''}`}
+                className={`relative w-full flex-1 text-left p-4 sm:p-5 flex flex-col justify-between gap-3 min-h-[9rem] ${onSplit || onDelete || onEdit ? 'rounded-t-3xl' : 'rounded-3xl'} ${onActivate ? 'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-200' : ''}`}
             >
-                {/* The buttons sit in a column on the right (2.36.55: three in a row hid the room number of a narrow
-                    tile); the tile's right padding keeps everything clear of them. */}
+                {/* The buttons live in the tile's own footer, under the beds bar (2.36.56: the owner — in the corner they hid
+                    the room number, over the bar they looked hidden); always shown, each in its colour. */}
                 <div className="flex justify-between items-start gap-2 w-full">
                     <div className="min-w-0">
                         <span className="font-black text-xl text-gray-900 italic tracking-tighter break-words">{room.room_number}</span>
@@ -2141,35 +2144,37 @@ function LodgingRoomTile({ room, names, selecting, selected, onActivate, onDelet
                     </div>
                 </div>
             </Body>
-            {onSplit && <button
-                type="button"
-                onClick={onSplit}
-                title={t('beds.split.open') || 'Repartir camas'}
-                aria-label={`${t('beds.split.open') || 'Repartir camas'} ${room.room_number}`}
-                className={`absolute right-4 sm:right-5 ${onDelete ? 'top-11 sm:top-12' : 'top-4 sm:top-5'} z-10 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-violet-600 hover:bg-violet-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 [@media(hover:none)]:opacity-100`}
-            >
-                <i className="fa-solid fa-people-arrows text-[10px]" aria-hidden="true"></i>
-            </button>}
-            {/* «Editar habitación» (2.36.55): its number, beds, sex and notes — under «Repartir camas» and the bin. */}
-            {onEdit && <button
-                type="button"
-                onClick={onEdit}
-                title={tx('room.edit', 'Editar habitación')}
-                aria-label={`${tx('room.edit', 'Editar habitación')} ${room.room_number}`}
-                data-room-edit={room.id}
-                className={`absolute right-4 sm:right-5 ${[onSplit, onDelete].filter(Boolean).length === 2 ? 'top-[4.5rem] sm:top-[4.75rem]' : [onSplit, onDelete].filter(Boolean).length === 1 ? 'top-11 sm:top-12' : 'top-4 sm:top-5'} z-10 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-blue-600 hover:bg-blue-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 [@media(hover:none)]:opacity-100`}
-            >
-                <i className="fa-solid fa-pen text-[9px]" aria-hidden="true"></i>
-            </button>}
-            {onDelete && <button
-                type="button"
-                onClick={onDelete}
-                title={t('delete.room') || 'Eliminar habitación'}
-                aria-label={`${t('delete.room') || 'Eliminar habitación'} ${room.room_number}`}
-                className="absolute top-4 right-4 sm:top-5 sm:right-5 z-10 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 hover:text-rose-600 hover:bg-rose-50 transition-colors opacity-0 group-hover/room:opacity-100 group-focus-within/room:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 [@media(hover:none)]:opacity-100"
-            >
-                <i className="fa-solid fa-trash-can text-[9px]" aria-hidden="true"></i>
-            </button>}
+            {(onEdit || onSplit || onDelete) && <div className="relative z-10 flex items-center justify-end gap-1.5 px-3 py-2 border-t border-gray-100 bg-gray-50/60" data-room-actions="">
+                {/* «Editar habitación» (2.36.55): its number, beds, sex and notes — then «Repartir camas» and the bin. */}
+                {onEdit && <button
+                    type="button"
+                    onClick={onEdit}
+                    title={tx('room.edit', 'Editar habitación')}
+                    aria-label={`${tx('room.edit', 'Editar habitación')} ${room.room_number}`}
+                    data-room-edit={room.id}
+                    className="min-h-[36px] min-w-[36px] shrink-0 rounded-xl flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                >
+                    <i className="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+                </button>}
+                {onSplit && <button
+                    type="button"
+                    onClick={onSplit}
+                    title={t('beds.split.open') || 'Repartir camas'}
+                    aria-label={`${t('beds.split.open') || 'Repartir camas'} ${room.room_number}`}
+                    className="min-h-[36px] min-w-[36px] shrink-0 rounded-xl flex items-center justify-center bg-violet-50 text-violet-600 hover:bg-violet-600 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+                >
+                    <i className="fa-solid fa-people-arrows text-xs" aria-hidden="true"></i>
+                </button>}
+                {onDelete && <button
+                    type="button"
+                    onClick={onDelete}
+                    title={t('delete.room') || 'Eliminar habitación'}
+                    aria-label={`${t('delete.room') || 'Eliminar habitación'} ${room.room_number}`}
+                    className="min-h-[36px] min-w-[36px] shrink-0 rounded-xl flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                >
+                    <i className="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                </button>}
+            </div>}
         </div>
     );
 }
@@ -2315,6 +2320,8 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
     const canManage = perms.can('lodging', 'manage');
     const canExcel = perms.can('reports');
     const [reportBusy, setReportBusy] = useState<number | 'all' | null>(null);
+    // «Excel de hospedaje» (2.36.67): who sleeps where, with the columns the admin picks.
+    const [showLodgingExcel, setShowLodgingExcel] = useState(false);
     const hotelReport = async (hotelId: number | null) => {
         setReportBusy(hotelId ?? 'all');
         try { await downloadHotelReport(conferenceId, lodgingConf?.slug, hotelId, perms.can('inscriptions')); }
@@ -2375,6 +2382,22 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
     const [formFields, setFormFields] = useState<ConferenceField[]>([]);
     const peopleSeq = useRef(0);
     const occupantsByRoom = useMemo(() => indexOccupants(people), [people]);
+    // The «Hospedaje» search (2.36.56): hotel name, room number or who sleeps there — filters the hotels, then the rooms.
+    const [lodgingQuery, setLodgingQuery] = useState('');
+    // …and its location filter: the rooms given to a location, sharing beds with it, or with its people inside ('' = all).
+    const [lodgingLoc, setLodgingLoc] = useState('');
+    const clearLodgingSearch = () => { setLodgingQuery(''); setLodgingLoc(''); };
+    const found = useMemo(
+        () => searchLodging(hotels, occupantsByRoom, (p) => personDisplayName(p as any, formFields), lodgingQuery, 50, lodgingLoc ? Number(lodgingLoc) : null),
+        [hotels, occupantsByRoom, formFields, lodgingQuery, lodgingLoc],
+    );
+    const shownRooms = (hotel: Hotel): Room[] => {
+        const rooms = hotel.rooms || [];
+        if (!found.active) return rooms;
+        // null = every room (the hotel's name matched); absent = none (a hotel entered before the filter changed).
+        const only = found.roomIds.get(Number(hotel.id));
+        return only === null ? rooms : only ? rooms.filter((r) => only.has(Number(r.id))) : [];
+    };
 
     const fetchPeople = async () => {
         if (!conferenceId) return;
@@ -2634,6 +2657,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
         <div className="space-y-10 animate-in fade-in duration-500">
             <ReadOnlyNotice section="lodging" />
             {showPlan && <LodgingPlan conferenceId={conferenceId} hotels={hotels} onClose={() => setShowPlan(false)} onApplied={() => { fetchHotels(true); fetchPeople(); }} />}
+            {showLodgingExcel && <LodgingExcelModal conferenceId={conferenceId} slug={lodgingConf?.slug} onClose={() => setShowLodgingExcel(false)} />}
             <div className="flex flex-wrap items-center justify-between gap-4 bg-gray-50/50 p-5 sm:p-8 rounded-[32px] border-2 border-white shadow-sm">
                 <div className="min-w-0">
                     <h2 className="text-3xl font-black text-gray-900 italic tracking-tighter">{t('hotels.and.rooms')}</h2>
@@ -2646,6 +2670,14 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                     className="bg-white border-2 border-gray-100 text-emerald-700 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-emerald-500 transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                     <i className={`fa-solid ${reportBusy === 'all' ? 'fa-spinner animate-spin' : 'fa-file-excel'} text-[10px]`}></i> {t('excel.hotels') || 'Reporte de hoteles (Excel)'}
+                </button>}
+                {canExcel && <button
+                    type="button"
+                    onClick={() => setShowLodgingExcel(true)}
+                    className="bg-white border-2 border-gray-100 text-emerald-700 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-emerald-500 transition-all flex items-center gap-2"
+                    data-testid="lodging-excel-open"
+                >
+                    <i className="fa-solid fa-file-excel text-[10px]"></i> {tx('lodgingx.open', 'Excel de hospedaje')}
                 </button>}
                 {canManage && hotels.length > 0 && <button
                     onClick={() => setShowPlan(true)}
@@ -2663,6 +2695,70 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                 </div>
             </div>
 
+            {!loading && hotels.length > 0 && (
+                <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 sm:p-5 space-y-3" data-lodging-search="">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1 min-w-0">
+                        <i className="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 text-xs" aria-hidden="true"></i>
+                        <input
+                            type="text"
+                            enterKeyHint="search"
+                            value={lodgingQuery}
+                            onChange={(e) => setLodgingQuery(e.target.value)}
+                            placeholder={tx('lodging.search', 'Buscar hotel, habitación o participante…')}
+                            aria-label={tx('lodging.search', 'Buscar hotel, habitación o participante…')}
+                            className="w-full border-2 border-gray-100 rounded-2xl pl-10 pr-10 py-3 bg-gray-50/50 focus:bg-white focus:border-blue-500 transition-all outline-none text-gray-900 font-medium text-sm"
+                            data-lodging-search-input=""
+                        />
+                        {lodgingQuery && <button type="button" onClick={() => setLodgingQuery('')}
+                            aria-label={tx('lodging.search.clear', 'Borrar búsqueda')} title={tx('lodging.search.clear', 'Borrar búsqueda')}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-900 hover:bg-gray-100">
+                            <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+                        </button>}
+                    </div>
+                    {locations.length > 0 && (
+                        <Select value={lodgingLoc} onChange={(e: { target: { value: string } }) => setLodgingLoc(e.target.value)}
+                            className="sm:w-64 border-2 border-gray-100 rounded-2xl px-4 py-3 bg-gray-50/50 text-sm font-medium text-gray-900"
+                            aria-label={tx('lodging.search.location', 'Localidad')} data-lodging-search-location="">
+                            <option value="">{tx('lodging.search.location.any', 'Todas las localidades')}</option>
+                            {[...locations].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' }))
+                                .map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
+                        </Select>
+                    )}
+                    </div>
+                    {found.active && (
+                        <div className="space-y-2" data-lodging-search-results="">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                                {found.hotelIds.size === 0
+                                    ? tx('lodging.search.none', 'Ningún hotel, habitación ni participante coincide.')
+                                    : tx('lodging.search.count', 'Hoteles: {h} · Participantes: {p}', { h: found.hotelIds.size, p: found.peopleTotal })}
+                            </p>
+                            {found.people.length > 0 && (
+                                <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                                    {found.people.map((hit) => (
+                                        <li key={`${hit.id}-${hit.roomId}`}>
+                                            <button type="button" onClick={() => enterHotel(hit.hotelId)} data-lodging-search-hit={hit.id}
+                                                title={tx('hotels.enter', 'Ver habitaciones')}
+                                                className="w-full text-left px-3 py-2 rounded-xl border border-gray-100 bg-gray-50/50 hover:border-blue-400 hover:bg-blue-50/40 transition-all">
+                                                <div className="text-sm font-bold text-gray-900 break-words">{hit.name}</div>
+                                                <div className="text-[11px] text-gray-500 break-words">
+                                                    <i className="fa-solid fa-hotel mr-1 text-gray-300" aria-hidden="true"></i>{hit.hotelName}
+                                                    <span className="mx-1 text-gray-300">·</span>
+                                                    <i className="fa-solid fa-door-closed mr-1 text-gray-300" aria-hidden="true"></i>{tx('lodging.search.room', 'Hab. {n}', { n: hit.roomNumber })}
+                                                </div>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            {found.peopleTotal > found.people.length && (
+                                <p className="text-[10px] text-gray-400">{tx('lodging.search.more', 'Y {n} más: escribe más letras para acotar.', { n: found.peopleTotal - found.people.length })}</p>
+                            )}
+                        </div>
+                    )}
+                </div>
+            )}
+
             {loading ? (
                 <div className="flex-1 flex flex-col justify-center items-center py-20 bg-white rounded-3xl border border-gray-100">
                     <div className="inline-block w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
@@ -2671,7 +2767,7 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
             ) : (() => {
                 // A hotel deleted while entered: back to the list.
                 const open = openHotelId == null ? null : hotels.find(h => h.id === openHotelId) || null;
-                return (open ? [open] : hotels).map(hotel => (
+                return (open ? [open] : hotels.filter(h => !found.active || found.hotelIds.has(Number(h.id)))).map(hotel => (
                 <div key={hotel.id} className="group bg-white rounded-[40px] border-2 border-gray-50 overflow-hidden shadow-sm hover:border-blue-500 hover:shadow-2xl transition-all duration-500 relative" data-hotel-card={hotel.id} data-hotel-entered={open ? '' : undefined}>
                     {open && (
                         <div className="relative px-4 sm:px-8 pt-5">
@@ -2872,8 +2968,15 @@ function LodgingPage({ conferenceId, onOpenExplorer }: { conferenceId: number; o
                             {onOpenExplorer && selectHotel !== hotel.id && (
                                 <p className="mb-3 text-[11px] text-gray-400 font-medium"><i className="fa-solid fa-hand-pointer mr-1.5"></i>{t('explorer.tile.hint') || 'Pulsa una habitación para ver quién duerme ahí y gestionar sus camas.'}</p>
                             )}
+                            {shownRooms(hotel).length < hotel.rooms.length && (
+                                <p className="mb-3 text-[11px] font-bold text-blue-700" data-lodging-rooms-filtered="">
+                                    <i className="fa-solid fa-filter mr-1.5" aria-hidden="true"></i>
+                                    {tx('lodging.search.rooms', 'Mostrando {n} de {m} habitaciones que coinciden con el filtro.', { n: shownRooms(hotel).length, m: hotel.rooms.length })}
+                                    <button type="button" onClick={clearLodgingSearch} className="ml-2 underline hover:text-blue-900">{tx('lodging.search.all', 'Ver todas')}</button>
+                                </p>
+                            )}
                             <div className="grid grid-cols-1 min-[440px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
-                                {hotel.rooms.map(room => {
+                                {shownRooms(hotel).map(room => {
                                     const selecting = selectHotel === hotel.id;
                                     // Outside selection mode a tile opens the explorer at this room; in it, it toggles the selection.
                                     const activate = selecting
@@ -4500,6 +4603,19 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
     // "Revisar hospedaje" modal: the location being reviewed, the GET /locations/:id/lodging payload,
     // the observations typed for a return, and the action in flight.
     const [reviewLoc, setReviewLoc] = useState<Location | null>(null);
+    // The board's filter (2.36.56): a location's name and its lodging status ('' = any).
+    const [boardQuery, setBoardQuery] = useState('');
+    const [boardStatus, setBoardStatus] = useState('');
+    // Minimised (2.36.56, the owner: «que se pueda minimizar»); remembered on this device.
+    const BOARD_FOLD_KEY = 'cm.reviewBoard.collapsed';
+    const [boardFolded, setBoardFolded] = useState<boolean>(() => {
+        try { return typeof window !== 'undefined' && window.localStorage.getItem(BOARD_FOLD_KEY) === '1'; } catch { return false; }
+    });
+    const toggleBoardFolded = () => setBoardFolded((v) => {
+        const next = !v;
+        try { window.localStorage.setItem(BOARD_FOLD_KEY, next ? '1' : '0'); } catch { /* private mode: not remembered */ }
+        return next;
+    });
     const [review, setReview] = useState<LodgingReview | null>(null);
     const [reviewLoading, setReviewLoading] = useState(false);
     const [returnNote, setReturnNote] = useState('');
@@ -4613,12 +4729,45 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
     if (!locations.length) return null;
     return (
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 max-sm:p-4 space-y-4" data-lodging-review-board="">
-            <div>
-                <h3 className="text-lg font-black text-gray-900">{tx('lodging.review.board', 'Revisión del hospedaje por localidad')}</h3>
-                <p className="text-xs text-gray-500 mt-1">{tx('lodging.review.board.hint', 'Lo que cada encargado acomodó y envió a validación: revísalo, valídalo, devuélvelo o reábrelo.')}</p>
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h3 className="text-lg font-black text-gray-900">{tx('lodging.review.board', 'Revisión del hospedaje por localidad')}</h3>
+                    {boardFolded ? (
+                        <p className="text-xs text-gray-500 mt-1" data-review-board-folded="">
+                            {tx('lodging.review.board.folded', '{n} localidades · {s} enviadas a validación', { n: locations.length, s: locations.filter((l) => l.lodging_status === 'submitted').length })}
+                        </p>
+                    ) : (
+                        <p className="text-xs text-gray-500 mt-1">{tx('lodging.review.board.hint', 'Lo que cada encargado acomodó y envió a validación: revísalo, valídalo, devuélvelo o reábrelo.')}</p>
+                    )}
+                </div>
+                <button type="button" onClick={toggleBoardFolded} aria-expanded={!boardFolded} data-review-board-toggle=""
+                    title={boardFolded ? tx('lodging.review.board.expand', 'Mostrar') : tx('lodging.review.board.collapse', 'Minimizar')}
+                    className="shrink-0 min-h-[40px] inline-flex items-center gap-2 px-3 rounded-xl border border-gray-100 bg-white text-[10px] font-black uppercase tracking-widest text-gray-600 hover:border-blue-400 hover:text-blue-700 transition-all">
+                    <i className={`fa-solid ${boardFolded ? 'fa-chevron-down' : 'fa-chevron-up'} text-[9px]`} aria-hidden="true"></i>
+                    {boardFolded ? tx('lodging.review.board.expand', 'Mostrar') : tx('lodging.review.board.collapse', 'Minimizar')}
+                </button>
             </div>
+            {!boardFolded && <>
+            <div className="flex flex-col sm:flex-row gap-2" data-review-board-filter="">
+                <div className="relative flex-1 min-w-0">
+                    <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-xs" aria-hidden="true"></i>
+                    <input type="text" enterKeyHint="search" value={boardQuery} onChange={(e) => setBoardQuery(e.target.value)}
+                        placeholder={tx('lodging.review.search', 'Buscar localidad…')} aria-label={tx('lodging.review.search', 'Buscar localidad…')}
+                        className="w-full border-2 border-gray-100 rounded-xl pl-9 pr-3 py-2.5 bg-white focus:border-blue-500 transition-all outline-none text-gray-900 font-medium text-sm"
+                        data-review-board-search="" />
+                </div>
+                <Select value={boardStatus} onChange={(e: { target: { value: string } }) => setBoardStatus(e.target.value)}
+                    className="sm:w-56 border-2 border-gray-100 rounded-xl px-3 py-2.5 bg-white text-sm font-medium text-gray-900"
+                    aria-label={tx('lodging.review.status.filter', 'Estado del hospedaje')} data-review-board-status="">
+                    <option value="">{tx('lodging.review.status.any', 'Todos los estados')}</option>
+                    {Object.entries(LODGING_STATUS_META).map(([k, m]) => <option key={k} value={k}>{t(m.key) || m.fallback}</option>)}
+                </Select>
+            </div>
+            {filterReviewLocations(locations, boardQuery, boardStatus).length === 0 && (
+                <p className="text-xs text-gray-400 italic" data-review-board-empty="">{tx('lodging.review.search.none', 'Ninguna localidad coincide con el filtro.')}</p>
+            )}
             <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                {locations.map(loc => (
+                {filterReviewLocations(locations, boardQuery, boardStatus).map(loc => (
                     <li key={loc.id} data-lodging-review-location={loc.id}>
                         <div className="text-sm font-black text-gray-900 mb-1.5 truncate">{loc.name}</div>
                         {(() => {
@@ -4662,6 +4811,7 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                     </li>
                 ))}
             </ul>
+            </>}
         {/* Lodging review modal — fed by GET /locations/:id/lodging; the admin validates / returns / reopens. */}
         {reviewLoc && (() => {
             const status = review?.location?.lodging_status || reviewLoc.lodging_status || 'draft';
@@ -4842,6 +4992,23 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                 <div className="min-w-0">
                                                                     <div className="font-black text-sm text-gray-900 italic tracking-tighter truncate">{room.room_number}</div>
                                                                     <div className="text-[9px] text-gray-400 font-bold uppercase tracking-widest truncate">{room.hotel_name}</div>
+                                                                    {/* 2.36.76: shared or not, and whom the room is for — as the coordinator saw it. */}
+                                                                    {(() => {
+                                                                        const h = roomSexHint(room);
+                                                                        const sexText = !h ? '' : h.sex === 'mixed' ? 'Mixta (familia)' : `${h.fixed ? 'Solo ' : ''}${h.sex === 'F' ? (h.fixed ? 'mujeres' : 'Mujeres') : (h.fixed ? 'hombres' : 'Hombres')}`;
+                                                                        if (!room.shared && !sexText && !(Number(room.free_beds) > 0)) return null;
+                                                                        return (
+                                                                            <div className="flex flex-wrap gap-1 mt-1" data-review-room-tags="">
+                                                                                {room.shared && <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[9px] font-black uppercase tracking-widest" title="Compartida con otras localidades: estas son las camas de la localidad">
+                                                                                    <i className="fa-solid fa-people-arrows mr-1" aria-hidden="true"></i>Compartida · {room.shared.beds} de {room.shared.room_capacity} camas</span>}
+                                                                                {sexText && <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest ${h.sex === 'F' ? 'bg-pink-50 text-pink-700' : h.sex === 'M' ? 'bg-blue-50 text-blue-700' : 'bg-indigo-50 text-indigo-700'}`}
+                                                                                    title={h.fixed ? 'Sexo asignado a la habitación' : 'Según quién duerme hoy en la habitación (todas las localidades)'}>
+                                                                                    <i className={`fa-solid ${h.sex === 'F' ? 'fa-venus' : h.sex === 'M' ? 'fa-mars' : 'fa-venus-mars'} mr-1`} aria-hidden="true"></i>{sexText}</span>}
+                                                                                {Number(room.free_beds) > 0 && <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[9px] font-black uppercase tracking-widest" data-review-free-beds={room.free_beds}>
+                                                                                    <i className="fa-solid fa-bed mr-1" aria-hidden="true"></i>{Number(room.free_beds) === 1 ? '1 cama libre' : `${room.free_beds} camas libres`}</span>}
+                                                                            </div>
+                                                                        );
+                                                                    })()}
                                                                 </div>
                                                                 <span className={`text-xs font-black whitespace-nowrap ${over ? 'text-rose-600' : 'text-gray-700'}`}>{room.occupied || 0}<span className="text-gray-300">/</span>{room.capacity}</span>
                                                             </div>
@@ -4849,13 +5016,18 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                                                 <p className="text-[10px] text-gray-300 italic">{t('lodging.room.empty') || 'Vacía'}</p>
                                                             ) : (
                                                                 <ul className="space-y-1">
-                                                                    {room.occupants.map((p: any) => (
-                                                                        <li key={p.id} className="text-xs text-gray-700 flex items-center gap-2">
+                                                                    {room.occupants.map((p: any) => {
+                                                                        const hint = roomSexHint(room);
+                                                                        const wrong = !!(hint && hint.fixed && (hint.sex === 'M' || hint.sex === 'F') && genderKey(p.gender) && genderKey(p.gender) !== hint.sex && !p.no_bed);
+                                                                        return (
+                                                                        <li key={p.id} className={`text-xs flex items-center gap-2 ${wrong ? 'text-rose-700 font-bold' : 'text-gray-700'}`} data-review-wrong-sex={wrong ? '' : undefined}>
                                                                             <i className={`fa-solid ${genderKey(p.gender) === 'F' ? 'fa-venus text-pink-400' : genderKey(p.gender) === 'M' ? 'fa-mars text-blue-400' : 'fa-user text-gray-300'} text-[9px]`}></i>
                                                                             <span className="truncate">{occupantName(p)}</span>
+                                                                            {wrong && <span className="text-[8px] font-black uppercase tracking-widest text-rose-600 bg-rose-50 px-1.5 rounded">No es para {genderKey(p.gender) === 'F' ? 'mujeres' : 'hombres'}</span>}
                                                                             {p.family_group && <span className="text-[8px] font-black uppercase tracking-widest text-indigo-500 bg-indigo-50 px-1.5 rounded">{p.family_group}</span>}
                                                                         </li>
-                                                                    ))}
+                                                                        );
+                                                                    })}
                                                                 </ul>
                                                             )}
                                                         </div>
@@ -4864,6 +5036,34 @@ function LodgingReviewBoard({ conferenceId, onAdjust }: { conferenceId: number; 
                                             </div>
                                         )}
                                     </div>
+
+                                    {/* 2.36.77: where the location's free beds are — the owner: «me sale quién está sin cama pero no cuál es
+                                        la habitación que tiene la cama que no están ocupando». */}
+                                    {(() => {
+                                        const free = review.rooms.filter((r: any) => Number(r.free_beds) > 0);
+                                        const n = free.reduce((a: number, r: any) => a + Number(r.free_beds), 0);
+                                        return (
+                                            <div data-review-free-rooms="">
+                                                <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">Camas libres de la localidad ({n})</h4>
+                                                {free.length === 0 ? (
+                                                    <p className="text-xs text-gray-500 font-medium">Todas las camas de la localidad están ocupadas.</p>
+                                                ) : (
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {free.map((r: any) => {
+                                                            const h = roomSexHint(r);
+                                                            const sx = !h || h.sex === 'mixed' ? '' : h.sex === 'F' ? (h.fixed ? ' · solo mujeres' : ' · mujeres') : (h.fixed ? ' · solo hombres' : ' · hombres');
+                                                            return (
+                                                                <span key={r.id} className="px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-xs font-bold text-gray-800">
+                                                                    <i className="fa-solid fa-bed text-amber-500 mr-1.5" aria-hidden="true"></i>
+                                                                    {r.hotel_name} · {r.room_number} · {Number(r.free_beds) === 1 ? '1 libre' : `${r.free_beds} libres`}{r.shared ? ' · compartida' : ''}{sx}
+                                                                </span>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
 
                                     {/* Unassigned */}
                                     <div>
@@ -4970,6 +5170,10 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
     // Hospedaje › gestionar = run / reset the engine, edit its rules, and move people in the explorer
     // (drag & drop and pickers); «ver» explores who sleeps where without changing anything.
     const canManage = usePerms().can('lodging', 'manage');
+    // «Excel de hospedaje» (2.36.67): who sleeps where, with the columns the admin picks (Reportes permission).
+    const canExcel = usePerms().can('reports');
+    const [showLodgingExcel, setShowLodgingExcel] = useState(false);
+    const { currentConference: assignConf } = useConference();
     // «Ajustar en Asignación» from the review board (2.36.27): the explorer below, filtered by that locality.
     const [reviewFocus, setReviewFocus] = useState<{ locationId: number } | null>(null);
     const [rules, setRules] = useState<AssignmentRule[]>([]);
@@ -5237,6 +5441,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
             <ReadOnlyNotice section="lodging" />
             {showPlan && <LodgingPlan conferenceId={conferenceId} hotels={hotels} onClose={() => setShowPlan(false)} onApplied={() => loadData(true)} />}
             {showReset && <ResetAssignmentsDialog conferenceId={conferenceId} onClose={() => setShowReset(false)} onDone={afterReset} />}
+            {showLodgingExcel && <LodgingExcelModal conferenceId={conferenceId} slug={assignConf?.slug} onClose={() => setShowLodgingExcel(false)} />}
             {/* Premium Header & Summary */}
             <div className="relative overflow-hidden bg-white rounded-3xl p-8 border border-gray-100 shadow-xl shadow-gray-100/50">
                 <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-indigo-50/50 rounded-full blur-3xl"></div>
@@ -5271,8 +5476,16 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
                         </div>
                     </div>
 
-                    {canManage && <div className="flex flex-wrap items-center gap-4">
-                        {hotels.length > 0 && <button
+                    {(canManage || canExcel) && <div className="flex flex-wrap items-center gap-4">
+                        {canExcel && <button
+                            type="button"
+                            onClick={() => setShowLodgingExcel(true)}
+                            className="px-6 py-4 bg-white text-emerald-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border-2 border-gray-100 hover:border-emerald-500 transition-all flex items-center gap-2"
+                            data-testid="lodging-excel-open"
+                        >
+                            <i className="fa-solid fa-file-excel text-[10px]"></i> {tx('lodgingx.open', 'Excel de hospedaje')}
+                        </button>}
+                        {canManage && <>{hotels.length > 0 && <button
                             type="button"
                             onClick={() => setShowPlan(true)}
                             className="px-6 py-4 bg-white text-blue-700 font-black text-[10px] uppercase tracking-widest rounded-2xl border-2 border-gray-100 hover:border-blue-500 transition-all flex items-center gap-2"
@@ -5297,7 +5510,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
                         >
                             {running ? <i className="fa-solid fa-spinner fa-spin"></i> : <i className="fa-solid fa-play text-[8px]"></i>}
                             {t('run.auto.assignment')}
-                        </button>
+                        </button></>}
                     </div>}
                 </div>
             </div>
@@ -5389,6 +5602,7 @@ function AssignmentPage({ conferenceId, focus, onFocusConsumed }: { conferenceId
 
             {/* «Bebés sin cama» (2.36.44): the setting and where each infant sleeps. */}
             <InfantsCard conferenceId={conferenceId} canManage={canManage} refreshKey={inscriptions} onChanged={() => loadData(true)} />
+            <UnlinkedMinorsCard conferenceId={conferenceId} refreshKey={inscriptions} />
 
             {/* «Hotel preferido» (2.36.53): a location's hotel first, without reserving rooms. */}
             <PreferredHotelsCard conferenceId={conferenceId} canManage={canManage} hotels={hotels} locations={locations}
@@ -5976,6 +6190,9 @@ function LocationsPage({ conferenceId }: { conferenceId: number }) {
 
             {/* 2.36.6: until when the coordinators may withdraw their people's registrations from the portal. */}
             <WithdrawDeadlineSetting conferenceId={conferenceId} value={(conference as any)?.withdraw_until} canEdit={canDeadline} tx={tx} addToast={addToast} onSaved={loadLocations} />
+
+            {/* 2.36.73: at the closing, a location that did not send goes back to the suggested arrangement. */}
+            <LodgingRevertSetting conferenceId={conferenceId} conference={conference} locations={locations} canEdit={canDeadline} tx={tx} addToast={addToast} onSaved={loadLocations} />
 
             <div className="flex flex-wrap items-center justify-between gap-4 bg-gray-50/50 p-5 sm:p-8 rounded-[32px] border-2 border-white shadow-sm">
                 <div className="min-w-0">

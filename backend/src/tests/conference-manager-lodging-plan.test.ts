@@ -1150,7 +1150,9 @@ test('«Dividir familias» without a preferred family rule: no second answer', a
 });
 
 test('«Dividir familias» counts families per location and only of the family rule: two «Pérez» couples in two locations, each whole, are no divided family', async () => {
-    const w = await yieldWorld([['A2', 2], ['B2', 2], ['C6', 6]]);
+    // Two rooms of two for the couples: since 2.36.57 the two «Pérez» are two families (one per location), so they no
+    // longer share one mixed room as if they were one.
+    const w = await yieldWorld([['A2', 2], ['B2', 2], ['C2', 2], ['D2', 2], ['E2', 2]]);
     // A second preferred rule the gender rule outranks: its groups are no «familias».
     await addFields(w, { label: 'Iglesia', name: 'iglesia', type: 'text' });
     await w.rule({ name: 'Misma iglesia', type: 'keep_together', config: 'iglesia', hard: 0, priority: 5 });
@@ -1808,7 +1810,9 @@ const builtLocalities = async (seed0: number) => {
         } else {
             const g = pick([M, F]);
             await person(g, 20 + Math.floor(rnd() * 50), '', lo());
-            for (let i = 1; i < cap; i++) await person(g, Math.floor(rnd() * 30), '', lo());
+            // A child (under 12) is of the room's location: since 2.36.57 a child goes with an adult of their own
+            // location when it has one.
+            for (let i = 1; i < cap; i++) { const age = Math.floor(rnd() * 30), at = lo(); await person(g, age, '', age < 12 ? loc : at); }
         }
         rooms.push(cap);
     }
@@ -1816,7 +1820,8 @@ const builtLocalities = async (seed0: number) => {
     return { p, cid };
 };
 test('«Localidades juntas»: as many beds as people, the plan beds everyone and mixes no localities where none need to be mixed', async () => {
-    for (const seed0 of [2146025216, 54877440]) {
+    // Worlds whose children are of their room's location (2.36.57); seeds both the old and the new engine bed whole.
+    for (const seed0 of [1239319144, 126938844, 1347402587, 202142729]) {
         const { p, cid } = await builtLocalities(seed0);
         const plan = ok(await p.call('post', '/assignment/plan', { body: { conference_id: cid, replan: true, share: true } }), 'plan').plan;
         assert.deepStrictEqual([plan.after.hard, plan.after.unplaced], [0, 0], `seed ${seed0}: ${JSON.stringify(plan.after)}`);
@@ -1970,9 +1975,9 @@ test('taking the last person of a location out of a room by hand frees the beds 
     ok(await w.p.call('post', `/inscriptions/${cR}/assign`, { body: { room_id: w.room.R4 } }), 'a woman of C takes the free bed');
     await unassign(cR);
     assert.deepStrictEqual(beds(w.room.R4), [[b, 3]], 'and leaves it free again');
-    // Taking one of B's women out (others of B stay) changes nothing.
+    // Taking one of B's women out (others of B stay): her bed is free too (2.36.60).
     await unassign(ownR[0]);
-    assert.deepStrictEqual(beds(w.room.R4), [[b, 3]]);
+    assert.deepStrictEqual(beds(w.room.R4), [[b, 2]]);
     // People of two locations left: A's bed is free too.
     const aM = await w.person('AF1', w.F, a); seat(aM, w.room.M4);
     const bM = await w.person('BF9', w.F, b); seat(bM, w.room.M4);
@@ -1999,9 +2004,37 @@ test('taking the last person of a location out of a room by hand frees the beds 
     w.p.exec(`INSERT INTO ${T('room_beds')} (room_id, location_id, beds, allot_source) VALUES (?, ?, 1, 'plan')`, w.room.R4, a);
     ok(await w.p.call('post', `/inscriptions/${aR2}/assign`, { body: { room_id: w.room.K4 } }), 'move');
     assert.deepStrictEqual(beds(w.room.R4), [[b, 3]]);
-    // A room left empty keeps the beds the plan gave (the coordinators fill it).
+    // A room left empty keeps the beds the plan gave (the coordinators fill it): the next to last frees one bed, the
+    // last none.
     for (const id of [...ownR.slice(1)]) await unassign(id);
-    assert.deepStrictEqual(beds(w.room.R4), [[b, 3]]);
+    assert.deepStrictEqual(beds(w.room.R4), [[b, 2]]);
+});
+
+test('taking someone out of a room the plan gave WHOLE to their location frees their bed for anyone (2.36.60)', async () => {
+    const w = await world([['H3', 3], ['G3', 3]]);
+    const a = await w.loc('A'), b = await w.loc('B');
+    const seat = (id: number, room: number) => w.p.exec(`UPDATE ${T('inscriptions')} SET room_id = ? WHERE id = ?`, room, id);
+    const unassign = async (id: number) => ok(await w.p.call('post', `/inscriptions/${id}/assign`, { body: { room_id: null } }), 'unassign');
+    const roomRow = (id: number) => w.p.one(`SELECT location_id, allot_source FROM ${T('rooms')} WHERE id = ?`, id);
+    const beds = (room: number) => w.shares(room).map((x: any) => [x.location_id, x.beds]);
+    // A couple and their daughter of A, the room given whole to A by the plan; the husband is taken out.
+    const wife = await w.person('AF35', w.F, a), girl = await w.person('AF5', w.F, a), husband = await w.person('AM38', w.M, a);
+    for (const id of [wife, girl, husband]) seat(id, w.room.H3);
+    w.p.exec(`UPDATE ${T('rooms')} SET location_id = ?, allot_source = 'plan' WHERE id = ?`, a, w.room.H3);
+    await unassign(husband);
+    assert.deepStrictEqual(roomRow(w.room.H3), { location_id: null, allot_source: null }, 'no longer whole');
+    assert.deepStrictEqual(beds(w.room.H3), [[a, 2]], 'A keeps the beds of those who stay');
+    const other = await w.person('BF20', w.F, b);
+    ok(await w.p.call('post', `/inscriptions/${other}/assign`, { body: { room_id: w.room.H3 } }), 'a woman of B takes the free bed');
+    assert.strictEqual(w.roomOf(other), w.room.H3);
+    // A room given whole BY HAND stays the location's.
+    const own = await w.person('AF40', w.F, a), own2 = await w.person('AF41', w.F, a);
+    seat(own, w.room.G3); seat(own2, w.room.G3);
+    w.p.exec(`UPDATE ${T('rooms')} SET location_id = ?, allot_source = 'manual' WHERE id = ?`, a, w.room.G3);
+    await unassign(own2);
+    assert.deepStrictEqual(roomRow(w.room.G3), { location_id: a, allot_source: 'manual' });
+    const other2 = await w.person('BF21', w.F, b);
+    assert.ok(Number((await w.p.call('post', `/inscriptions/${other2}/assign`, { body: { room_id: w.room.G3 } })).status) >= 400, 'refused');
 });
 
 test('«Hotel preferido»: the automatic run and «Sugerir reparto» put a location in its preferred hotel first, without reserving it (2.36.53)', async () => {
@@ -2053,4 +2086,47 @@ test('«Sugerir reparto» never suggests what «Aplicar» refuses as worse: afte
     const applied = ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
     assert.strictEqual(applied.remaining, 4, 'the plan applied beds 8 too');
     assert.strictEqual(Object.values(w.used()).reduce((n: number, [k]: any) => n + k, 0), 8);
+});
+
+test('beds enough but the rules leave someone without one: who waits follows the locations\' order, and the plan shows the order (2.36.63)', async () => {
+    for (const first of ['A', 'B'] as const) {
+        const w = await world([['W1', 1], ['M1', 1], ['W2', 1]]);
+        await w.hardGender();
+        // Three beds for three people, two rooms for women only: one man waits whatever the plan does.
+        w.p.exec(`UPDATE ${T('rooms')} SET gender = 'F' WHERE id IN (?, ?)`, w.room.W1, w.room.W2);
+        w.p.exec(`UPDATE ${T('rooms')} SET gender = 'M' WHERE id = ?`, w.room.M1);
+        const a = await w.loc('A'), b = await w.loc('B');
+        const manA = await w.person('AM', w.M, a), manB = await w.person('BM', w.M, b);
+        await w.person('BF', w.F, b);
+        ok(await w.p.call('post', '/assignment/location-order', { body: { conference_id: w.cid, location_ids: first === 'A' ? [a, b] : [b, a] } }), 'order');
+        const plan = await w.plan();
+        assert.strictEqual(plan.short, null, 'beds are not short');
+        assert.strictEqual(plan.outcome.unplaced, 1);
+        assert.deepStrictEqual(plan.order.map((o: any) => o.location_id), first === 'A' ? [a, b] : [b, a], 'the order travels with the plan');
+        ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: plan.token } }), 'apply');
+        assert.strictEqual(w.roomOf(first === 'A' ? manA : manB), w.room.M1, `${first} first: its man gets the bed`);
+        assert.strictEqual(w.roomOf(first === 'A' ? manB : manA), null);
+    }
+});
+
+test('one plan at a time: the same «Sugerir reparto» twice gets one plan, another one or «Aplicar» meanwhile is told to wait (2.36.65)', async () => {
+    const w = await world([['R1', 2], ['R2', 2]]);
+    const a = await w.loc('A');
+    for (let i = 0; i < 3; i++) await w.person(`AF${i}`, w.F, a);
+    const call = (body: any) => w.p.call('post', '/assignment/plan', { body: { conference_id: w.cid, ...body } });
+    const [one, two, other] = await Promise.all([call({}), call({}), call({ divide_families: true })]);
+    assert.strictEqual(one.status, 200);
+    assert.strictEqual(two.status, 200);
+    assert.strictEqual(two.body.plan.token, one.body.plan.token, 'the same plan');
+    assert.strictEqual(other.status, 409);
+    assert.strictEqual(other.body.code, 'plan_busy');
+    // While a plan is being made, «Aplicar» waits too.
+    const [again, apply] = await Promise.all([call({ fresh: true }), w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: one.body.plan.token } })]);
+    assert.strictEqual(again.status, 200);
+    assert.strictEqual(apply.status, 409);
+    assert.strictEqual(apply.body.code, 'plan_busy');
+    // Nothing being made: the same request on the same data answers with the last plan, and «Aplicar» writes it.
+    const same = await call({});
+    assert.strictEqual(same.status, 200);
+    ok(await w.p.call('post', '/assignment/plan/apply', { body: { conference_id: w.cid, token: same.body.plan.token } }), 'apply');
 });

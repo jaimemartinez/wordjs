@@ -6,7 +6,42 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **conference-manager 2.36.78: search and filter the lodging.** «Hospedaje» finds a hotel by name, a room by number
+  and an attendee by name, and filters by location. «Acomodación» finds attendees already placed, and picking a
+  location hides the hotels without its rooms, with «Solo con personas de esta localidad». «Revisión del hospedaje por
+  localidad» can be searched, filtered by status and minimised.
+- **conference-manager 2.36.78: lodging in Excel.**
+  - The administration builds an «Excel de hospedaje» in «Asignación» and «Hoteles y habitaciones» (Reportes
+    permission): by location or by hotel and room, with the columns chosen and ordered, filtered by location or hotel.
+    The choice is remembered per conference on the device.
+  - A location's coordinator downloads their lodging as an Excel file with each hotel's address, changes only the
+    «Habitación» cells, and uploads it. The portal shows the changes and applies all of them or none, with the same
+    checks as moving one person by hand. Only while the lodging is a draft.
+  - The custom Excel of «Inscripciones» offers «Día de inscripción» and «Hora de inscripción», selected by default.
+- **conference-manager 2.36.78: back to the suggested arrangement at the closing.** In «Localidades», «Guardar
+  acomodación sugerida» keeps where everyone sleeps now. With its switch on (off by default), a location whose window
+  closes with its lodging still a draft gets its people back in their suggested rooms, once. A location that sent its
+  lodging keeps its own, and nobody fixed by the administration moves.
+- **conference-manager 2.36.78: «Menores sin familia enlazada».** A list in «Asignación» and in the coordinator's
+  portal with the children a «Requiere acompañante» rule covers who are linked to no adult of their family, so their
+  «Grupo familiar» can be completed.
+
 ### Changed
+- **conference-manager 2.36.78: families stay together, and children go with their family or their location.**
+  «Grupo familiar» texts that differ only in accents, case, spacing or a lead-in («familia», «grupo familiar de»…), or
+  that name another person's full name, are one family within a location. A «Requiere acompañante» child goes with an
+  adult of their family, else of their location, else with any adult as before.
+- **conference-manager 2.36.78: «Sugerir reparto» fills the beds left empty.** When someone would be left without a bed,
+  a last step improves the plan with small moves. It follows the plan's order (beds, the locations' order, «Hotel
+  preferido», fewest hotels, families) and no room breaks more hard rules than before. The locations' order shows
+  whenever someone would wait, also with enough beds.
+- **conference-manager 2.36.78: whom each room is for.** The portal and its Excel say «Solo hombres» / «Solo mujeres»
+  for a room with a set sex, else who sleeps there now, counting every location. «Validar hospedajes» shows which
+  rooms are shared, their sex, anyone placed in a room that is not for their sex, and where the location's free
+  beds are.
+- **conference-manager 2.36.78: a room's buttons in the tile's footer.** Edit, «Repartir camas» and delete sit side by
+  side under the beds bar, always shown, and never cover the room's number or names.
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows
   the default time that applies, marked «Por defecto», and a chosen time can go back to it. Stored times do not change.
@@ -40,6 +75,16 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- **conference-manager 2.36.78: one «Sugerir reparto» at a time, within the time a request may take.** On a large
+  conference with about as many beds as people the plan could take longer than that, and the plugin was restarted. The
+  attempts now share a work budget, a repeated request waits for the plan being made, and a different one is told that
+  a plan is being made. «Dividir familias» is still always offered when it can be.
+- **conference-manager 2.36.78: a bed freed by hand is free for anyone,** also in a room the plan gave whole to a
+  location. The location keeps the beds of those who stay; rooms reserved by hand do not change.
+- **conference-manager 2.36.78: a coordinator cannot put someone of the other sex in a room shared with another
+  location,** by hand or by the Excel upload. When the room has its sex set, that decides, whoever sleeps there now.
+- **conference-manager 2.36.78: an infant without a bed is shown apart in the coordinator's portal** («Bebé · sin
+  cama») and no count takes a bed for them.
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.
