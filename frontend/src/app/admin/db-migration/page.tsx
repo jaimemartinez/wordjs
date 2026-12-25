@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { api, apiPost } from "@/lib/api";
 import { Button, Checkbox, IconButton, Input, PageHeader, Textarea } from "@/components/ui";
 import DialogLayer from "@/components/DialogLayer";
+import { MfaStepUpFields, useMfaStepUp } from "@/components/MfaStepUp";
 
 import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
@@ -41,6 +42,12 @@ export default function DbMigrationPage() {
         type: 'confirm' | 'form';
     }>({ isOpen: false, target: null, type: 'confirm' });
 
+    // Moving the database, or deleting an old database file, is confirmed with the account's password (and
+    // a code with 2FA). The server asks for it; the action waits here until it is given.
+    const stepUp = useMfaStepUp();
+    const [awaitingProof, setAwaitingProof] = useState<{ migrate: string } | { cleanup: string } | null>(null);
+    const closeProof = () => { stepUp.reset(); setAwaitingProof(null); };
+
     useEffect(() => {
         fetchStatus();
     }, []);
@@ -75,19 +82,24 @@ export default function DbMigrationPage() {
 
     const runCleanup = async (file: string) => {
         if (!await confirm(t('dbMigration.deleteConfirm').replace('{file}', file), t('dbMigration.deleteFile'), true)) return;
+        await deleteFile(file);
+    };
 
+    const deleteFile = async (file: string) => {
+        setError(null);
         try {
-            await apiPost('/db-migration/cleanup', { file });
+            await apiPost('/db-migration/cleanup', { file, ...stepUp.payload() });
+            closeProof();
             setResult(t('dbMigration.cleanedUp').replace('{file}', file));
             fetchStatus(); // Refresh list
             setTimeout(() => setResult(null), 3000);
         } catch (e: any) {
+            if (stepUp.absorb(e)) { setAwaitingProof({ cleanup: file }); return; }
             setError(e.message);
         }
     };
 
-    const runMigration = async () => {
-        const target = modal.target;
+    const runMigration = async (target: string | null) => {
         if (!target) return;
 
         setModal({ isOpen: false, target: null, type: 'confirm' });
@@ -103,7 +115,7 @@ export default function DbMigrationPage() {
             } catch { }
         }, 500);
 
-        const payload: any = { targetDriver: target };
+        const payload: any = { targetDriver: target, ...stepUp.payload() };
         if (target === 'postgres' || target === 'mysql') {
             const { dbSslSkipVerify, dbSslCa, ...conn } = pgConfig;
             Object.assign(payload, conn, pgConfig.dbSsl ? {
@@ -116,6 +128,7 @@ export default function DbMigrationPage() {
             const data = await apiPost<any>('/db-migration/migrate', payload);
 
             clearInterval(progressPoll);
+            closeProof();
             setResult(data.message);
             setRestarting(true);
 
@@ -132,8 +145,9 @@ export default function DbMigrationPage() {
 
         } catch (e: any) {
             clearInterval(progressPoll);
-            setError(e.message);
             setLoading(false); // Only stop loading on error, keep it true for restart
+            if (stepUp.absorb(e)) { setAwaitingProof({ migrate: target }); return; }
+            setError(e.message);
         }
     };
 
@@ -422,6 +436,32 @@ export default function DbMigrationPage() {
                 )}
             </div>
 
+            {awaitingProof && (
+                <DialogLayer className="flex items-center justify-center p-4">
+                    <div className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm animate-in fade-in" onClick={closeProof}></div>
+                    <form
+                        data-testid="db-migration-proof"
+                        className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8 space-y-5 relative z-10 animate-in zoom-in-95 duration-300"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            if ('migrate' in awaitingProof) runMigration(awaitingProof.migrate);
+                            else deleteFile(awaitingProof.cleanup);
+                        }}
+                    >
+                        <h3 className="text-xl font-black text-gray-900">
+                            {'migrate' in awaitingProof ? t('dbMigration.confirmTitle') : t('dbMigration.deleteFile')}
+                        </h3>
+                        <MfaStepUpFields stepUp={stepUp} />
+                        <div className="grid grid-cols-2 gap-4">
+                            <Button type="button" variant="secondary" onClick={closeProof}>{t('common.cancel')}</Button>
+                            <Button type="submit" variant={'migrate' in awaitingProof ? 'primary' : 'danger'} pending={loading}>
+                                {'migrate' in awaitingProof ? t('dbMigration.start') : t('dbMigration.deleteFile')}
+                            </Button>
+                        </div>
+                    </form>
+                </DialogLayer>
+            )}
+
             {/* Custom Modal */}
             {modal.isOpen && (
                 <DialogLayer className="flex items-center justify-center p-4">
@@ -441,7 +481,7 @@ export default function DbMigrationPage() {
                                     <Button variant="secondary" onClick={() => setModal({ ...modal, isOpen: false })}>
                                         {t('common.cancel')}
                                     </Button>
-                                    <Button onClick={runMigration}>
+                                    <Button onClick={() => runMigration(modal.target)}>
                                         {t('dbMigration.start')}
                                     </Button>
                                 </div>
@@ -520,7 +560,7 @@ export default function DbMigrationPage() {
                                         )}
                                     </div>
                                 </div>
-                                <Button className="w-full" onClick={runMigration}>
+                                <Button className="w-full" onClick={() => runMigration(modal.target)}>
                                     {t('dbMigration.confirmConfig')}
                                 </Button>
                             </div>

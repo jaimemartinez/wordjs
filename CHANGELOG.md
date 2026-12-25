@@ -50,6 +50,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - **On an https site, signing in from a page loaded over plain http is refused at the main address too.** The login
   screen says so before a password is typed and points to the https address. Sites behind a proxy that ends TLS are not
   affected: the rule looks at the address of the page, not at the connection.
+- **Moving the site to another database, and deleting an old database file, ask for your password** and, with two-factor
+  on, a current code, like restoring a backup. The Database migration screen asks for them.
 
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
