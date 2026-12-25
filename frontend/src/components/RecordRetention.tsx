@@ -12,7 +12,7 @@ import { useModal } from "@/contexts/ModalContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { registerTranslations } from "@/lib/i18n";
-import { retentionShortens } from "@/app/admin/audit/AuditSettingsPanel";
+import { retentionShortens } from "@/lib/retention";
 
 registerTranslations({
     es: {
