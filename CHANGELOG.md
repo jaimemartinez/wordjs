@@ -39,6 +39,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   server panel and the motion settings come from `@/components/ui`, with labels and help tied to each field and
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
+### Security
+- **`create-wordjs` installs a release from v2.11.30 on only with a valid signature, whatever the flags.**
+  `--allow-unverified` applies only to older releases that publish no checksum; it has no effect on a release that
+  must be signed. `--zip`, with or without `--sha256`, works as before.
+
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
