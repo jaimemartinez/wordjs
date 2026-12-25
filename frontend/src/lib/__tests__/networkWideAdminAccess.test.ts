@@ -49,6 +49,15 @@ describe("network-wide admin tools", () => {
         expect(hrefs(MAIN_ONLY)).not.toContain("/admin/settings/backups");
     });
 
+    it("broken links: every site's own, for its administrators, although Site Health is the network's", () => {
+        for (const user of [SINGLE, NETWORK_ADMIN, MAIN_ONLY, OTHER_SITE]) {
+            expect(canOpenAdminPath("/admin/site-health/links", user, [])).toBe(true);
+            expect(hrefs(user)).toContain("/admin/site-health/links");
+        }
+        for (const user of [MAIN_ONLY, OTHER_SITE]) expect(canOpenAdminPath("/admin/site-health", user, [])).toBe(false);
+        expect(canOpenAdminPath("/admin/site-health/links", { role: "editor", capabilities: ["read", "edit_posts", "access_admin_panel"] }, [])).toBe(false);
+    });
+
     it("what is the site's own stays (plugins on the main site, settings, users)", () => {
         expect(canOpenAdminPath("/admin/plugins", MAIN_ONLY, [])).toBe(true);
         expect(canOpenAdminPath("/admin/settings", MAIN_ONLY, [])).toBe(true);

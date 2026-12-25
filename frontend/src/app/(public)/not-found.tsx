@@ -1,3 +1,4 @@
+import MissingPageBeacon from "@/components/public/MissingPageBeacon";
 import NotFoundState from "@/components/NotFoundState";
 import ThemeTemplate from "@/components/content/ThemeTemplate";
 import { notFoundStrings } from "@/lib/public/uiStrings";
@@ -25,6 +26,7 @@ export default async function PublicNotFound() {
     return (
         <ThemeTemplate kind="notFound">
             <NotFoundState title={strings.title} message={strings.message} backLabel={strings.back} />
+            <MissingPageBeacon />
         </ThemeTemplate>
     );
 }

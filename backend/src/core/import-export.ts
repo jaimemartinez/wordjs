@@ -100,6 +100,9 @@ async function exportSite(options: Record<string, any> = {}) {
         })));
     }
 
+    // Export redirects: an automatic one names its entry, so they travel with the entries.
+    if (includePosts && includePages) exportData.content.redirects = await require('./redirects').exportRules();
+
     // Export categories
     const categories = await Term.getCategories();
     exportData.content.categories = categories.map((c: any) => ({
@@ -186,7 +189,7 @@ async function exportSite(options: Record<string, any> = {}) {
         'terms', 'term_taxonomy', 'term_relationships',
         'options', 'links', 'notifications',
         'schema_migrations', 'api_tokens', 'agent_connections', 'audit_log', 'webhooks', 'webhook_deliveries',
-        'form_submissions', 'collab_docs', 'collab_members', 'collab_ops', 'content_outbox',
+        'form_submissions', 'collab_docs', 'collab_members', 'collab_ops', 'content_outbox', 'redirects', 'missing_pages',
         'sqlite_sequence', 'migrations' // exclusions
     ];
 
@@ -302,6 +305,7 @@ async function importSite(data: any, options: Record<string, any> = {}) {
         tags: { created: 0, skipped: 0 },
         menus: { created: 0, skipped: 0 },
         users: { created: 0, skipped: 0, updated: 0 },
+        redirects: { created: 0, skipped: 0 },
         custom_tables: { created: 0, rows: 0 },
         settings: { imported: 0, skipped: [] as string[] },
         errors: [] as string[]
@@ -528,6 +532,12 @@ async function importSite(data: any, options: Record<string, any> = {}) {
         }
     }
 
+    // Import redirects (after the entries they may name)
+    if (data.content?.redirects) {
+        try { results.redirects = await require('./redirects').importRules(data.content.redirects, [idMap.posts, idMap.pages]); }
+        catch (e) { results.errors.push(`Redirects: ${e.message}`); }
+    }
+
     // Import Custom Tables
     if (data.content?.custom_tables) {
         const { getDbAsync, createPluginTable } = require('./../config/database');
@@ -551,7 +561,7 @@ async function importSite(data: any, options: Record<string, any> = {}) {
             'terms', 'term_taxonomy', 'term_relationships',
             'options', 'links', 'notifications',
             'schema_migrations', 'api_tokens', 'agent_connections', 'audit_log', 'webhooks', 'webhook_deliveries',
-            'form_submissions', 'collab_docs', 'collab_members', 'collab_ops', 'content_outbox',
+            'form_submissions', 'collab_docs', 'collab_members', 'collab_ops', 'content_outbox', 'redirects', 'missing_pages',
             'sqlite_sequence', 'migrations'
         ];
 

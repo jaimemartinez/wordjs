@@ -7,6 +7,14 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Added
+- **Redirects: an old address keeps working.** Changing the slug or the parent of a published page or post leaves a
+  redirect to its new address, and to those of the pages below it, saved together with the change. Changing it back
+  removes the redirect. A new **Redirects** screen adds, edits, imports and exports (CSV) redirects, permanent or
+  temporary, for one address or everything below it. An existing page always wins over a redirect; loops, addresses of
+  the panel, the API, sign-in, plugins and files, and targets that are not a path of the site or an http(s) address are
+  refused. Migration `0027_create_redirects`; API `/api/v1/redirects`.
+- **Missing pages: the addresses visitors asked for that do not exist**, with a button that turns one into a redirect.
+  Only the path and a count are kept, never the query string or anything about the visitor, in a list of at most 1000.
 - **conference-manager 2.36.78: search and filter the lodging.** «Hospedaje» finds a hotel by name, a room by number
   and an attendee by name, and filters by location. «Acomodación» finds attendees already placed, and picking a
   location hides the hotels without its rooms, with «Solo con personas de esta localidad». «Revisión del hospedaje por
@@ -36,8 +44,15 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the campaigns (`utm_source`, `utm_campaign`), and a CSV download. Administrators only, each site of a network its
   own, days in the site's time zone. It reads what WordJS already counted: no cookie, no outside service, nothing new
   stored about a visitor. API: `GET /analytics/report`.
+- **Broken links: a check of the links and images in published pages (Admin → Broken links).** It lists the
+  addresses that do not work and those that could not be verified, with the pages that hold them; an address can be
+  ignored. Addresses of the site are checked without requests; those of other sites get at most one request per
+  second each, can be left out, and never include private network addresses. Checks run in the background, on demand
+  or weekly (off by default), and a notice appears when new broken links do. API: `/api/v1/seo/links`.
 
 ### Changed
+- A browser asks again for a page's permanent redirect instead of keeping it for good, so an address that comes back
+  into use is reachable at once.
 - **conference-manager 2.36.78: families stay together, and children go with their family or their location.**
   «Grupo familiar» texts that differ only in accents, case, spacing or a lead-in («familia», «grupo familiar de»…), or
   that name another person's full name, are one family within a location. A «Requiere acompañante» child goes with an

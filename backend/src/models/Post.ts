@@ -1908,6 +1908,18 @@ class Post {
             }
         }
 
+        // The old address keeps working: a public entry whose slug or parent changed leaves a redirect behind,
+        // committed with the change itself (core/redirects).
+        if (data.slug !== undefined || data.parent !== undefined) {
+            const moved = await dbAsync.get('SELECT id, post_name, post_type, post_status, post_parent FROM posts WHERE id = ?', [id]);
+            if (moved) {
+                await require('../core/redirects').recordAddressChange({
+                    id: Number(id), post_name: String(post.postName || ''), post_type: post.postType,
+                    post_status: post.postStatus, post_parent: Number(post.postParent) || 0,
+                }, moved);
+            }
+        }
+
         // (Re)arm or cancel the flip event now that the row reflects the target state.
         if (scheduledWhenMs !== null) {
             await scheduledPublish.scheduleFuturePublish(id, scheduledWhenMs);
@@ -2141,6 +2153,7 @@ class Post {
 
                 // Delete post
                 const res = await q.run('DELETE FROM posts WHERE id = ?', [id]);
+                await require('../core/redirects').forgetEntry(Number(id));
 
                 // Recount AFTER the rows are gone, inside the same transaction, so no reader ever
                 // sees the post deleted while its terms still claim it.

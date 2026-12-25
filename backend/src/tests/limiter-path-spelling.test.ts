@@ -61,6 +61,8 @@ describe('per-route limiters cannot be stepped around with a doubled slash', () 
             message: 'Too many file uploads, please try again later.' },
         { name: 'formsSubmitLimiter POST /forms/submit', method: 'post', sub: '/forms/submit', budget: 10,
             message: 'Too many form submissions, please try again later.' },
+        { name: 'missingPagesLimiter POST /redirects/missing', method: 'post', sub: '/redirects/missing', budget: 30,
+            message: 'Too many reports, please try again later.' },
         { name: 'setupLimiter /setup', method: 'get', sub: '/setup/rate-probe', budget: 20,
             message: 'Too many setup attempts, please try again later.' },
         { name: 'mcpLimiter /mcp', method: 'get', sub: '/mcp/rate-probe', budget: 240,

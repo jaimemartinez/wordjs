@@ -208,7 +208,7 @@ Two rules in `backend/src/core/query-params.ts` decide what a malformed paramete
 - **Content**: `/posts`, `/pages` (alias for `?type=page`), `/media`, `/categories`, `/tags`, `/comments`.
 - **Users**: `/users`, `/roles` (see §6.11) - Role-Based Access Control.
 - **Index**: `GET /api/v1/` — public, `{ name, description, version, routes }`, a map of the main route areas to their mounted paths (`version` is the API's, not the release's).
-- **System**: `/settings`, `/site-address` (§6.22), `/media-storage` (§6.26), `/network` (multisite, §6.25), `/notices`, `/plugins`, `/marketplace` (plugin **and theme** catalogs — see §6.3.1), `/themes`, `/menus` (§6.12), `/fonts` (§6.15), `/health` (§6.17), `/seo` (§6.16), `/hooks` (§6.18), `/notifications` (§6.19), `/webhooks` (outgoing HMAC-signed webhooks — see §6.10), `/system/certs` (§6.5), `/system/server`, `/system/redis`, `/system/cluster` and `/system/update` (§6.27), `/account-mail` and `/email-templates` (§6.28).
+- **System**: `/settings`, `/site-address` (§6.22), `/media-storage` (§6.26), `/network` (multisite, §6.25), `/notices`, `/plugins`, `/marketplace` (plugin **and theme** catalogs — see §6.3.1), `/themes`, `/menus` (§6.12), `/fonts` (§6.15), `/health` (§6.17), `/seo` (§6.16), `/redirects` (§6.29), `/hooks` (§6.18), `/notifications` (§6.19), `/webhooks` (outgoing HMAC-signed webhooks — see §6.10), `/system/certs` (§6.5), `/system/server`, `/system/redis`, `/system/cluster` and `/system/update` (§6.27), `/account-mail` and `/email-templates` (§6.28).
 - **Observability**: `/metrics` (Prometheus, root-path, scrape-token-gated — see §6.8), `/analytics` (see §6.4).
 - **Extensions**: `/widgets` (§6.13), `/types` (Post Types, §6.14), `/taxonomies` (registered taxonomies — `GET /taxonomies` and `GET /taxonomies/:name` are public; `POST /taxonomies` and `DELETE /taxonomies/:name` are admin-only), `/revisions`.
 - **Site & editor**: `/chrome` (site-level chrome compositions — `PUT`/`DELETE /chrome/:part` where `part` is `header`, `footer` or `announcement`, admin-only; anything else answers `400`; reads travel through the public `/settings` payload. `GET /chrome/:part/legacy`, `header` or `footer` only, answers `{ part, data }`: the built-in chrome converted to a composition, what the editor opens when neither the site nor the theme has one. `POST /chrome/migrate-legacy` turns the legacy footer settings into the footer composition and answers `{ footer, header }`, each `migrated`, `site-composition`, `theme-composition` or `nothing-to-migrate`), `/forms` and `/presence` (§6.20), `/editor` (`GET /editor/fields?type=<post type>`, `edit_posts`: `{ fields }`, the post editor fields active plugins declare through the `post_editor_fields` filter) and `/content-access` (`GET /content-access/levels`, `edit_posts`: `{ metaKey, levels }`, the access levels a provider plugin offers through `content_access_levels`).
@@ -745,6 +745,14 @@ Base path: `/api/v1/seo` (`backend/src/routes/seo.ts`). The three public documen
 | `GET`  | `/category/:slug/feed.xml`, `/tag/:slug/feed.xml`, `/author/:slug/feed.xml` | No | RSS feed of one category's / tag's / author's published posts |
 | `GET`  | `/comments/feed.xml` | No       | RSS feed of the latest approved comments               |
 | `GET`  | `/meta/:postId`  | `edit_posts` | The SEO meta an editor sees for one post. The post must also be one the caller may read exactly as `GET /posts/:id` decides (its type's read policy; for an attachment, the entry it hangs off) — otherwise the 404 of a missing post — and the excerpt-derived description is withheld from a caller who may read a password-protected entry but does not manage it |
+| `GET`  | `/links`         | Administrator | The last check of links and images: `settings` (`external`, `weekly`, `nextRun`), `scan` (the check waiting or running, or `null`), `report` (times and counts, or `null`), `totals` per filter, and one page of `items`. Query: `filter` (`broken`, the default, `unverified` or `ignored`), `page`, `per_page` (20, at most 50) |
+| `POST` | `/links/scan`    | Administrator | Ask for a check; the scheduler starts it within a minute. `202 { started }`, `started: false` when one was already waiting or running |
+| `POST` | `/links/ignore`  | Administrator | `{ address, ignored }`: hide an address of the report, or show it again. `404` for an address the report does not have, `409` with 500 already ignored |
+| `PUT`  | `/links/schedule` | Administrator | `{ weekly?, external? }`: the weekly check, and whether other sites are contacted |
+
+The `/links` routes belong to each site of a network and always answer `Cache-Control: no-store`. An item's `state` is
+`broken` (404, 410, an unknown host, or something this site does not have or has not published) or `unverified` (no
+certain answer), with a `reason` and, for an HTTP answer, its `status`.
 
 ### 6.17 Health Probes ❤️
 Two different things share the word "health". The **root** probes are for orchestrators and the gateway; the `/api/v1/health` pair is the app-level report.
@@ -927,6 +935,27 @@ Base paths `/api/v1/account-mail` (`backend/src/routes/account-mail.ts`) and `/a
 | `POST` | `/email-templates/:id/reset` | `{ lang?, currentPassword? }` | Back to the built-in text, for one language or all |
 | `POST` | `/email-templates/:id/preview` | `{ lang, …draft, layout? }` | Render the draft with sample data; saves nothing |
 | `POST` | `/email-templates/:id/test` | `{ lang, …draft }` | Send it to your own address: `{ sent, queued, to }`. `409 email_no_address` when your account has none |
+
+### 6.29 Redirects and missing pages ↪️
+Old addresses that lead to new ones, and the addresses visitors asked for that do not exist (`routes/redirects.ts`, `core/redirects.ts`; screen: [Redirects](./admin-guide/redirects.md)). Every site has its own. Everything needs `manage_options` except the two public routes, and every change is audited.
+
+| Method | Path | |
+| :--- | :--- | :--- |
+| `GET` | `/redirects/resolve?path=` | **Public.** `{ target, status }`, both `null` when the address is not redirected. The public site asks it before a 404. |
+| `POST` | `/redirects/missing` | **Public**, 30 a minute per address. `{ path }`: the 404 page's report. Always `204`, counted or not. |
+| `GET` | `/redirects` | `page`, `per_page` (max 100), `search`, `origin` (`manual`, `auto`, `import`) → `{ items, total, page, perPage }` |
+| `POST` | `/redirects` | `{ source, target, status?, match? }`. `status` is `301` (default) or `302`, `match` is `exact` (default) or `prefix`. |
+| `PUT` | `/redirects/:id` | Any of those, and `enabled`. A new target makes an automatic redirect a manual one. |
+| `DELETE` | `/redirects/:id` | |
+| `POST` | `/redirects/import` | `{ csv, dryRun? }` → `{ total, accepted, refusedCount, refused, sample }`. Up to 5000 rows. |
+| `GET` | `/redirects/export` | The same CSV: `source,target,status,match` |
+| `GET` | `/redirects/missing` | `page`, `per_page` → `{ items: [{ id, path, hits, firstSeen, lastSeen }], total, page, perPage }` |
+| `DELETE` | `/redirects/missing`, `/redirects/missing/:id` | Empty the list, or remove one address |
+
+- **A page always wins**: `resolve` answers `null` for an address a page serves, and `inactive: "live"` marks such a rule in the list. `inactive: "target"` marks an automatic rule whose entry is not public.
+- **Refusals** are `400` with a code: `redirect_source_invalid`, `redirect_source_query`, `redirect_source_home`, `redirect_source_protected`, `redirect_source_file`, `redirect_target_invalid`, `redirect_loop`, `redirect_chain`, `redirect_status_invalid`, `redirect_match_invalid`, `redirect_limit`; a second rule for an address is `409 redirect_duplicate`. A refused CSV row carries the same codes.
+- **Automatic rules** (`origin: "auto"`, `postId`) are written by `Post.update` in the transaction that changes the slug or parent. They store the entry, not its address, so `target` is always the current one.
+- The public page answers `308` or `307`, cached like the page itself; a change purges the `redirects` tag.
 
 ---
 

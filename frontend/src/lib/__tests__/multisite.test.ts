@@ -37,7 +37,9 @@ describe("proxy: another site of the network", () => {
     const site = { "x-wordjs-site-host": "two.example.org" };
 
     it("routes that site's public pages and documents to its tree", () => {
-        for (const p of ["/", "/hello", "/category/news/2", "/feed.xml", "/sitemap/posts-1.xml", "/tag/x/feed.xml"]) {
+        for (const p of ["/", "/hello", "/category/news/2", "/feed.xml", "/sitemap/posts-1.xml", "/tag/x/feed.xml",
+            // An old site's pages: they may have a redirect, and that is this site's to say.
+            "/about.html", "/blog/index.php", "/Default.ASPX"]) {
             expect(outcome(proxy(req(p, site))), p).toBe("site:two.example.org");
         }
     });

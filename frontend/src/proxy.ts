@@ -43,6 +43,8 @@ const SITE_HOST = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z
 const NOT_PUBLIC_PAGES = /^\/(?:api|_next|admin|login|register|reset-password|verify-email|install|migration|portal|health|public|uploads|themes|plugins|fonts)(?:\/|$)/;
 /** The sign-in screens the site tree has a copy of (wjs-site/[siteHost]/login, …): exactly these paths. */
 const SIGN_IN_PAGES = /^\/(?:login(?:\/handoff)?|register|reset-password|verify-email)\/?$/;
+/** An address of a site's old software (`/about.html`, `/index.php`): not a file, it may have a redirect. */
+const OLD_PAGE = /\.(?:html?|xhtml|shtml|php|aspx?|jsp|cfm|cgi)$/i;
 const PUBLIC_DOCUMENTS = /(?:^|\/)(?:feed\.xml|feed\.atom|feed\.json|robots\.txt|sitemap\.xml)$|^\/sitemap\/[^/]+$/;
 
 /** Whether another site's request for `pathname` is answered by its `wjs-site` tree. */
@@ -50,7 +52,7 @@ function isSitePage(pathname: string): boolean {
     if (SIGN_IN_PAGES.test(pathname)) return true;
     if (NOT_PUBLIC_PAGES.test(pathname)) return false;
     const last = pathname.slice(pathname.lastIndexOf("/") + 1);
-    return !last.includes(".") || PUBLIC_DOCUMENTS.test(pathname);
+    return !last.includes(".") || OLD_PAGE.test(last) || PUBLIC_DOCUMENTS.test(pathname);
 }
 
 /**

@@ -588,6 +588,21 @@ describe('in-process state (I4, I7)', () => {
         assert.deepStrictEqual(main, { tags: ['posts'], paths: ['/'] });
     });
 
+    test('redirects and missing pages are each site\'s own', async () => {
+        const target = async (host: string, p: string) => (await direct('get', `${API}/redirects/resolve?path=${p}`, host)).body.target;
+        const made = await bearer('post', `${API}/redirects`, TWO, tokens.two).send({ source: '/only-two', target: 'https://shop.example/' });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        assert.strictEqual(await target(TWO, '/only-two'), 'https://shop.example/');
+        assert.strictEqual(await target(THREE, '/only-two'), null);
+        assert.strictEqual(await target('main.example.com', '/only-two'), null);
+
+        assert.strictEqual((await direct('post', `${API}/redirects/missing`, TWO).send({ path: '/lost-on-two' })).status, 204);
+        const listed = async (host: string, token: string) =>
+            (await bearer('get', `${API}/redirects/missing`, host, token)).body.items.map((m: any) => m.path);
+        assert.deepStrictEqual(await listed(TWO, tokens.two), ['/lost-on-two']);
+        assert.deepStrictEqual(await listed(THREE, tokens.three), []);
+    });
+
     test('work with no site context fails instead of landing on the main site', async () => {
         assert.throws(() => siteContext.currentSiteId(), (e: any) => e.code === 'site_context_missing');
         await assert.rejects(async () => database.dbAsync.get('SELECT 1 AS x'), (e: any) => e.code === 'site_context_missing');

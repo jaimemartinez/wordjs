@@ -14,6 +14,8 @@ const {
 const { installClientAbortGuard } = require('./client-abort.js');
 // The configured media/CDN origin joins img-src/media-src at response time (the build cannot know it).
 const { installMediaCsp } = require('./media-csp.js');
+// A page's permanent redirect is asked for again, not remembered by the browser for good.
+const { installRedirectCaching } = require('./redirect-caching.js');
 const { frontendListenHost } = require('./local-gateway.js');
 
 const dev = process.env.NODE_ENV !== 'production';
@@ -157,6 +159,7 @@ app.prepare().then(() => {
             // mTLS: every cluster-CA certificate gets in; only the gateway's identity (CN gateway-internal)
             // keeps the forwarding headers it stated — see isGatewayPeer.
             installMediaCsp(res);
+            installRedirectCaching(res);
             dispatchGateway(req, res, parsedUrl);
         });
         // A browser that cancels a request must not end the process (client-abort.js).
@@ -173,6 +176,7 @@ app.prepare().then(() => {
             const parsedUrl = parse(req.url, true);
             // HTTP fallback: no mTLS hop in front, so a client can reach this directly — pin the headers.
             installMediaCsp(res);
+            installRedirectCaching(res);
             dispatchFrontDoor(req, res, parsedUrl);
         });
         installClientAbortGuard(server);
