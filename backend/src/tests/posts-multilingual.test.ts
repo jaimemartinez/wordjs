@@ -124,6 +124,9 @@ test('getTranslations returns other-language siblings, PUBLISHED-only by default
         all.map((t: any) => t.language).sort(), ['es', 'fr'],
         'management view includes the unpublished sibling'
     );
+    // The panel lists them by name; the public payload keeps the fields it had.
+    assert.deepStrictEqual(all.map((t: any) => t.title).sort(), ['Casa', 'Maison'], 'management view names each entry');
+    assert.ok(pub.every((t: any) => !('title' in t)), 'the public list does not grow a title');
 
     // A lone post has no siblings.
     const lonely = await makePost('Solo', 'en');

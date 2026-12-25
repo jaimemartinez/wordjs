@@ -82,6 +82,37 @@ Creating tags here is for administrators and editors (anyone who can manage cate
 contributors can only choose existing tags. A new tag is created as soon as you add it, even if you do not save
 the post.
 
+## Languages and translations
+
+The **Language and translations** («Idioma y traducciones») control of the editor, for posts and pages, ties the
+versions of one entry in several languages together. A site in one language can ignore it: leave the language at
+**No language** («Sin idioma»). What you do here is saved at once and does not touch the page's own unsaved
+changes. A new entry has to be saved once first.
+
+1. Choose the entry's **Language** («Idioma») and press **Save language** («Guardar el idioma»). For a language
+   that is not in the list, choose **Other…** («Otro…») and type its code, such as `ca` or `pt-BR`.
+2. Under **Create a translation** («Crear una traducción»), choose the new language and press **Create draft**
+   («Crear borrador»). The draft is a copy of the last saved version with its blocks, categories, tags and SEO
+   fields; its address is made for it. Open it from the list, translate it, change its slug if you like, and publish it.
+3. If the translation already exists, search for it under **Link an existing entry** («Vincular una entrada
+   existente») and press **Link** («Vincular»). An entry with no language asks which one it is in.
+
+The list shows every linked translation you may read, with its language, status and a link that opens it in a new
+tab. Each language can be there once; linking two entries that each have translations joins both sets. **Unlink this
+entry** («Desvincular esta entrada») takes this one out of the set; nothing is deleted. If a draft is created but
+cannot be linked, it is kept, and **Try again** («Reintentar») links it.
+
+Changing the language or the links needs permission to edit the entry (both entries, to link them). Contributors
+can translate their own drafts; once an entry is published they see its translations but cannot change them.
+
+On the public site, published translations point to each other for search engines, and the header's
+[language switcher](../tutorials/17-design-your-header-and-footer.md) offers them; a change can take up to a minute
+to show. The page of an entry in another language than the site's is marked with its own language and direction,
+for screen readers and right-to-left text. In the lists of posts and pages, a small label such as **EN** marks
+entries that have translations or are not in the site's language.
+
+Menus, the home page and the addresses are not split by language.
+
 ## Categories
 
 **Categories** («Categorías») in the sidebar, for administrators and editors.

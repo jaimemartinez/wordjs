@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { postsApi, Post } from "@/lib/api";
+import { postsApi, settingsApi, Post } from "@/lib/api";
 import { previewHref } from "@/lib/previewHref";
 import { buildDuplicatePayload } from "@/lib/duplicateContent";
 import { parseServerDate } from "@/lib/serverDate";
@@ -26,6 +26,8 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useModal } from "@/contexts/ModalContext";
 import { Button, DataTable, EmptyState, Pagination, StatusBadge, Input, UnstyledButton } from "@/components/ui";
 import { avatarInitial } from "@/lib/avatarInitial";
+import { resolveDocumentLanguage } from "@/lib/documentLanguage";
+import { languageName, rowLanguage } from "@/lib/translations";
 import type { DataTableAction, DataTableColumn } from "@/components/ui";
 
 const PER_PAGE = 20;
@@ -63,6 +65,19 @@ export function statusBadgeView(status: string, t: (k: string) => string): { sta
     return { status, label: status };
 }
 
+/** The small language tag next to a row's address: its code, with the language's name for screen readers. */
+export function RowLanguageLabel({ tag }: { tag: string | null }) {
+    const { t, language } = useI18n();
+    if (!tag) return null;
+    const name = languageName(tag, language);
+    return (
+        <span title={name} className="ml-2 inline-block rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold not-italic tracking-wide text-gray-600 no-underline">
+            <span aria-hidden="true">{tag.toUpperCase()}</span>
+            <span className="sr-only">{t("translations.own")}: {name}</span>
+        </span>
+    );
+}
+
 export default function ContentTable({ type, basePath, emptyIcon, emptyTitle, newLabel }: ContentTableProps) {
     const { t } = useI18n();
     const { alert, confirm } = useModal();
@@ -76,6 +91,14 @@ export default function ContentTable({ type, basePath, emptyIcon, emptyTitle, ne
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [selected, setSelected] = useState<Set<number>>(new Set());
+    // The site's language, asked for only once a row carries one: a site that never set a language on an entry
+    // makes no extra request and shows no label.
+    const [siteLanguage, setSiteLanguage] = useState<string | null>(null);
+    const anyLanguage = items.some((item) => !!item.language);
+    useEffect(() => {
+        if (!anyLanguage || siteLanguage) return;
+        settingsApi.get().then((settings) => setSiteLanguage(resolveDocumentLanguage(settings).lang)).catch(() => { });
+    }, [anyLanguage, siteLanguage]);
     const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Debounce the search box → the `search` value that actually queries.
@@ -175,6 +198,7 @@ export default function ContentTable({ type, basePath, emptyIcon, emptyTitle, ne
                     </span>
                     <span className="block text-[11px] font-bold text-gray-400 tracking-wide break-all">
                         /{post.slug || post.id}
+                        <RowLanguageLabel tag={rowLanguage(post, siteLanguage)} />
                     </span>
                 </div>
             ) : (
@@ -184,6 +208,7 @@ export default function ContentTable({ type, basePath, emptyIcon, emptyTitle, ne
                     </span>
                     <span className="block text-[11px] font-bold text-gray-400 tracking-wide break-words">
                         /{post.slug || post.id}
+                        <RowLanguageLabel tag={rowLanguage(post, siteLanguage)} />
                     </span>
                 </Link>
             ),

@@ -6,6 +6,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **Languages and translations in the panel.** The post and page editors have a «Language and translations» control:
+  set an entry's language, create a translation as a linked draft with the same blocks, link one that already exists,
+  or unlink. The post and page lists label entries that have translations or are not in the site's language, and the
+  public page of such an entry carries its own `lang` and `dir`. Entries with no language, and sites in one language,
+  keep the same pages and addresses. `GET /posts/:id/translations` also answers `canEdit` and each translation's `title`.
+
 ### Changed
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows

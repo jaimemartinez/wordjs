@@ -2426,6 +2426,9 @@ router.put('/:id/language', authenticate, asyncHandler(async (req: Authenticated
  *                 group:
  *                   type: string
  *                   nullable: true
+ *                 canEdit:
+ *                   type: boolean
+ *                   description: Whether this caller may change the post's language and translation links
  *                 translations:
  *                   type: array
  *                   items:
@@ -2440,6 +2443,8 @@ router.put('/:id/language', authenticate, asyncHandler(async (req: Authenticated
  *                       type:
  *                         type: string
  *                       status:
+ *                         type: string
+ *                       title:
  *                         type: string
  *       404:
  *         description: No such post, a malformed id, an internal post type, or a post this caller may not read (rest_post_invalid_id)
@@ -2457,7 +2462,13 @@ router.get('/:id/translations', optionalAuth, asyncHandler(async (req: MaybeAuth
     }
     const candidates = await Post.getTranslations(postId, undefined, { includeUnpublished: true });
     const translations = await visibleTranslationRefs(candidates, req.user);
-    res.json({ language: post.postLanguage || null, group: post.translationGroup || null, translations });
+    res.json({
+        language: post.postLanguage || null,
+        group: post.translationGroup || null,
+        // The same gate the three write routes below ask, so a screen can say so before the first refusal.
+        canEdit: canEditPostRecord(req.user, post),
+        translations,
+    });
 }));
 
 /**
@@ -2510,6 +2521,8 @@ router.get('/:id/translations', optionalAuth, asyncHandler(async (req: MaybeAuth
  *                       type:
  *                         type: string
  *                       status:
+ *                         type: string
+ *                       title:
  *                         type: string
  *       400:
  *         description: translationId is missing, not a positive integer, or equal to the id in the path (rest_invalid_param), or the two posts could not be linked (rest_link_failed)

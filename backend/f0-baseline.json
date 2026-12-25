@@ -11,7 +11,7 @@
       "paths": 292,
       "operations": 364,
       "coverage": 0.9864,
-      "semanticSha256": "999250c780bdb794e2bb825f00a9c4230bf1d26473a7c7c05f9dc1ebd58d4342"
+      "semanticSha256": "347c74a8554dd6aa989ba699a3c69bf7ddeed9a24ba83fbda405dcd8eb847061"
     },
     "typingDebt": {
       "requestAny": {
@@ -52,7 +52,7 @@
     },
     "verificationSurface": {
       "backendTestFiles": 489,
-      "frontendTestFiles": 378,
+      "frontendTestFiles": 379,
       "sandboxWorkflowSemanticSha256": "22de858abf3c0408aa7db1936414781014f1dfb409e5dd310d4eed02881d4119",
       "performanceBudgetsSha256": "5a608e783d98267030d14c9ce70edb7cc9f5354cbf006c31353648425d7a7556"
     }
