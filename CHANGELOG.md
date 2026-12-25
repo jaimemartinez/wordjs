@@ -56,6 +56,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- The plugin build also refuses a plugin that uses the map component or the QR module (`components/map/MapView`,
+  `lib/qr`) without declaring WordJS 2.11.23 or later, the release that first has them.
 - `npm run pack:plugin` names the real upload limit (50 MB) when a package is too large; it said 10 MB.
 - `npm run pack:plugin` packs a plugin that declares the raw capabilities it uses (file access, network). It checked
   them against permissions already granted, which a plugin not installed yet never has; it now checks the

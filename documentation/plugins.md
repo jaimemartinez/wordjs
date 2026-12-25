@@ -118,7 +118,7 @@ added in Step 2 must point at exactly that path (§10.1). `id`, when present, mu
 > a build of the plugin for this WordJS can. A malformed range is refused at upload. **Older WordJS releases ignore the field**, so it protects sites
 > from this release on. `npm run build:marketplace` (`build-plugin.js`) refuses a plugin that imports a host
 > module newer than the version it declares — the table is `HOST_MODULE_SINCE` in
-> `backend/scripts/build-plugin.js` (`components/ui/DatePicker` → 2.10.0); add every host module you expose
+> `backend/scripts/build-plugin.js` (`components/ui/DatePicker` → 2.10.0, `components/map/MapView` and `lib/qr` → 2.11.23); add every host module you expose
 > to it with the release that first ships it. When you raise `requires.wordjs`, bump the plugin's version.
 
 ### Bundled Plugins (Advanced)
