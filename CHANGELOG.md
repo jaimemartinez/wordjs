@@ -45,6 +45,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   must be signed. `--zip`, with or without `--sha256`, works as before.
 - **The release run stops before publishing when the release cannot be signed.** The signing key must be present and
   be one `create-wordjs` embeds. A fork without the key still builds its own bundle, unsigned, with a warning.
+- **The live hook inspector re-checks its viewer while it is open.** Signing out, or losing the administrator role,
+  ends the stream at once on every node, and the screen shows it as disconnected.
 
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.

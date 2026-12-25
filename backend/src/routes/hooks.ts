@@ -4,7 +4,8 @@ const log = require('../core/module-logger').moduleLogger('routes/hooks');
 const router = express.Router();
 const { hooks } = require('../core/hooks');
 const { isAdmin } = require('../middleware/permissions');
-const { authenticate, sessionOnly } = require('../middleware/auth');
+const { authenticate, sessionOnly, streamRevalidator } = require('../middleware/auth');
+const { guardStream } = require('../core/stream-reauth');
 const { offStack } = require('../middleware/errorHandler');
 
 /**
@@ -37,11 +38,27 @@ let openHookStreams = 0;
 const hookStreamsByUser = new Map<number, number>();
 
 /**
+ * Would the caller who opened this stream still be let in? The credential's own checks
+ * (streamRevalidator), then this route's: an administrator, and on the main site of a network a network
+ * administrator (the guard mounted on /hooks in routes/index.ts).
+ */
+function inspectorRevalidator(req: Request, userId: number): () => Promise<boolean> {
+    const credential = streamRevalidator(req);
+    return async () => {
+        if (!(await credential())) return false;
+        const user = await require('../models/User').findById(userId);
+        if (!user || user.getRole() !== 'administrator') return false;
+        if (!require('../core/multisite-guards').onNetworkMainSite()) return true;
+        return require('../core/network-auth').isNetworkAdminRequest({ user });
+    };
+}
+
+/**
  * @swagger
  * /hooks/stream:
  *   get:
  *     summary: Stream live hook events (SSE)
- *     description: An administrator's interactive session only (an API token is refused with rest_token_management_forbidden). At most 3 open streams per user and 20 per process; beyond that the answer is 429 rest_hook_stream_limit.
+ *     description: An administrator's interactive session only (an API token is refused with rest_token_management_forbidden). At most 3 open streams per user and 20 per process; beyond that the answer is 429 rest_hook_stream_limit. The caller is re-checked while the stream is open; when it would no longer be let in (signed out, no longer an administrator) an `error` event is sent and the stream ends.
  *     tags: [System]
  *     security:
  *       - bearerAuth: []
@@ -109,10 +126,15 @@ router.get('/stream', authenticate, isAdmin, sessionOnly, (req: Request, res: Re
         const left = (hookStreamsByUser.get(userId) || 1) - 1;
         if (left > 0) hookStreamsByUser.set(userId, left); else hookStreamsByUser.delete(userId);
         clearInterval(keepAlive);
+        stopGuard();
         hooks.monitor.off('hook:call', onHookCall);
         hooks.disableMonitoring();
         res.end();
     };
+    const stopGuard = guardStream(userId, inspectorRevalidator(req, userId), () => {
+        try { res.write(`event: error\ndata: ${JSON.stringify({ error: 'unauthorized' })}\n\n`); } catch { /* closing anyway */ }
+        cleanup();
+    });
     req.on('close', cleanup);
     res.on('close', cleanup);
 });

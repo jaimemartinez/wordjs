@@ -7,7 +7,8 @@
  *    keep its slot; an anonymous caller is its address, whatever cookie it sends.
  *  · Opening a stream is charged to the API limiter for the reads it makes (the entries named in `ids:`,
  *    the events replayed), not for the live events after; an anonymous resume replays a bounded number.
- *  · The hook inspector stream is an administrator's interactive session only, capped per user.
+ *  · The hook inspector stream is an administrator's interactive session only, capped per user, and ends
+ *    when that session is signed out or its account stops being an administrator.
  *  · /health answers from a cached probe with a deadline: its database check runs once per TTL, whatever
  *    the request rate, and a database that never answers is reported, not waited on.
  *
@@ -280,6 +281,32 @@ describe('the hook inspector stream', () => {
         assert.strictEqual(viaToken.status, 403);
         assert.strictEqual(viaToken.body.code, 'rest_token_management_forbidden');
         assert.strictEqual(hooksRoute.openHookStreamCount(), 0);
+    });
+
+    test('the stream ends when its session is signed out, and only that one', async () => {
+        const token = generateToken(U.admin);
+        const other = await open(`${API}/hooks/stream`, bearer('admin'));
+        const s = await open(`${API}/hooks/stream`, { Authorization: `Bearer ${token}` });
+        assert.strictEqual(s.status, 200);
+        await require('../core/session-revocation').revokeSession(U.admin.id, require('jsonwebtoken').decode(token));
+        const closed = await Promise.race([s.ended.then(() => true), settle(3000).then(() => false)]);
+        s.close();
+        assert.ok(closed, 'a signed-out session must not keep receiving hook calls');
+        assert.match(s.body(), /event: error\ndata: \{"error":"unauthorized"\}/);
+        assert.strictEqual(hooksRoute.openHookStreamCount(), 1, 'the other session keeps its stream');
+        other.close();
+        await waitFor(() => hooksRoute.openHookStreamCount() === 0);
+    });
+
+    test('the stream ends when its user stops being an administrator', async () => {
+        const second = await User.create({ username: 'admin2', email: 'admin2@example.com', password: 'Correct-Horse-9-Battery', role: 'administrator' });
+        const s = await open(`${API}/hooks/stream`, { Authorization: `Bearer ${generateToken(second)}` });
+        assert.strictEqual(s.status, 200);
+        await User.update(second.id, { role: 'author' });
+        const closed = await Promise.race([s.ended.then(() => true), settle(3000).then(() => false)]);
+        s.close();
+        assert.ok(closed, 'a demoted account must not keep receiving hook calls');
+        await waitFor(() => hooksRoute.openHookStreamCount() === 0);
     });
 });
 
