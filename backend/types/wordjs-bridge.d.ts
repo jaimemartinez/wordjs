@@ -155,6 +155,8 @@ export interface WordJSRouteOptions {
      * `req.rawBody`; in exchange it never sees an identity — `user` is null, no cookies are forwarded and
      * it cannot be combined with `auth`/`admin`/`multipart`. Verify the sender's signature with
      * `wordjs.crypto.hmac` + `wordjs.crypto.timingSafeEqual`, and reject anything that does not verify.
+     * The path must be fixed: one with a `:param` or a `*` is refused at registration (the log says so),
+     * so take an id from the body or the query string.
      */
     webhook?: boolean;
 }

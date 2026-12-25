@@ -7,6 +7,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- A plugin webhook route (`{ webhook: true }`) with a parameter or a wildcard in its path is refused when it is
+  registered, and the log says what to do: use a fixed path and take the id from the body or the query string. It was
+  mounted before but never recognised as a webhook, so its sender got 403.
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows
   the default time that applies, marked «Por defecto», and a chosen time can go back to it. Stored times do not change.

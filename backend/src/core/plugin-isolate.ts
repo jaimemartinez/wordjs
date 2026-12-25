@@ -3319,6 +3319,10 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
                     log.warn({ slug: logSafe(slug) }, `[Isolate ${logSafe(slug)}] rejected webhook route '${logSafe(routePath.slice(0, 80))}': a webhook is a plain POST with no auth/admin/multipart.`);
                     return;
                 }
+                if (isWebhook && !require('./plugin-webhooks').isFixedWebhookPath(routePath)) {
+                    log.warn({ slug: logSafe(slug) }, `[Isolate ${logSafe(slug)}] rejected webhook route '${logSafe(routePath.slice(0, 80))}': a webhook path must be fixed, with no ':param' or '*'. Register a fixed path (for example '/hook/ack') and send the id in the body or the query string.`);
+                    return;
+                }
                 // Multisite: every site's worker of this plugin mounts the same path. Each mount answers only
                 // its own site's requests and passes the others on ('route' skips this mount's handlers, auth
                 // included), so a request reaches the worker of the site it was addressed to — or, when the
