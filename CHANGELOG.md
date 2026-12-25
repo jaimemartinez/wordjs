@@ -53,6 +53,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - **Moving the site to another database, and deleting an old database file, ask for your password** and, with two-factor
   on, a current code, like restoring a backup. The Database migration screen asks for them.
 - The profile picture upload limits the text fields sent with the image, in number and size, like the other uploads.
+- Multisite: the frontend's internal per-site paths (`/wjs-site/…`) answer 404 on every site's address, as they already
+  did on the main one.
 
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
