@@ -26,15 +26,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - **conference-manager 2.36.78: «Menores sin familia enlazada».** A list in «Asignación» and in the coordinator's
   portal with the children a «Requiere acompañante» rule covers who are linked to no adult of their family, so their
   «Grupo familiar» can be completed.
-
-### Added
 - **Languages and translations in the panel.** The post and page editors have a «Language and translations» control:
   set an entry's language, create a translation as a linked draft with the same blocks, link one that already exists,
   or unlink. The post and page lists label entries that have translations or are not in the site's language, and the
   public page of such an entry carries its own `lang` and `dir`. Entries with no language, and sites in one language,
   keep the same pages and addresses. `GET /posts/:id/translations` also answers `canEdit` and each translation's `title`.
-
-### Added
 - **Traffic report in the panel** (Dashboard → Open the traffic report): page views and daily visitors of the last 7,
   30 or 90 days with the change from the period before, a chart by day that is also a table, the most viewed pages,
   the campaigns (`utm_source`, `utm_campaign`), and a CSV download. Administrators only, each site of a network its
