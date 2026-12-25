@@ -55,6 +55,12 @@ When you change your **Email** or your **Recovery Email**, a **Current Password*
 appears: type your password to confirm. Changing only your display name never asks for it. A wrong password
 says **Current password is incorrect.** («La contraseña actual no es correcta.»)
 
+When the site can send [account email](settings.md#account-email), a new **Email** does not apply at once: **We
+sent a link to … The change applies when you follow it.** The link goes to the new address and works for 24 hours.
+Until you follow it the current address stays in use (it gets a message saying a change was asked for), and the
+page shows the pending change with **Cancel the change** («Cancelar el cambio»). Where the site cannot send
+account email, the change applies when you save. The recovery email always changes when you save.
+
 Things that can stop an email change:
 
 - **This email address cannot be used.** («Esta dirección de correo no se puede usar.»): another account uses it,

@@ -31,12 +31,12 @@ administrators, the main site on a network; read-only):
 
 | Group | Checks |
 |---|---|
-| Versions | WordJS and Node.js (22 or later) |
+| Versions | WordJS and Node.js (22 or later); whether a newer release is out |
 | Files and disk | uploads, data, plugins and themes writable; `wordjs-config.json` writable; not running as root; free disk space (warning under 2 GB, failure under 512 MB) |
-| Database | the database answers; the engine (`sqlite-legacy` links to the move to `sqlite-native`) |
-| Email | a transport for password resets and notifications (Settings → Email); SPF and DMARC records for the site email's domain |
-| HTTPS and proxy | HTTPS on a public address, certificate expiry and self-signed certificates (Security); a request that came through an untrusted proxy on this machine (Security → Server) |
-| Background work | the scheduler, plugin isolation, undelivered content events, the page-cache purge, and whether WordJS can restart itself |
+| Database | the database answers; the engine (`sqlite-legacy` links to the move to `sqlite-native`); a PostgreSQL database that is not UTF-8; repeated logins, emails and slugs; the search index; how the database is backed up |
+| Email | a transport for password resets and notifications (Settings → Account email); SPF and DMARC records for the site email's domain |
+| HTTPS and proxy | the audit log's hash chain and its external copy; a main address naming a protocol the gateway does not serve; HTTPS on a public address, certificate expiry and self-signed certificates (Security); a request that came through an untrusted proxy on this machine (Security → Server) |
+| Background work | the scheduler, the servers of a cluster, plugin isolation, plugins whose files changed, undelivered content events, the page-cache purge, and whether WordJS can restart itself |
 
 `GET /api/v1/health/details` (below) stays the raw, machine-oriented view of the same probes.
 

@@ -26,8 +26,8 @@ That single command takes you from nothing to the browser install wizard:
 
 1. Downloads the latest **pre-compiled** WordJS release ZIP from GitHub — no build step,
    no TypeScript compilation on your machine — and verifies its **SHA-256** against the
-   `wordjs-<tag>.zip.sha256` asset published with the release before extracting anything
-   (see [Integrity](#integrity)).
+   `wordjs-<tag>.zip.sha256` asset published with the release, and that file's **signature**, before
+   extracting anything (see [Integrity](#integrity)).
 2. Extracts it into `my-site/` and installs the runtime dependencies (`npm run release:install`).
    A failed install (typically a timed-out prebuilt `better-sqlite3` download on a server without a
    compiler) is retried with backoff; if it keeps failing you get a plain explanation, and running
@@ -79,11 +79,12 @@ Separate-mode options:
 ## Upgrade an existing site
 
 **From the admin panel first.** On a standard install (the monolith started by its service, with its
-own files — the `--systemd` layout) **Admin → Updates** lists the newer releases with their notes and
-installs one with your password (and a two-factor code when your account has two-factor authentication): it takes a backup, runs this same command with
-`--version <tag>`, restarts WordJS by itself and puts the previous version back if the new one fails to
-install or to start. In a container, a git checkout, split or separate mode, or when the code belongs
-to another account, the screen says so and gives you the command instead.
+own files — the `--systemd` layout) or a one-machine split started with `npm start`, **Admin → Updates** lists
+the newer releases with their notes and installs one with your password (and a two-factor code when your account
+has two-factor authentication): it takes a backup, runs this same command with `--version <tag>`, restarts
+WordJS by itself and puts the previous version back if the new one fails to install or to start. In a container,
+a git checkout, separate mode or a split started another way, or when the code belongs to another account, the
+screen says so and gives you the command instead.
 
 **From the command line:**
 
@@ -209,9 +210,11 @@ need `openssl` on the PATH. Full details, port matrix and the manual (source-che
   publishes **no** checksum (only those from before the asset was introduced) is refused unless you
   pass `--allow-unverified`, which installs it with a clear warning that nothing was verified.
 - **Release signature.** The checksum comes from the same release, so it proves the download is
-  intact, not who published it. A signed release also publishes `wordjs-<tag>.zip.sha256.sig`, an
+  intact, not who published it. Releases therefore also publish `wordjs-<tag>.zip.sha256.sig`, an
   Ed25519 signature of the checksum file made with the project's release key; `create-wordjs`
   verifies it against the public keys embedded in this package and refuses one that does not verify.
+  Every release since signing was introduced must carry it: one without a signature is refused. Releases
+  from before that have none and are checked by SHA-256 only.
 - **`--zip` sources**: a URL must be `https://` (plain `http://` and other schemes are refused); a
   local path is accepted as is. Neither is verified unless you pass `--sha256 <hex>` (a URL
   without it prints a warning).

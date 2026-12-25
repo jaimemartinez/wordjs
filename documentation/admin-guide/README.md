@@ -1,7 +1,7 @@
 # Admin guide
 
 How to run a WordJS site from the admin panel: everything a site owner or an editor does at
-`https://<your-site>/admin`, screen by screen. It describes WordJS 2.11 as it is on screen.
+`https://<your-site>/admin`, screen by screen. It describes WordJS 2.12 as it is on screen.
 
 Installing, upgrading and operating the server are in the [operator documentation](../README.md#operating-and-deploying);
 step-by-step walkthroughs are in the [tutorials](../tutorials/README.md).
@@ -41,8 +41,9 @@ Three screens look after the installation itself. They are on the main site only
 - **Servers** («Servidores») lists the machines of a multi-machine install and their health, gives a
   short-lived join token (and the command) for a new machine, and takes a machine out.
 - **Updates** («Actualizaciones») shows whether a newer WordJS is out and what it changes, and installs it
-  with one click: it makes a backup first and puts the previous version back if anything fails. Where the
-  panel cannot update (a container, a git checkout, split mode), it says what to do instead.
+  with one click: it makes a backup first and puts the previous version back if anything fails. It works for the
+  standard install and for a split install on one machine started with `npm start`. Where the panel cannot
+  update (a container, a git checkout, separate mode), it says what to do instead.
 
 ## Never a browser pop-up
 

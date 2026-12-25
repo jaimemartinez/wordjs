@@ -33,7 +33,8 @@ points to Account email.
   [comment moderation emails](comments.md#notification-emails). It changes as soon as you save, so check it.
 - **Site language** («Idioma del sitio»): the language of the public site (the admin's own language is chosen in
   the sidebar).
-- **Time zone** («Zona horaria»): dates of posts and comments on the site are shown in it.
+- **Time zone** («Zona horaria»): dates of posts and comments on the site are shown in it, and the dates you type
+  are read in it.
 - **Date format** («Formato de fecha»): **The site language's own** or a fixed format, shown with today's date.
 - **Time format** («Formato de hora»): **No time**, **5:30 pm** or **17:30**, shown next to comment dates.
 - **Week starts on** («La semana empieza el»): the first day of the week in the admin's calendars, such as the
@@ -129,7 +130,8 @@ on the main site only.
 
 These have their own sidebar entries:
 
-- **AI**: the AI provider for the editor's suggestions; see [AI provider](../ai-provider.md).
+- **AI**: the AI provider for the editor's suggestions; see [AI provider](../ai-provider.md). Sending a stored key to
+  another server asks for your password.
 - **Backups** («Copias de seguridad»): **Create Backup**, an **Automatic Schedule** and how many to keep; see
   [Tutorial 15](../tutorials/15-backups-restore-and-upgrades.md).
 - **Motions** («Movimientos»): the site's motion library.

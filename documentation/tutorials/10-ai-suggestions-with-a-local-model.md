@@ -43,7 +43,8 @@ Open **Admin → Settings → AI** and set:
 
 Click **Save**, then **Test connection**. It answers *Connected to qwen2.5:1.5b (… ms)*. The first
 request also loads the model into memory, so it can take 15 seconds or more; later ones take a second
-or two.
+or two. If a key is stored and you change the **Base URL** to another server, WordJS asks for your password before it
+sends the key there.
 
 A plain `http://` address is accepted only for a server on the same machine (`127.0.0.1`,
 `localhost` or a `*.localhost` name). Anything else must be `https://`. To use Claude or OpenAI instead, choose the provider

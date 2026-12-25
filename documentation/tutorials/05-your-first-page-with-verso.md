@@ -56,7 +56,7 @@ paragraph's style: color, size, line height and maximum width.
 Headings, buttons, cards, quotes and CTA banners are edited on the canvas the same way, as plain text.
 
 Each block's toolbar also has **Move up/down**, **Duplicate** and **Delete**. Undo and redo are
-**Ctrl+Z** and **Ctrl+Shift+Z**, and **Ctrl/⌘+K** opens a quick block search.
+**Ctrl+Z** and **Ctrl+Shift+Z**, **Ctrl/⌘+K** opens a quick block search, and **?** lists every shortcut.
 
 ## 4. Preview and publish
 
@@ -79,6 +79,12 @@ The site menu is managed separately, in **Admin → Menus**.
 - **Entrance animations:** the **Motion** panel under the canvas sets how the selected block appears
   (fade, slide, zoom…), its speed and delay. **Play the entrance animations** in the top bar replays
   them.
+- **Group in a section** (**Ctrl+G**) puts the selected block in a new Section; **Ungroup** (**Ctrl+Shift+G**)
+  takes a container's blocks out again.
+- **Lock block** keeps a block from being moved or deleted until you choose **Unlock block**.
+- **Find and replace** (**Ctrl+H**) searches the text of the whole page. **Undo** takes back a replace-all in one
+  step.
+- **More blocks to try:** **Notice**, **Code**, **Progress bars**, **Countdown** and **Gallery**.
 - **Live collaboration** is on by default: two people editing the same page see each other's changes.
 
 ---
