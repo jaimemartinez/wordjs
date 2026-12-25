@@ -691,12 +691,13 @@ with **zero** grants could subscribe to `wp_insert_comment` (every commenter's e
 
 | Class | Hooks | Rule |
 | :-- | :-- | :-- |
-| Public | `init`, `activated_plugin`, `deactivated_plugin`, `switch_theme`, `registered_content_type_schema`, `registered_post_type`, `registered_taxonomy` | Any plugin. |
+| Public | `init`, `activated_plugin`, `deactivated_plugin`, `switch_theme`, `registered_content_type_schema`, `registered_post_type`, `registered_taxonomy`, `post_editor_fields` | Any plugin. |
+| Members-only content | `content_access_levels`, `content_access_grants` | `content_access:provider`; the second also `users:read`, and receives only the reader's id and role. |
 | Comments | `wp_insert_comment`, `deleted_comment`, `comments:pre_insert` | `comments:read`. Email, IP and user agent removed unless `comments:pii` is also granted. |
 | Posts | `wp_insert_post`, `post_updated`, `deleted_post` | `posts:read`. The post password is never delivered. |
 | Notifications | `notification_sent` | `notifications:read`. Secret-named `data` keys and secret link parameters redacted; for reset / verification / OTP / magic-link types the message and link are withheld. Redacted at the source too (`core/notifications.ts`), like `updated_option` (audit F-02). |
 | Options | `updated_option` | `settings:read`. Secret-named values are redacted at the source; protected options (grants, roles, active plugins, site address, …) are redacted at the plugin boundary. |
-| Denied | `wordjs_head`, `wordjs_footer`, `wp_head`, `wp_footer`, `dynamic_sidebar` (raw HTML); `admin_menu_items` (host-only sync filter); core cron hooks (`publish_future_post`, `wordjs_scheduled_backup`, `wordjs_version_check`, `wordjs_db_maintenance`, `wordjs_cert_renewal`, `wordjs_collab_sweep`, `wordjs_audit_prune`, `wordjs_analytics_prune`) | No plugin, whatever its grants. |
+| Denied | `wordjs_head`, `wordjs_footer`, `wp_head`, `wp_footer`, `dynamic_sidebar` (raw HTML); `admin_menu_items` (host-only sync filter); `wordjs_graphql_register_types` (it carries executable resolvers); core cron hooks (`publish_future_post`, `wordjs_scheduled_backup`, `wordjs_version_check`, `wordjs_db_maintenance`, `wordjs_cert_renewal`, `wordjs_collab_sweep`, `wordjs_audit_prune`, `wordjs_analytics_prune`, `wordjs_record_retention_prune`) | No plugin, whatever its grants. |
 
 Any other name is the plugin's **own** hook (fired by its own `wordjs.hooks.doAction`, which reaches only
 its own callbacks, or its own cron events) and needs no grant — **except** an unclassified name in a core
