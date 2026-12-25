@@ -7,6 +7,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **The Plugins screen works better with a keyboard and a screen reader.** Its dialogs take the focus, keep Tab inside,
+  close with Escape and give the focus back; each card and its icon buttons name their plugin; a permission's risk is
+  read out, not only coloured.
 - `npx create-wordjs` opens the setup page in your browser when the server is ready (at a terminal on a desktop; not
   over SSH, in CI or with `--no-start`).
 - `npx create-wordjs` with no directory asks for one at a terminal (Enter for `my-wordjs-site`). In a script, in CI and
