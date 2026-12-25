@@ -209,7 +209,10 @@ const PROTECTED_OPTION_NAMES = new Set([
     'custom_post_types', 'custom_content_schemas', 'custom_taxonomies',
     // 'plugin_owned_options' records which options each plugin created (core/plugin-owned-options); "delete
     // its data" deletes them. A plugin rewriting it could have ANOTHER plugin's uninstall delete core options.
-    'plugin_owned_options'
+    'plugin_owned_options',
+    // The link check (core/link-check): what it found, and whether it may send requests to other sites. That
+    // switch is the administrator's; the report is shown to them as fact.
+    'link_check_settings', 'link_check_scan', 'link_check_report', 'link_check_ignored'
 ]);
 
 // Protected for EVERY plugin now (no trusted bypass). Secret/security-critical options are never

@@ -1329,6 +1329,7 @@ async function initializeMainSite() {
     // Registered unconditionally alongside the two above (it only reacts to a cron event).
     require('./core/analytics-retention').initAnalyticsRetention();
     require('./core/record-retention').initRecordRetention();
+    require('./core/link-check').initLinkCheck();
 
     // Check Installation Status
     const { isInstalled } = require('./core/configManager');

@@ -6,6 +6,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **Broken links: a check of the links and images in published pages (Admin → Broken links).** It lists the
+  addresses that do not work and those that could not be verified, with the pages that hold them; an address can be
+  ignored. Addresses of the site are checked without requests; those of other sites get at most one request per
+  second each, can be left out, and never include private network addresses. Checks run in the background, on demand
+  or weekly (off by default), and a notice appears when new broken links do. API: `/api/v1/seo/links`.
+
 ### Changed
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows

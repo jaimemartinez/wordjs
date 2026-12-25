@@ -265,7 +265,7 @@ async function runCron() {
  * certificates, maintenance) act on the main site's database and files — an event naming one of them on
  * another site is dropped, not run.
  */
-const SECONDARY_SITE_CRON_HOOKS = new Set(['publish_future_post', 'wordjs_analytics_prune', 'wordjs_record_retention_prune', 'wordjs_collab_sweep', 'wordjs_scheduled_backup']);
+const SECONDARY_SITE_CRON_HOOKS = new Set(['publish_future_post', 'wordjs_analytics_prune', 'wordjs_record_retention_prune', 'wordjs_collab_sweep', 'wordjs_scheduled_backup', 'wordjs_link_check', 'wordjs_link_check_run']);
 
 /**
  * The recurring core events of a site other than the main one, scheduled when the site is prepared
@@ -283,6 +283,7 @@ async function initSiteCronEvents(): Promise<void> {
         if (backupFreq !== 'off' && !(await nextScheduled('wordjs_scheduled_backup'))) {
             await scheduleEvent(Date.now(), backupFreq, 'wordjs_scheduled_backup');
         }
+        await require('./link-check').initLinkCheckSchedule();
     } catch (e) {
         log.error({ err: e }, 'Failed to init the site cron events');
     }
@@ -297,7 +298,7 @@ function cronHookAllowedHere(event: any): boolean {
  * The core events of a site other than the main one that never reach plugin or theme code (no hook a
  * plugin can listen to fires during them), so they run without starting the site's workers.
  */
-const WORKERLESS_CRON_HOOKS = new Set(['wordjs_analytics_prune', 'wordjs_record_retention_prune', 'wordjs_collab_sweep', 'wordjs_scheduled_backup']);
+const WORKERLESS_CRON_HOOKS = new Set(['wordjs_analytics_prune', 'wordjs_record_retention_prune', 'wordjs_collab_sweep', 'wordjs_scheduled_backup', 'wordjs_link_check', 'wordjs_link_check_run']);
 
 /** Start the current site's workers if a due event of this pass may need them (no-op on the main site). */
 async function wakeForDueEvents(events: any, timestamps: string[], now: number): Promise<void> {
@@ -562,6 +563,8 @@ async function initDefaultCronEvents() {
         if (!(await nextScheduled(AUDIT_PRUNE_HOOK))) {
             await scheduleEvent(Date.now(), 'daily', AUDIT_PRUNE_HOOK);
         }
+
+        await require('./link-check').initLinkCheckSchedule();
     } catch (e) {
         log.error({ err: e }, 'Failed to init cron events');
     }

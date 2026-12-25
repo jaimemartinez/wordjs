@@ -3,7 +3,7 @@
  * Endpoints for sitemap.xml, robots.txt, and SEO-related endpoints
  */
 
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 const express = require('express');
 const log = require('../core/module-logger').moduleLogger('routes/seo');
@@ -34,8 +34,11 @@ const {
 } = require('../core/feeds');
 const { toLanguageTag } = require('../core/language-tag');
 const { authenticate } = require('../middleware/auth');
-const { can } = require('../middleware/permissions');
-const { requireRouteId, routeIdOrNull } = require('../core/query-params');
+const { can, isAdmin } = require('../middleware/permissions');
+const { asyncHandler } = require('../middleware/errorHandler');
+const { recordAudit } = require('../core/audit');
+const linkCheck = require('../core/link-check');
+const { requireRouteId, routeIdOrNull, requireScalarQuery } = require('../core/query-params');
 // GET /seo/meta/:postId reads an entry by id: it takes the content API's read rule, not a copy of it.
 const { canReadRecordThroughRest } = require('../core/attachment-visibility');
 const { canReadPostContent } = require('../core/post-capabilities');
@@ -816,5 +819,262 @@ router.get('/meta/:postId', authenticate, can('edit_posts'), async (req: Request
         res.status(500).json({ error: 'Error fetching SEO data' });
     }
 });
+
+// ── Broken links (core/link-check) ──────────────────────────────────────────────────────────────────
+
+const LINK_FILTERS = ['broken', 'unverified', 'ignored'];
+const LINKS_PER_PAGE = 20;
+const LINKS_MAX_PER_PAGE = 50;
+
+/** /seo is a publicly cached prefix (index.ts PUBLIC_CACHEABLE_RE): these answers, refusals included, never are. */
+function noStore(_req: Request, res: Response, next: NextFunction) {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+}
+
+function invalidParam(res: Response, message: string, param: string) {
+    return res.status(400).json({ code: 'rest_invalid_param', message, data: { status: 400, params: [param] } });
+}
+
+const pageNumber = (raw: unknown, fallback: number, max: number): number => {
+    const n = /^\d{1,6}$/.test(String(raw ?? '')) ? Number(raw) : fallback;
+    return Math.min(Math.max(n, 1), max);
+};
+
+/**
+ * @swagger
+ * components:
+ *   schemas:
+ *     LinkCheckOverview:
+ *       type: object
+ *       properties:
+ *         settings:
+ *           type: object
+ *           properties:
+ *             external:
+ *               type: boolean
+ *               description: Whether a check may send requests to other sites.
+ *             weekly:
+ *               type: boolean
+ *             nextRun:
+ *               type: integer
+ *               nullable: true
+ *               description: Epoch milliseconds of the next weekly check.
+ *         scan:
+ *           type: object
+ *           nullable: true
+ *           description: The check that is waiting or running, with how many entries it has read (done) of how many (total).
+ *         report:
+ *           type: object
+ *           nullable: true
+ *           description: The last finished check - when, its counts, and whether a limit left something out (limited).
+ *         totals:
+ *           type: object
+ *           description: How many addresses each filter holds.
+ *         items:
+ *           type: array
+ *           items:
+ *             type: object
+ *             properties:
+ *               address:
+ *                 type: string
+ *                 description: The full address, or the path when it is on this site.
+ *               kind:
+ *                 type: string
+ *                 nullable: true
+ *                 enum: [link, image, media]
+ *               state:
+ *                 type: string
+ *                 nullable: true
+ *                 enum: [broken, unverified]
+ *               reason:
+ *                 type: string
+ *                 nullable: true
+ *               status:
+ *                 type: integer
+ *                 nullable: true
+ *               entryCount:
+ *                 type: integer
+ *               entries:
+ *                 type: array
+ *                 description: The first published entries that hold the address.
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                     title:
+ *                       type: string
+ *                     type:
+ *                       type: string
+ *               ignored:
+ *                 type: boolean
+ *
+ * /seo/links:
+ *   get:
+ *     summary: The last check of links and images, and its settings
+ *     description: Administrators only. Lists addresses found in published, public entries. Never cached.
+ *     tags: [SEO]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: filter
+ *         schema:
+ *           type: string
+ *           enum: [broken, unverified, ignored]
+ *           default: broken
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: per_page
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *           maximum: 50
+ *     responses:
+ *       200:
+ *         description: The settings, the check in progress, the last report and one page of its addresses
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/LinkCheckOverview'
+ *       400:
+ *         description: Unknown filter (rest_invalid_param)
+ *       401:
+ *         description: Not signed in
+ *       403:
+ *         description: Not an administrator
+ */
+router.get('/links', noStore, authenticate, isAdmin, asyncHandler(async (req: Request, res: Response) => {
+    requireScalarQuery(req.query, ['filter', 'page', 'per_page']);
+    const filter = String(req.query.filter || 'broken');
+    if (!LINK_FILTERS.includes(filter)) return invalidParam(res, `filter must be one of ${LINK_FILTERS.join(', ')}.`, 'filter');
+    res.json(await linkCheck.overview(filter, pageNumber(req.query.page, 1, 100000), pageNumber(req.query.per_page, LINKS_PER_PAGE, LINKS_MAX_PER_PAGE)));
+}));
+
+/**
+ * @swagger
+ * /seo/links/scan:
+ *   post:
+ *     summary: Ask for a check of links and images
+ *     description: Administrators only. Stores the request; the scheduler starts it within a minute. With a check already waiting or running, nothing new is started.
+ *     tags: [SEO]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       202:
+ *         description: The check is waiting or running
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 started:
+ *                   type: boolean
+ *                   description: False when a check was already waiting or running.
+ *       401:
+ *         description: Not signed in
+ *       403:
+ *         description: Not an administrator
+ */
+router.post('/links/scan', noStore, authenticate, isAdmin, asyncHandler(async (req: Request, res: Response) => {
+    const result = await linkCheck.requestScan();
+    if (result.started) await recordAudit(req.user!.id, 'links.scan', 'links', '');
+    res.status(202).json(result);
+}));
+
+/**
+ * @swagger
+ * /seo/links/ignore:
+ *   post:
+ *     summary: Hide an address from the report, or show it again
+ *     description: Administrators only. The address keeps being checked. At most 500 addresses can be ignored.
+ *     tags: [SEO]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [address, ignored]
+ *             properties:
+ *               address:
+ *                 type: string
+ *                 description: Exactly as the report gives it.
+ *               ignored:
+ *                 type: boolean
+ *     responses:
+ *       200:
+ *         description: Saved
+ *       400:
+ *         description: Missing or malformed field (rest_invalid_param)
+ *       401:
+ *         description: Not signed in
+ *       403:
+ *         description: Not an administrator
+ *       404:
+ *         description: The report has no such address (rest_link_not_found)
+ *       409:
+ *         description: The list of ignored addresses is full (rest_links_ignored_full)
+ */
+router.post('/links/ignore', noStore, authenticate, isAdmin, asyncHandler(async (req: Request, res: Response) => {
+    const { address, ignored } = req.body || {};
+    if (typeof address !== 'string' || !address || address.length > 8192) return invalidParam(res, 'address must be an address of the report.', 'address');
+    if (typeof ignored !== 'boolean') return invalidParam(res, 'ignored must be true or false.', 'ignored');
+    const outcome = await linkCheck.setIgnored(address, ignored);
+    if (outcome === 'unknown') return res.status(404).json({ code: 'rest_link_not_found', message: 'The last check has no such address.', data: { status: 404 } });
+    if (outcome === 'full') return res.status(409).json({ code: 'rest_links_ignored_full', message: `At most ${linkCheck.MAX_IGNORED} addresses can be ignored.`, data: { status: 409 } });
+    res.json({ address, ignored });
+}));
+
+/**
+ * @swagger
+ * /seo/links/schedule:
+ *   put:
+ *     summary: Turn the weekly check, or the requests to other sites, on or off
+ *     description: Administrators only. A field left out keeps its value. Turning external off also stops the requests of a check that is running.
+ *     tags: [SEO]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               weekly:
+ *                 type: boolean
+ *               external:
+ *                 type: boolean
+ *     responses:
+ *       200:
+ *         description: The saved settings
+ *       400:
+ *         description: No field, or one that is not a boolean (rest_invalid_param)
+ *       401:
+ *         description: Not signed in
+ *       403:
+ *         description: Not an administrator
+ */
+router.put('/links/schedule', noStore, authenticate, isAdmin, asyncHandler(async (req: Request, res: Response) => {
+    const body = req.body || {};
+    const change: Record<string, boolean> = {};
+    for (const field of ['weekly', 'external']) {
+        if (body[field] === undefined) continue;
+        if (typeof body[field] !== 'boolean') return invalidParam(res, `${field} must be true or false.`, field);
+        change[field] = body[field];
+    }
+    if (!Object.keys(change).length) return invalidParam(res, 'Send weekly, external or both.', 'weekly');
+    const saved = await linkCheck.saveSettings(change);
+    await recordAudit(req.user!.id, 'links.schedule', 'links', '', saved);
+    res.json(saved);
+}));
 
 module.exports = router;

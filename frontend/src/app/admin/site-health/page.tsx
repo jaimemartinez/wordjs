@@ -6,7 +6,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
 import { useI18n } from "@/contexts/I18nContext";
 import { plural, registerTranslations } from "@/lib/i18n";
-import { PageHeader, Button, Card } from "@/components/ui";
+import { PageHeader, Button, ButtonLink, Card } from "@/components/ui";
 
 /**
  * Admin → Site Health: the installation's diagnostics (backend core/site-health, GET /health/site) — the
@@ -446,7 +446,10 @@ export default function SiteHealthPage() {
     return (
         <div className="p-4 sm:p-8 md:p-12 h-full overflow-auto bg-gray-50/50 min-h-full">
             <PageHeader title={t("siteHealth.title")} subtitle={t("siteHealth.subtitle")} icon="fa-heart-pulse"
-                actions={<Button onClick={run} loading={running} icon="fa-rotate">{t("siteHealth.rerun")}</Button>} />
+                actions={<div className="flex flex-wrap gap-2">
+                    <ButtonLink href="/admin/site-health/links" icon="fa-link-slash">{t("nav.brokenLinks")}</ButtonLink>
+                    <Button onClick={run} loading={running} icon="fa-rotate">{t("siteHealth.rerun")}</Button>
+                </div>} />
             <div className="max-w-4xl space-y-6">
                 {error && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
                 {/* The checks take a few seconds (DNS, the update server, the database): the screen said nothing

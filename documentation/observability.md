@@ -38,6 +38,8 @@ administrators, the main site on a network; read-only):
 | HTTPS and proxy | HTTPS on a public address, certificate expiry and self-signed certificates (Security); a request that came through an untrusted proxy on this machine (Security → Server) |
 | Background work | the scheduler, plugin isolation, undelivered content events, the page-cache purge, and whether WordJS can restart itself |
 
+Links and images in the content are checked apart, per site: [Broken links](admin-guide/broken-links.md).
+
 `GET /api/v1/health/details` (below) stays the raw, machine-oriented view of the same probes.
 
 ## Logging
