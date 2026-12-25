@@ -42,7 +42,7 @@ import {
     genderKey, genderMismatch, groupUnassigned, hotelStats, indexOccupants, lodgingStatusMeta, moveBlock,
     nameFields, navStorageKey, neighbors, occupantsOf, overallStats, parseNav, personDisplayName,
     normalizeText, personLocationId, rawLocationId, reconcileNav, reviewedInRoom, reviewedLocationOf, roomGender, roomMatches, roomStats, sortRooms, infantsOf,
-    stateCounts, unassignBlock, unassignedCount, withName, pinnedHere,
+    stateCounts, unassignBlock, unassignedCount, withName, pinnedHere, searchLodging,
 } from "../lib/lodgingView";
 import { hasGenderField } from "../lib/fields";
 import { adjustText } from "./LodgingAdjust";
@@ -327,13 +327,24 @@ export default function LodgingExplorer({
     const hotel = nav.hotelId == null ? null : hotelList.find(h => Number(h.id) === Number(nav.hotelId)) || null;
     const room = hotel && nav.roomId != null ? (hotel.rooms || []).find(r => Number(r.id) === Number(nav.roomId)) || null : null;
     const level = hotel ? (room ? 3 : 2) : 1;
-    const filteredRooms = useMemo(() => (hotel ? filterRooms(hotel.rooms, viewFilters, deps) : []), [hotel, viewFilters, deps]);
+    // «Solo con personas de esta localidad» (2.36.56, the owner: «que me muestre hoteles y habitaciones que tengan
+    // personas de las localidades seleccionadas»): with one location picked, keep only the rooms where someone of it
+    // sleeps — without it, every pool room matches every location. On by default; off = the location's rooms too.
+    const [onlyPeople, setOnlyPeople] = useState(true);
+    const peopleLoc = onlyPeople && /^[0-9]+$/.test(String(viewFilters.location || '')) ? String(viewFilters.location) : null;
+    const hasPeopleOf = useCallback((r: any) => !peopleLoc || occupantsOf(r, idx).some((p: any) => String(locationIdOf(p) ?? '') === peopleLoc), [peopleLoc, idx, locationIdOf]);
+    const filteredRooms = useMemo(() => (hotel ? filterRooms(hotel.rooms, viewFilters, deps).filter(hasPeopleOf) : []), [hotel, viewFilters, deps, hasPeopleOf]);
     // Prev/next respect the filters; when the open room itself is filtered out, walk every room instead.
     const walkFiltered = room ? neighbors(filteredRooms, room.id) : null;
     const walkAll = room && walkFiltered && walkFiltered.index < 0 ? neighbors(sortRooms(hotel.rooms), room.id) : null;
     const walk = walkAll || walkFiltered;
 
     const openHotel = (id: number) => go(Number(id), null);
+    // «Buscar un participante ya asignado» on the hotels level (2.36.56: the owner did not find it — the explorer's
+    // own search lives inside a hotel). Honours the location filter; a hit opens that room.
+    const [placedQ, setPlacedQ] = useState('');
+    const placedLoc = /^[0-9]+$/.test(String(viewFilters.location || '')) ? Number(viewFilters.location) : null;
+    const placed = useMemo(() => searchLodging(hotelList, idx, nameOf, placedQ, 50, placedLoc), [hotelList, idx, nameOf, placedQ, placedLoc]);
     const openRoom = (id: number, opts?: any) => {
         const owner = roomIndex.get(Number(id))?.hotel;
         go(owner ? Number(owner.id) : nav.hotelId, Number(id), opts);
@@ -594,6 +605,52 @@ export default function LodgingExplorer({
         main = (
             <div className="space-y-6">
                 <SummaryStrip stats={overall} tx={tx} txn={txn} onOpenUnassigned={openUnassigned} headingRef={headingRef} />
+                {hotelList.length > 0 && (
+                    <div className="space-y-3" data-explorer-placed-search="">
+                        <div className="relative">
+                            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-xs" aria-hidden="true"></i>
+                            <input
+                                type="text"
+                                enterKeyHint="search"
+                                value={placedQ}
+                                onChange={e => setPlacedQ(e.target.value)}
+                                placeholder={tx('explorer.placed.search', 'Buscar un participante ya asignado…')}
+                                aria-label={tx('explorer.placed.search', 'Buscar un participante ya asignado…')}
+                                className={`${inputCls} pl-9 pr-10 min-h-[44px]`}
+                                data-explorer-placed-input=""
+                            />
+                            {placedQ && (
+                                <button type="button" onClick={() => setPlacedQ('')} aria-label={tx('explorer.filter.clear.search', 'Borrar búsqueda')} className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">
+                                    <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                                </button>
+                            )}
+                        </div>
+                        {placedQ.trim() && (
+                            placed.people.length === 0 ? (
+                                <p className="text-xs text-gray-400 italic" data-explorer-placed-none="">{tx('explorer.placed.none', 'Ningún participante asignado coincide.')}</p>
+                            ) : (
+                                <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                                    {placed.people.map((hit: any) => (
+                                        <li key={`${hit.id}-${hit.roomId}`}>
+                                            <button type="button" onClick={() => openRoom(hit.roomId)} data-explorer-placed-hit={hit.id}
+                                                className="w-full min-h-[44px] text-left px-3 py-2 rounded-xl border border-gray-100 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-indigo-100">
+                                                <div className="text-sm font-bold text-gray-900 break-words">{hit.name}</div>
+                                                <div className="text-[11px] text-gray-500 break-words">
+                                                    <i className="fa-solid fa-hotel mr-1 text-gray-300" aria-hidden="true"></i>{hit.hotelName}
+                                                    <span className="mx-1 text-gray-300">·</span>
+                                                    <i className="fa-solid fa-door-closed mr-1 text-gray-300" aria-hidden="true"></i>{tx('lodging.search.room', 'Hab. {n}', { n: hit.roomNumber })}
+                                                </div>
+                                            </button>
+                                        </li>
+                                    ))}
+                                    {placed.peopleTotal > placed.people.length && (
+                                        <li className="text-[10px] text-gray-400 self-center">{tx('lodging.search.more', 'Y {n} más: escribe más letras para acotar.', { n: placed.peopleTotal - placed.people.length })}</li>
+                                    )}
+                                </ul>
+                            )
+                        )}
+                    </div>
+                )}
                 {hotelList.length === 0 ? (
                     <div className="text-center py-16 px-6 text-gray-400 bg-gray-50/50 rounded-3xl border-2 border-dashed border-gray-200">
                         <i className="fa-solid fa-hotel text-3xl mb-3 opacity-40"></i>
@@ -602,12 +659,12 @@ export default function LodgingExplorer({
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
-                        {hotelList.map(h => (
+                        {hotelList.filter(h => !viewFilters.location || (h.rooms || []).some(r => roomMatches(r, locationOnly, deps) && hasPeopleOf(r))).map(h => (
                             <HotelCard
                                 key={h.id}
                                 hotel={h}
                                 stats={hotelStats(h, idx, locs)}
-                                matching={viewFilters.location ? (h.rooms || []).filter(r => roomMatches(r, locationOnly, deps)).length : null}
+                                matching={viewFilters.location ? (h.rooms || []).filter(r => roomMatches(r, locationOnly, deps) && hasPeopleOf(r)).length : null}
                                 matchingPool={viewFilters.location === POOL_FILTER}
                                 onOpen={() => openHotel(h.id)}
                                 env={env}
@@ -697,6 +754,12 @@ export default function LodgingExplorer({
                         <option value={POOL_FILTER}>{tx('explorer.location.pool', 'Pool (sin localidad)')}</option>
                         {locs.map(l => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
                     </Select>
+                    {/^[0-9]+$/.test(String(viewFilters.location || '')) && (
+                        <label className="min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border border-gray-100 bg-white text-xs font-bold text-gray-700 cursor-pointer select-none" data-explorer-only-people="">
+                            <input type="checkbox" checked={onlyPeople} onChange={e => setOnlyPeople(e.target.checked)} className="w-4 h-4 accent-indigo-600" />
+                            {tx('explorer.filter.only.people', 'Solo con personas de esta localidad')}
+                        </label>
+                    )}
                     {!loading && (
                         <button
                             type="button"
