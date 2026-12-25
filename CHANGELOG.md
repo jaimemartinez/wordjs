@@ -7,6 +7,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- `npx create-wordjs` opens the setup page in your browser when the server is ready (at a terminal on a desktop; not
+  over SSH, in CI or with `--no-start`).
 - `npx create-wordjs` with no directory asks for one at a terminal (Enter for `my-wordjs-site`). In a script, in CI and
   with `--no-start` it is still an error.
 - **Site Health warns when Node.js itself needs a security update** (or its line no longer gets any), and names the

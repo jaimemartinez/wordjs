@@ -42,6 +42,7 @@ const REPO = 'jaimemartinez/wordjs';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 const readline = require('readline');
@@ -1573,6 +1574,59 @@ async function join(opts) {
     console.log(line + '\n');
 }
 
+// --- opening the browser ------------------------------------------------------------------------
+
+/** Whether there is a browser to open here: a person at a terminal, and on Linux a desktop session. */
+function canOpenBrowser(platform = process.platform, env = process.env, interactive = isInteractive(env)) {
+    if (!interactive || env.SSH_CONNECTION) return false;
+    return platform === 'win32' || platform === 'darwin' || !!(env.DISPLAY || env.WAYLAND_DISPLAY);
+}
+
+/** The system's own "open this" command. */
+function openerFor(platform, file) {
+    if (platform === 'win32') return ['explorer.exe', [file]];
+    if (platform === 'darwin') return ['open', [file]];
+    return ['xdg-open', [file]];
+}
+
+/** Resolve true once `url` answers with a page (the self-signed certificate is accepted), false on timeout. */
+async function waitForPage(url, { timeoutMs = 5 * 60 * 1000, everyMs = 1000 } = {}) {
+    const client = url.startsWith('https:') ? https : http;
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+        const up = await new Promise((resolve) => {
+            // This server is on this machine and nothing is sent to it: only "does it answer yet?".
+            const req = client.get(url, { rejectUnauthorized: false, timeout: 10_000 }, (res) => { res.resume(); resolve(res.statusCode < 400); });
+            req.on('timeout', () => req.destroy());
+            req.on('error', () => resolve(false));
+        });
+        if (up) return true;
+        await new Promise((r) => { setTimeout(r, everyMs).unref(); });
+    }
+    return false;
+}
+
+/**
+ * Open the install page once the server answers. The browser is given a small local page that goes to the
+ * URL, not the URL itself: a command line is visible to every user of the machine, and the URL carries the
+ * install token. The page is private to this user (0600) and removed a minute later, or when this process
+ * exits (a token is good for one run of the server only). It lives inside the site because a sandboxed browser may not read the system's temporary folder.
+ */
+async function openWhenReady(url, siteDir, { platform = process.platform, run = spawn, wait = waitForPage } = {}) {
+    if (!await wait(url.split('#')[0])) return false;
+    const file = path.join(siteDir, 'open-install.html');
+    const remove = () => { try { fs.unlinkSync(file); } catch { /* already gone */ } };
+    remove();
+    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8"><title>WordJS</title><script>location.replace(${JSON.stringify(url)})</script>`, { mode: 0o600, flag: 'wx' });
+    process.once('exit', remove);
+    setTimeout(remove, 60_000).unref();
+    const [cmd, args] = openerFor(platform, file);
+    const child = run(cmd, args, { stdio: 'ignore', detached: true });
+    child.on('error', () => { /* no opener: the URL is printed above */ });
+    child.unref();
+    return true;
+}
+
 // --- main ---------------------------------------------------------------------------------------
 
 async function main() {
@@ -1714,7 +1768,9 @@ async function main() {
     // banner in backend/src/core/install-token.ts.
     console.log(`   → ${proto}://localhost:3000/install#token=${token}`);
     console.log('');
-    console.log('   • The server is starting below — give it ~15–30 seconds, then open the URL.');
+    console.log(canOpenBrowser()
+        ? '   • The server is starting below — your browser opens by itself when it is ready (~15–30 seconds).'
+        : '   • The server is starting below — give it ~15–30 seconds, then open the URL.');
     if (!opts.http) {
         console.log('   • HTTPS uses a locally generated self-signed certificate, so your browser will');
         console.log('     warn once ("Your connection is not private") — click Advanced → Proceed.');
@@ -1739,6 +1795,7 @@ async function main() {
     });
     child.on('error', (e) => fail(`Could not start the server: ${e.message}`, `Run it manually: cd ${opts.dir} && npm run start:mono`));
     child.on('exit', (code) => process.exit(code == null ? 0 : code));
+    if (canOpenBrowser()) openWhenReady(`${proto}://localhost:3000/install#token=${token}`, targetDir).catch(() => { /* the URL is printed above */ });
 }
 
 // Run only when invoked as the CLI, so the pure helpers above can be required and exercised.
@@ -1749,6 +1806,7 @@ if (require.main === module) {
 module.exports = {
     pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, compareTags,
     RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, extractZip, normalizeSha256, parseChecksumFile, classifyZipSource, sha256File,
+    canOpenBrowser, openerFor, waitForPage, openWhenReady,
     parseArgs, askDirectory, isInteractive, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,
     copyMerge, PRESERVE_ON_UPGRADE, ROLE_CONFIGS, installRoles, runsGateway,
     sysctlDropIn, serviceUserProblem, systemdPreflight, createSystemdStagingDir, LOW_PORT_ADVICE, HELP, installedFileMode,
