@@ -6,7 +6,19 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **Redirects: an old address keeps working.** Changing the slug or the parent of a published page or post leaves a
+  redirect to its new address, and to those of the pages below it, saved together with the change. Changing it back
+  removes the redirect. A new **Redirects** screen adds, edits, imports and exports (CSV) redirects, permanent or
+  temporary, for one address or everything below it. An existing page always wins over a redirect; loops, addresses of
+  the panel, the API, sign-in, plugins and files, and targets that are not a path of the site or an http(s) address are
+  refused. Migration `0027_create_redirects`; API `/api/v1/redirects`.
+- **Missing pages: the addresses visitors asked for that do not exist**, with a button that turns one into a redirect.
+  Only the path and a count are kept, never the query string or anything about the visitor, in a list of at most 1000.
+
 ### Changed
+- A browser asks again for a page's permanent redirect instead of keeping it for good, so an address that comes back
+  into use is reachable at once.
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows
   the default time that applies, marked «Por defecto», and a chosen time can go back to it. Stored times do not change.

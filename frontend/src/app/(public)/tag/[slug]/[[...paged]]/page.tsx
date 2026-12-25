@@ -1,4 +1,4 @@
-import { contentNotFound } from "@/lib/server-api";
+import { notFoundOrRedirect } from "@/lib/publicRedirects";
 import type { Metadata } from "next";
 import ArchivePage, { archiveMetadata, type ArchiveSpec } from "@/lib/public/archiveRoute";
 import {
@@ -68,6 +68,9 @@ export async function generateMetadata({ params }: { params: Promise<RouteParams
 
 export default async function TagArchive({ params }: { params: Promise<RouteParams> }) {
     const spec = await resolveRoute(params);
-    if (!spec) contentNotFound();
+    if (!spec) {
+        const { slug, paged } = await params;
+        return notFoundOrRedirect(["tag", slug, ...(paged || [])]);
+    }
     return <ArchivePage {...spec} />;
 }

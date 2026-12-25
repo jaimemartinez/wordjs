@@ -1,4 +1,4 @@
-import { contentNotFound } from "@/lib/server-api";
+import { notFoundOrRedirect } from "@/lib/publicRedirects";
 import type { Metadata } from "next";
 import ArchivePage, { archiveMetadata, type ArchiveSpec } from "@/lib/public/archiveRoute";
 import {
@@ -84,6 +84,9 @@ export async function generateMetadata({ params }: { params: Promise<RouteParams
 
 export default async function DateArchive({ params }: { params: Promise<RouteParams> }) {
     const spec = await resolveRoute(params);
-    if (!spec) contentNotFound();
+    if (!spec) {
+        const { segments } = await params;
+        return notFoundOrRedirect(["archive", ...segments]);
+    }
     return <ArchivePage {...spec} />;
 }

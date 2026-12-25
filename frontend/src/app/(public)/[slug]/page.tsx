@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import PostContent from "@/components/public/PostContent";
 import JsonLd from "@/components/public/JsonLd";
 import ThemeTemplate from "@/components/content/ThemeTemplate";
-import { getPostBySlug, getSettings, buildPostMetadata, buildPostJsonLd, resolveSiteBase, contentNotFound, getLatestPostsPage } from "@/lib/server-api";
+import { getPostBySlug, getSettings, buildPostMetadata, buildPostJsonLd, resolveSiteBase, getLatestPostsPage } from "@/lib/server-api";
+import { notFoundOrRedirect } from "@/lib/publicRedirects";
 import BlogRoll from "@/components/public/BlogRoll";
 import { isPostsPage, postsPageHref } from "@/lib/public/postsPage";
 import { withResolvedBlocks } from "@/lib/resolveDynamicBlocks";
@@ -59,7 +60,7 @@ export default async function SinglePostPage(
         getSettings(),
         resolveSiteBase(),
     ]);
-    if (!post || !isRoutedEntry(post)) contentNotFound();
+    if (!post || !isRoutedEntry(post)) return notFoundOrRedirect([slug]);
     // The posts page (Settings → Reading) shows the blog roll, page 1 (lib/public/postsPage).
     if (isPostsPage(post, settings)) {
         const roll = await getLatestPostsPage(1);

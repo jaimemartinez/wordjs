@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
-import { getPostBySlug, getPostById, contentNotFound, getSettings, getLatestPostsPage } from "@/lib/server-api";
+import { getPostBySlug, getPostById, getSettings, getLatestPostsPage } from "@/lib/server-api";
+import { notFoundOrRedirect } from "@/lib/publicRedirects";
 import { ancestryMatches, ownPath } from "@/lib/public/nestedPath";
 import ThemeTemplate from "@/components/content/ThemeTemplate";
 import BlogRoll from "@/components/public/BlogRoll";
@@ -46,12 +47,14 @@ export async function generateMetadata({ params }: { params: Promise<RouteParams
 }
 
 export default async function NestedPageRedirect({ params }: { params: Promise<RouteParams> }) {
+    const { slug, postSlug, rest } = await params;
+    const segments = [slug, postSlug, ...(rest || [])];
     const roll = await postsPageRoll(params);
     if (roll) {
         const slugOf = roll.entry.slug || String(roll.entry.id);
         if (roll.page === 1) permanentRedirect(postsPageHref(slugOf, 1));
         const data = await getLatestPostsPage(roll.page);
-        if (roll.page > data.totalPages) contentNotFound();
+        if (roll.page > data.totalPages) return notFoundOrRedirect(segments);
         return (
             <ThemeTemplate kind="home">
                 <div className="space-y-4">
@@ -62,7 +65,6 @@ export default async function NestedPageRedirect({ params }: { params: Promise<R
         );
     }
     const target = await nestedTarget(params);
-    if (!target) contentNotFound();
+    if (!target) return notFoundOrRedirect(segments);
     permanentRedirect(target);
-    return null;
 }

@@ -115,6 +115,8 @@ export const CORE_MENU_ITEMS: AdminMenuItem[] = [
     // enforces, and resolving the stored duplicates that keep one from being enforced. Every site has its own.
     { href: "/admin/database-integrity", label: "nav.databaseIntegrity", icon: "fa-clone", cap: "manage_options" },
     // Outgoing webhooks — admin only (they can exfiltrate content changes), mirrors the backend isAdmin gate.
+    // Redirects and missing pages (backend routes/redirects.ts): every site has its own.
+    { href: "/admin/redirects", label: "nav.redirects", icon: "fa-signs-post", cap: "manage_options" },
     { href: "/admin/webhooks", label: "nav.webhooks", icon: "fa-bolt", cap: "manage_options" },
     // Multisite: the network screen (the sites of the network) — network administrators, main site only.
     { href: "/admin/network", label: "nav.network", icon: "fa-sitemap", cap: "manage_options", mainSiteOnly: true, networkAdminOnly: true },
@@ -315,7 +317,7 @@ const CORE_GROUP: Record<string, SidebarGroup> = {
     "/admin/fonts": "appearance", "/admin/settings/interactions": "appearance",
     "/admin/users": "people", "/admin/users/roles": "people", [ACCOUNT_PATH]: "people",
     "/admin/plugins": "plugins",
-    "/admin/settings": "settings", "/admin/settings/ai": "settings", "/admin/security": "settings",
+    "/admin/settings": "settings", "/admin/settings/ai": "settings", "/admin/redirects": "settings", "/admin/security": "settings",
     "/admin/settings/backups": "settings", "/admin/site-health": "settings", "/admin/update": "settings", "/admin/network": "settings",
 };
 

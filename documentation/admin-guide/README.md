@@ -58,6 +58,7 @@ wrong under the field. If you ever see a browser pop-up while using the admin, i
 | [Media library](media.md) | Uploading, folders, moving files, the file details, editing images, the editor's media picker |
 | [Posts, pages, categories and tags](content.md) | The post settings, the date picker, scheduling, creating tags from the editor, the Categories and Tags screens |
 | [Menus](menus.md) | Adding pages, posts, categories, tags and links; submenus; new tab; menu locations |
+| [Redirects and missing pages](redirects.md) | Old addresses that lead to new ones, automatic redirects, CSV import and export, the pages visitors did not find |
 | [Comments](comments.md) | Moderating, threaded replies on the site, the moderation rules and the notification emails |
 | [Users](users.md) | Adding and editing users, bulk role changes and deletions, what happens to a deleted user's content |
 | [Settings](settings.md) | General (including **Week starts on**), Reading & Discussion, Writing & comments, Media, Performance & Cache (Redis) |

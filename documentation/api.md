@@ -203,7 +203,7 @@ Two rules in `backend/src/core/query-params.ts` decide what a malformed paramete
 - **Content**: `/posts`, `/pages` (alias for `?type=page`), `/media`, `/categories`, `/tags`, `/comments`.
 - **Users**: `/users`, `/roles` (see §6.11) - Role-Based Access Control.
 - **Index**: `GET /api/v1/` — public, `{ name, description, version, routes }`, a map of the main route areas to their mounted paths (`version` is the API's, not the release's).
-- **System**: `/settings`, `/site-address` (§6.22), `/media-storage` (§6.26), `/network` (multisite, §6.25), `/notices`, `/plugins`, `/marketplace` (plugin **and theme** catalogs — see §6.3.1), `/themes`, `/menus` (§6.12), `/fonts` (§6.15), `/health` (§6.17), `/seo` (§6.16), `/hooks` (§6.18), `/notifications` (§6.19), `/webhooks` (outgoing HMAC-signed webhooks — see §6.10), `/system/certs`.
+- **System**: `/settings`, `/site-address` (§6.22), `/media-storage` (§6.26), `/network` (multisite, §6.25), `/notices`, `/plugins`, `/marketplace` (plugin **and theme** catalogs — see §6.3.1), `/themes`, `/menus` (§6.12), `/fonts` (§6.15), `/health` (§6.17), `/seo` (§6.16), `/redirects` (§6.27), `/hooks` (§6.18), `/notifications` (§6.19), `/webhooks` (outgoing HMAC-signed webhooks — see §6.10), `/system/certs`.
 - **Observability**: `/metrics` (Prometheus, root-path, scrape-token-gated — see §6.8), `/analytics` (see §6.4).
 - **Extensions**: `/widgets` (§6.13), `/types` (Post Types, §6.14), `/taxonomies` (registered taxonomies — `GET /taxonomies` and `GET /taxonomies/:name` are public; `POST /taxonomies` and `DELETE /taxonomies/:name` are admin-only), `/revisions`.
 - **Site & editor**: `/chrome` (site-level chrome compositions — `PUT`/`DELETE /chrome/:part` where `part` is `header`, `footer` or `announcement`, admin-only; anything else answers `400`; reads travel through the public `/settings` payload), `/forms` and `/presence` (§6.20).
@@ -836,6 +836,27 @@ Base path `/api/v1/media-storage` (`backend/src/routes/media-storage.ts`; core `
 | `PUT`  | `/` | Any of `driver` (`local` \| `s3`), `bucket`, `region`, `endpoint`, `prefix`, `publicUrl`, `accessKeyId`, `secretAccessKey`, `sessionToken`, `keepLocalCopy`, `clearCredentials` | Merge over the stored block and write `wordjs-config.json`; answers the `GET` shape. An empty secret keeps the stored one; `clearCredentials: true` removes the access key id, secret and session token. `400` for `driver: s3` with an incomplete configuration; `409 rest_media_storage_in_use` when switching to `local` while media is still in the bucket or an offload / restore run is in progress; `500 rest_config_write_failed` when the config file could not be written. Audited as `media.storage.update` (no credentials) |
 | `POST` | `/test` | The unsaved fields, merged over the stored ones | Write and read back a 1×1 PNG probe: `{ ok, steps: [{ step, ok, detail }], probe, publicUrl }`; the admin's browser then loads `publicUrl`. A second call with `{ probe }` (plus the same fields) deletes that probe and answers `{ ok, steps }`; only probe names this route writes are accepted |
 | `POST` | `/migrate` | `{ direction: "offload" \| "restore", deleteLocal?, restart? }` | Start (or resume) moving the existing library in the background: `202` with the current state at once; poll `GET /`. `400` without a complete saved S3 configuration, `409 rest_media_storage_busy` while another run is in progress. Audited as `media.storage.migrate` |
+
+### 6.27 Redirects and missing pages ↪️
+Old addresses that lead to new ones, and the addresses visitors asked for that do not exist (`routes/redirects.ts`, `core/redirects.ts`; screen: [Redirects](./admin-guide/redirects.md)). Every site has its own. Everything needs `manage_options` except the two public routes, and every change is audited.
+
+| Method | Path | |
+| :--- | :--- | :--- |
+| `GET` | `/redirects/resolve?path=` | **Public.** `{ target, status }`, both `null` when the address is not redirected. The public site asks it before a 404. |
+| `POST` | `/redirects/missing` | **Public**, 30 a minute per address. `{ path }`: the 404 page's report. Always `204`, counted or not. |
+| `GET` | `/redirects` | `page`, `per_page` (max 100), `search`, `origin` (`manual`, `auto`, `import`) → `{ items, total, page, perPage }` |
+| `POST` | `/redirects` | `{ source, target, status?, match? }`. `status` is `301` (default) or `302`, `match` is `exact` (default) or `prefix`. |
+| `PUT` | `/redirects/:id` | Any of those, and `enabled`. A new target makes an automatic redirect a manual one. |
+| `DELETE` | `/redirects/:id` | |
+| `POST` | `/redirects/import` | `{ csv, dryRun? }` → `{ total, accepted, refusedCount, refused, sample }`. Up to 5000 rows. |
+| `GET` | `/redirects/export` | The same CSV: `source,target,status,match` |
+| `GET` | `/redirects/missing` | `page`, `per_page` → `{ items: [{ id, path, hits, firstSeen, lastSeen }], total, page, perPage }` |
+| `DELETE` | `/redirects/missing`, `/redirects/missing/:id` | Empty the list, or remove one address |
+
+- **A page always wins**: `resolve` answers `null` for an address a page serves, and `inactive: "live"` marks such a rule in the list. `inactive: "target"` marks an automatic rule whose entry is not public.
+- **Refusals** are `400` with a code: `redirect_source_invalid`, `redirect_source_query`, `redirect_source_home`, `redirect_source_protected`, `redirect_source_file`, `redirect_target_invalid`, `redirect_loop`, `redirect_chain`, `redirect_status_invalid`, `redirect_match_invalid`, `redirect_limit`; a second rule for an address is `409 redirect_duplicate`. A refused CSV row carries the same codes.
+- **Automatic rules** (`origin: "auto"`, `postId`) are written by `Post.update` in the transaction that changes the slug or parent. They store the entry, not its address, so `target` is always the current one.
+- The public page answers `308` or `307`, cached like the page itself; a change purges the `redirects` tag.
 
 ---
 
