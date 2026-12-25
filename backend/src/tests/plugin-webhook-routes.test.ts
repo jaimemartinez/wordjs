@@ -50,6 +50,9 @@ const INIT = String.raw`
   // Refused by the host: a webhook never authenticates, and is POST only.
   wordjs.http.route('post', '/hook-auth', { webhook: true, auth: true }, (req, res) => res.json({ reached: true }));
   wordjs.http.route('get', '/hook-get', { webhook: true }, (req, res) => res.json({ reached: true }));
+  // Mounted, but never exempt: the exemption covers one exact path, never a pattern.
+  wordjs.http.route('post', '/items/:id/ack', { webhook: true }, (req, res) => res.json({ reached: true }));
+  wordjs.http.route('post', '/any/*', { webhook: true }, (req, res) => res.json({ reached: true }));
   // An ordinary POST keeps the CSRF gate.
   wordjs.http.route('post', '/plain', (req, res) => res.json({ reached: true }));
 `;
@@ -135,6 +138,19 @@ describe('a { webhook: true } route', () => {
         assert.ok(!webhooks.isWebhookRequest({ method: 'POST', originalUrl: `/api/v1/plugin/${SLUG}/hook-auth` }));
         assert.ok(!webhooks.isWebhookRequest({ method: 'GET', originalUrl: hookUrl }), 'only POST is a webhook');
         assert.ok(webhooks.isWebhookRequest({ method: 'POST', originalUrl: `${hookUrl}?x=1` }), 'the query does not matter');
+    });
+
+    test('a webhook path with a parameter or a wildcard keeps the CSRF gate, for itself and its sibling routes', async () => {
+        for (const url of ['/items/ob_1/ack', '/items/:id/ack', '/any/thing']) {
+            const full = `/api/v1/plugin/${SLUG}${url}`;
+            assert.ok(!webhooks.isWebhookRequest({ method: 'POST', originalUrl: full }), url);
+            assert.strictEqual((await (request(app) as any).post(full).send({})).status, 403, `${url} must keep the CSRF gate`);
+            // Same-origin, so the CSRF gate lets it through: the route answers as it always did.
+            const res = await (request(app) as any).post(full).set('Host', 'localhost').set('Origin', 'http://localhost').send({});
+            assert.strictEqual(res.status, 200, `${url} must stay mounted`);
+        }
+        for (const ok of ['/hook', '/bridge/outbox/ack', '/v1.0/hook_a-b']) assert.ok(webhooks.isFixedWebhookPath(ok), ok);
+        for (const bad of ['/a/:id', '/a/*', '/*']) assert.ok(!webhooks.isFixedWebhookPath(bad), bad);
     });
 
     test('only webhook requests keep a raw body', async () => {

@@ -55,6 +55,7 @@ in CI — plus a pure-JS *SQLite (legacy / WASM)* fallback for hosts where the n
 | `--sha256 <hex>` | Refuse the ZIP unless its SHA-256 is exactly this (the value in the release's `.sha256` asset). Use it to pin a `--zip` file or URL; with a GitHub download it is checked on top of the release checksum. |
 | `--version <tag>` | Install a specific release (e.g. `--version vX.Y.Z`) instead of the latest. |
 | `--http` | Serve plain HTTP instead of self-signed HTTPS (sets `WORDJS_HTTP=1`). |
+| *(no directory)* | At a terminal, you are asked for one (default `my-wordjs-site`). In a script, in CI and with `--no-start` it is an error. |
 | `--no-start` | Scaffold and install dependencies only — start the server yourself later. |
 | `--yes`, `-y` | Skip the confirmation prompt (required when `upgrade` runs non-interactively). |
 | `--force` | (`upgrade`) Re-apply even if the site is already on the target version. |

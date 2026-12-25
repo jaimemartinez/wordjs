@@ -197,6 +197,8 @@ async function buildPlugin(slug) {
     // entry here with the release it ships in; the modules above that are not listed were in 2.9.0.
     const HOST_MODULE_SINCE = {
         'components/ui/DatePicker': '2.10.0',
+        'components/map/MapView': '2.11.23',
+        'lib/qr': '2.11.23',
     };
     const usedHostKeys = new Set();
     const REACT_GLOBALS = {

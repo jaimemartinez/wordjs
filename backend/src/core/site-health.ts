@@ -38,6 +38,23 @@ export type HealthCheck = {
 };
 
 const MIN_NODE_MAJOR = 22;
+/**
+ * The latest SECURITY release of each supported Node.js line when this WordJS was released (nodejs.org/dist,
+ * `security: true`). Compared with process.versions.node, not with the bundled libraries' versions: Node
+ * back-ports fixes without changing those. Raise these with a release; a line not listed here is not judged.
+ */
+const NODE_SECURITY_RELEASES: Record<number, string> = { 22: '22.24.0', 24: '24.24.0', 26: '26.15.0' };
+/** Lines that no longer get any fix. */
+const NODE_ENDED_LINES = [23, 25];
+
+function nodeState(version: string): 'ok' | 'old' | 'ended' | 'insecure' {
+    const [major, minor, patch] = version.split('.').map((n) => parseInt(n, 10) || 0);
+    if (major < MIN_NODE_MAJOR) return 'old';
+    if (NODE_ENDED_LINES.includes(major)) return 'ended';
+    if (!NODE_SECURITY_RELEASES[major]) return 'ok';
+    const [, minMinor, minPatch] = NODE_SECURITY_RELEASES[major].split('.').map(Number);
+    return minor > minMinor || (minor === minMinor && patch >= minPatch) ? 'ok' : 'insecure';
+}
 const DISK_WARN_BYTES = 2 * 1024 ** 3;
 const DISK_FAIL_BYTES = 512 * 1024 ** 2;
 
@@ -96,12 +113,15 @@ function fmtBytes(n: number): string {
     return `${Math.round(n / 1024 ** 2)} MB`;
 }
 
-function checkNode(): HealthCheck {
-    const major = Number(process.versions.node.split('.')[0]);
+function checkNode(node: string = process.versions.node): HealthCheck {
+    const state = nodeState(node);
+    const fixed = NODE_SECURITY_RELEASES[parseInt(node, 10)];
+    if (state === 'insecure') return check('versions.node', 'versions', 'warn', 'insecure', 'WordJS and Node.js', `Node.js ${node} has security problems that Node.js ${fixed} fixes. Ask your host to install Node.js ${fixed} or later.`, { node, fixed });
+    if (state === 'ended') return check('versions.node', 'versions', 'warn', 'ended', 'WordJS and Node.js', `Node.js ${node} no longer gets security fixes. Ask your host to install Node.js 24 LTS.`, { node });
     const version = (() => { try { return require('../config/product-version').resolveProductVersion(); } catch { return 'unknown'; } })();
-    return major >= MIN_NODE_MAJOR
-        ? check('versions.node', 'versions', 'ok', 'ok', 'WordJS and Node.js', `WordJS ${version} on Node.js ${process.versions.node}.`, { version, node: process.versions.node })
-        : check('versions.node', 'versions', 'fail', 'old', 'WordJS and Node.js', `Node.js ${process.versions.node} is older than ${MIN_NODE_MAJOR}, which WordJS needs. Ask your host to install Node.js ${MIN_NODE_MAJOR} or 24 LTS.`, { node: process.versions.node, min: MIN_NODE_MAJOR });
+    return state === 'ok'
+        ? check('versions.node', 'versions', 'ok', 'ok', 'WordJS and Node.js', `WordJS ${version} on Node.js ${node}.`, { version, node })
+        : check('versions.node', 'versions', 'fail', 'old', 'WordJS and Node.js', `Node.js ${node} is older than ${MIN_NODE_MAJOR}, which WordJS needs. Ask your host to install Node.js ${MIN_NODE_MAJOR} or 24 LTS.`, { node, min: MIN_NODE_MAJOR });
 }
 
 async function checkUpdate(): Promise<HealthCheck> {
@@ -402,7 +422,7 @@ async function checkAuditLog(): Promise<HealthCheck[]> {
 /** Every check, in screen order. `req` lets the proxy check judge the request that asked. */
 async function runSiteHealth(req: any): Promise<{ checks: HealthCheck[]; summary: Record<HealthStatus, number>; at: string; host: string }> {
     const groups = await Promise.all([
-        safe('versions.node', 'versions', 'WordJS and Node.js', checkNode),
+        safe('versions.node', 'versions', 'WordJS and Node.js', () => checkNode()),
         safe('versions.update', 'versions', 'Updates', checkUpdate),
         safe('storage.folders', 'storage', 'Folders WordJS writes to', checkFolders),
         safe('storage.disk', 'storage', 'Free disk space', checkDisk),
@@ -421,4 +441,4 @@ async function runSiteHealth(req: any): Promise<{ checks: HealthCheck[]; summary
     return { checks, summary, at: new Date().toISOString(), host: os.hostname() };
 }
 
-module.exports = { runSiteHealth, checkProxy, checkDisk, checkEdge, checkUniqueRules, checkAuditLog, pluginSandboxChecks };
+module.exports = { runSiteHealth, checkNode, checkProxy, checkDisk, checkEdge, checkUniqueRules, checkAuditLog, pluginSandboxChecks };
