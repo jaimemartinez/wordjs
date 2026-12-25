@@ -237,6 +237,43 @@ test('an older release without a checksum still installs with --allow-unverified
     assert.strictEqual(accepted.installed, true, accepted.text);
 });
 
+test('signing the release checksum: the project\'s run stops without its key; a fork only gets a warning', () => {
+    const script = path.join(__dirname, '..', '..', '..', 'backend', 'scripts', 'sign-release-checksum.js');
+    const { verifyChecksumSignature } = require('../index.js');
+    const dir = fs.mkdtempSync(path.join(scratch, 'sign-'));
+    const file = path.join(dir, 'wordjs-v9.0.0.zip.sha256');
+    fs.writeFileSync(file, `${HEX}  wordjs-v9.0.0.zip\n`);
+    const sign = (key, ...flags) => {
+        fs.rmSync(`${file}.sig`, { force: true });
+        const r = spawnSync(process.execPath, [script, ...flags, file], { encoding: 'utf8', env: { ...process.env, RELEASE_SIGNING_KEY: key } });
+        return { status: r.status, text: r.stdout + r.stderr, signed: fs.existsSync(`${file}.sig`) };
+    };
+    // A throwaway key: it is not one the CLI embeds.
+    const throwaway = crypto.generateKeyPairSync('ed25519');
+    const pem = throwaway.privateKey.export({ type: 'pkcs8', format: 'pem' });
+
+    const missing = sign('', '--required');
+    assert.deepStrictEqual([missing.status, missing.signed], [1, false], missing.text);
+    assert.match(missing.text, /::error::RELEASE_SIGNING_KEY is not set/);
+    const foreign = sign(pem, '--required');
+    assert.deepStrictEqual([foreign.status, foreign.signed], [1, false], 'a key no site trusts');
+    assert.deepStrictEqual([sign('garbage', '--required').status, sign('garbage').status], [1, 1]);
+
+    const fork = sign('');
+    assert.deepStrictEqual([fork.status, fork.signed], [0, false], fork.text);
+    assert.match(fork.text, /::warning::/);
+    const forkSigned = sign(pem);
+    assert.deepStrictEqual([forkSigned.status, forkSigned.signed], [0, true], forkSigned.text);
+    assert.ok(verifyChecksumSignature(fs.readFileSync(file, 'utf8'), fs.readFileSync(`${file}.sig`, 'utf8'), [throwaway.publicKey.export({ type: 'spki', format: 'pem' })]));
+    for (const r of [foreign, forkSigned]) assert.doesNotMatch(r.text, /PRIVATE KEY/);
+
+    // The workflow asks for it in the project's repository, before the step that publishes.
+    const workflow = fs.readFileSync(path.join(__dirname, '..', '..', '..', '.github', 'workflows', 'release.yml'), 'utf8');
+    assert.match(workflow, /SIGN_REQUIRED: \$\{\{ github\.repository == 'jaimemartinez\/wordjs' && '--required' \|\| '' \}\}/);
+    const at = workflow.indexOf('sign-release-checksum.js $SIGN_REQUIRED');
+    assert.ok(at > 0 && at < workflow.indexOf('- name: Publish GitHub Release'));
+});
+
 test('the embedded release keys are Ed25519 public keys, and signatures are required from a set release', () => {
     const crypto = require('crypto');
     const { RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, signatureVerdict: verdict } = require('../index.js');

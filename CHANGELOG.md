@@ -43,6 +43,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - **`create-wordjs` installs a release from v2.11.30 on only with a valid signature, whatever the flags.**
   `--allow-unverified` applies only to older releases that publish no checksum; it has no effect on a release that
   must be signed. `--zip`, with or without `--sha256`, works as before.
+- **The release run stops before publishing when the release cannot be signed.** The signing key must be present and
+  be one `create-wordjs` embeds. A fork without the key still builds its own bundle, unsigned, with a warning.
 
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
