@@ -40,6 +40,10 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- Changing the TLS switch or the certificate no longer leaves requests without an answer. The gateway takes its
+  workers off the connection list before it replaces them, starts the replacements at once and gives the old ones
+  5 seconds to finish the requests in progress; before, they were cut, and a connection given to a worker that was
+  already ending waited until its own timeout.
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.
