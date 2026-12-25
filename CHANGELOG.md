@@ -7,6 +7,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **How long form submissions and webhook deliveries are kept is set from the panel** (Admin → Forms and Admin →
+  Webhooks). The defaults stay (2 years and 30 days). Keeping less asks first, and the audit log records the old and
+  the new value.
 - **The Plugins screen works better with a keyboard and a screen reader.** Its dialogs take the focus, keep Tab inside,
   close with Escape and give the focus back; each card and its icon buttons name their plugin; a permission's risk is
   read out, not only coloured.
