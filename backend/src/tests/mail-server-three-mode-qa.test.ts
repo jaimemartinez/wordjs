@@ -35,6 +35,7 @@ const SUITE_HOOK = `
 ;module.exports.__qaSuite = {
     get Email() { return Email; },
     resetRateLimits() { _outboundUsage.clear(); },
+    forgetUsage() { _usageCache.clear(); },
     captureWire(fn) { deliverDirect = async (recipient, mail) => { await fn(recipient, mail); return { mx: 'mx.test', response: '250 OK' }; }; },
     parseSearchQuery,
     siteSenderAddress,
@@ -92,7 +93,7 @@ function strictDatetime(db: any) {
     return db;
 }
 
-type Boot = { plugin: any; suite: any; routes: Map<string, any>; db: any; wire: any[]; options: Record<string, string>; provider: any; tick: () => Promise<void> };
+type Boot = { plugin: any; suite: any; routes: Map<string, any>; db: any; wire: any[]; options: Record<string, string>; provider: any; notices: any[]; tick: () => Promise<void> };
 
 async function boot(opts: { options?: Record<string, string>; strict?: boolean; db?: any } = {}): Promise<Boot> {
     const db = opts.db || (opts.strict ? strictDatetime(makeDb()) : makeDb());
@@ -100,6 +101,7 @@ async function boot(opts: { options?: Record<string, string>; strict?: boolean; 
     const options: Record<string, string> = { smtp_listen_port: '2525', mail_undo_send_seconds: '0', admin_email: PERSONAL_ADMIN, blogname: 'Acme', ...(opts.options || {}) };
     const find = (pred: (u: any) => boolean) => USERS.find(pred) || null;
     let provider: any = null;
+    const notices: any[] = [];
     const bridge: any = {
         db,
         options: {
@@ -120,7 +122,7 @@ async function boot(opts: { options?: Record<string, string>; strict?: boolean; 
         http: { route(method: string, sub: string, _o: any, handler: any) { routes.set(`${method} ${sub}`, handler); } },
         adminMenu: { add() { } },
         provideMail(fn: any) { provider = fn; },
-        notify: Object.assign(async () => { }, { registerTransport() { } }),
+        notify: Object.assign(async (n: any) => { notices.push(n); }, { registerTransport() { } }),
         dns: {
             resolveMx: async () => { throw new Error('queryMx ENOTFOUND'); },
             resolveTxt: async () => { throw new Error('queryTxt ENOTFOUND'); },
@@ -138,7 +140,7 @@ async function boot(opts: { options?: Record<string, string>; strict?: boolean; 
     suite.resetRateLimits();
     const wire: any[] = [];
     suite.captureWire((recipient: string, mail: any) => wire.push({ recipient, ...mail }));
-    return { plugin, suite, routes, db, wire, options, provider, tick: () => queueTick() };
+    return { plugin, suite, routes, db, wire, options, provider, notices, tick: () => queueTick() };
 }
 
 async function call(b: Boot, key: string, user: any, req: any = {}) {
@@ -407,7 +409,83 @@ test('the quota is hard: a message that would not fit is refused, not accepted p
     } finally { b.plugin.deactivate(); }
 });
 
-test('a failed delivery TEST is recorded as failed at once — not retried five times', async () => {
+/** Make a queued row due now and run the queue once. */
+async function retryNow(b: Boot, id: number) {
+    await b.db.run(`UPDATE ${PREFIX}received_emails SET next_attempt_at = ? WHERE id = ?`, [new Date(Date.now() - 1000).toISOString(), id]);
+    await b.tick();
+}
+
+test('a full mailbox on this server is temporary: the message waits and arrives once there is room', async () => {
+    const b = await boot({ options: { mail_quota_default_mb: '1' } });
+    try {
+        const big = 'x'.repeat(200 * 1024);
+        await call(b, 'post /send', ALICE, { body: { to: BOB.userEmail, subject: 'Big 1', body: big } });
+        await call(b, 'post /send', ALICE, { body: { to: BOB.userEmail, subject: 'Big 2', body: big } });
+        const sent = async () => (await rows(b)).find((r: any) => r.subject === 'Big 2' && Number(r.user_id) === ALICE.id) as any;
+        const bobs = async () => (await rows(b)).filter((r: any) => Number(r.user_id) === BOB.id && r.subject === 'Big 2').length;
+        const waiting = await sent();
+        assert.equal(waiting.delivery_status, 'retry', 'queued, as a sender outside would be told to do (452)');
+        assert.equal(waiting.to_address, BOB.userEmail);
+        assert.ok(!b.notices.some((n) => /failed/i.test(n.title)), 'no bounce');
+
+        await retryNow(b, waiting.id);
+        assert.equal((await sent()).delivery_status, 'retry', 'still full');
+        assert.equal(b.wire.length, 0, 'a local address never goes out over SMTP');
+
+        // Room again: Bob deletes the first message.
+        await b.db.run(`DELETE FROM ${PREFIX}received_emails WHERE user_id = ? AND subject = 'Big 1'`, [BOB.id]);
+        b.suite.forgetUsage();
+        await retryNow(b, waiting.id);
+        assert.equal((await sent()).delivery_status, 'sent');
+        assert.equal(await bobs(), 1, 'delivered, once');
+        assert.equal(b.wire.length, 0);
+    } finally { b.plugin.deactivate(); }
+});
+
+test('an alias with one full member: only that mailbox waits, nobody gets a second copy', async () => {
+    const CARA = { id: 4, role: 'editor', userEmail: `cara@${DOMAIN}`, userLogin: 'cara', displayName: 'Cara', accountCapabilities: MAILBOX };
+    USERS.push(CARA);
+    const b = await boot({ options: { mail_quota_default_mb: '1' } });
+    try {
+        await call(b, 'post /admin/aliases', BOSS, { body: { localPart: 'team', destinations: [BOB.userEmail, CARA.userEmail] } });
+        const big = 'x'.repeat(200 * 1024);
+        await call(b, 'post /send', ALICE, { body: { to: BOB.userEmail, subject: 'Big 1', body: big } });
+        await call(b, 'post /send', ALICE, { body: { to: `team@${DOMAIN}`, subject: 'Team', body: big } });
+        const all = async () => (await rows(b)).filter((r: any) => r.subject === 'Team');
+        const waiting: any = (await all()).find((r: any) => Number(r.user_id) === ALICE.id);
+        assert.equal(waiting.delivery_status, 'retry');
+        assert.equal(waiting.to_address, BOB.userEmail, 'the full mailbox, not the alias');
+        await b.db.run(`DELETE FROM ${PREFIX}received_emails WHERE user_id = ? AND subject = 'Big 1'`, [BOB.id]);
+        b.suite.forgetUsage();
+        await retryNow(b, waiting.id);
+        assert.deepEqual((await all()).map((r: any) => Number(r.user_id)).sort(), [ALICE.id, BOB.id, CARA.id].sort());
+    } finally { USERS.splice(USERS.indexOf(CARA), 1); b.plugin.deactivate(); }
+});
+
+test('temporary failures are retried for about four days, the sender hears of the delay once and of the failure at the end', async () => {
+    const b = await boot();
+    try {
+        b.suite.captureWire(() => { const e: any = new Error('452 4.2.2 mailbox full'); throw e; });
+        await call(b, 'post /send', ALICE, { body: { to: 'far@outside-corp.com', subject: 'Patient', body: 'x' } });
+        const row = async () => (await rows(b)).find((r: any) => r.subject === 'Patient') as any;
+        const titles = () => b.notices.map((n) => n.title);
+        let minutes = 0;
+        let r = await row();
+        for (let i = 0; i < 100 && r.delivery_status === 'retry'; i++) {
+            const wait = (Date.parse(r.next_attempt_at) - Date.now()) / 60000;
+            assert.ok(wait <= 360.1, `never more than six hours apart (${wait})`);
+            minutes += wait;
+            assert.equal(titles().includes('Email delivery delayed'), minutes > 479, `after ${Math.round(minutes)} min`);
+            await retryNow(b, r.id);
+            r = await row();
+        }
+        assert.equal(r.delivery_status, 'failed');
+        assert.ok(minutes > 4 * 1440 && minutes < 5 * 1440, `kept trying for ${(minutes / 1440).toFixed(1)} days`);
+        assert.deepEqual(titles(), ['Email delivery delayed', 'Email delivery failed']);
+    } finally { b.plugin.deactivate(); }
+});
+
+test('a failed delivery TEST is recorded as failed at once — not retried for days', async () => {
     const b = await boot();
     try {
         b.suite.captureWire(() => { const e: any = new Error('connect ETIMEDOUT'); throw e; });

@@ -7,6 +7,10 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **Mail Server 3.4.0: mail that cannot be delivered yet is tried for about four days** (it gave up after 30 minutes):
+  quickly at first, then every 6 hours. The sender is told once, after about 4 hours, that a message is delayed.
+  A full mailbox on the same server is treated the same way whoever writes: a message sent from this server waits in
+  the queue and arrives when there is room, instead of failing at once.
 - A plugin webhook route (`{ webhook: true }`) with a parameter or a wildcard in its path is refused when it is
   registered, and the log says what to do: use a fixed path and take the id from the body or the query string. It was
   mounted before but never recognised as a webhook, so its sender got 403.
