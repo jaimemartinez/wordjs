@@ -321,7 +321,7 @@ async function judgeUpload(segments: string[]): Promise<Verdict> {
 }
 
 /** Judge a path of this site without a request. */
-async function judgeInternal(pathname: string): Promise<Verdict> {
+async function judgePath(pathname: string): Promise<Verdict> {
     let segments: string[];
     try { segments = pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s)); } catch { return UNCHECKED; }
     if (segments.some((s) => s.includes('\0') || s.length > 255)) return UNCHECKED;
@@ -343,6 +343,17 @@ async function judgeInternal(pathname: string): Promise<Verdict> {
     // A deeper nested address works only when it is the page's whole ancestry: sure only when nothing is there.
     const deep = judgeRows(await entryRows(segments[segments.length - 1]));
     return deep.state === 'broken' ? deep : UNCHECKED;
+}
+
+/** The same, for a visitor: an address with nothing behind it still works when a redirect leads somewhere that does. */
+async function judgeInternal(pathname: string): Promise<Verdict> {
+    const verdict = await judgePath(pathname);
+    if (verdict.state !== 'broken') return verdict;
+    const redirect = await require('./redirects').resolveRedirect(pathname);
+    if (!redirect) return verdict;
+    // The resolver has followed the rules to the end, so the target is judged as it stands.
+    if (!redirect.target.startsWith('/')) return UNCHECKED; // it leaves the site
+    return judgePath(redirect.target.split(/[?#]/)[0]);
 }
 
 /** Where an address leads: a path of this site, another site, or nowhere this check looks (mailto:, tel:…). */

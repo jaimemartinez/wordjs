@@ -307,6 +307,23 @@ describe('a scan', () => {
         await db().run('DELETE FROM terms WHERE term_id = ?', [term.lastID]);
     }));
 
+    test('an address that a redirect sends to a working page is not a fault; one sent to nothing is', () => onSite(async () => {
+        const redirects = require('../core/redirects');
+        await entry('landing', '');
+        await redirects.createRule({ source: '/moved', target: '/landing?from=old#top' });
+        await redirects.createRule({ source: '/lost', target: '/nowhere' });
+        await redirects.createRule({ source: '/away', target: 'https://example.com/' });
+        try {
+            await entry('page-with-links', link('/moved', '/lost', '/away', '/gone'));
+            await linkCheck.requestScan();
+            await linkCheck.runScan({ probe: ok });
+            assert.deepStrictEqual(broken(await report()), ['/gone', '/lost']);
+        } finally {
+            await db().run('DELETE FROM redirects');
+            redirects.rulesChanged?.();
+        }
+    }));
+
     test('reads only what any visitor can read', () => onSite(async () => {
         await entry('open', link('https://open.example/'));
         await entry('draft', link('https://draft.example/'), { status: 'draft' });

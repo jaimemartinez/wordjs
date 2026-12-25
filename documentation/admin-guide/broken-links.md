@@ -17,6 +17,7 @@ content is not read. The header, the footer, menus, widgets and content added by
   not published, another site that answered «not found» (404 or 410), or a domain that does not exist.
 - **Not verified** («Sin verificar») — no clear answer: the other site refused the request, was down or too slow, or
   has a certificate problem. Many of these work for visitors, so open them before changing anything.
+- An old address that a [redirect](./redirects.md) sends to a working page is not listed.
 - **Ignored** («Ignorados») — addresses you chose to hide. They are still checked, but do not cause notices.
 
 Each address shows what is wrong and the pages that hold it (up to ten); **Edit** opens the page.
