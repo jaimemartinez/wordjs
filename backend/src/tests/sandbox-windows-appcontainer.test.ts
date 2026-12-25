@@ -56,6 +56,20 @@ describe('sandbox-windows: generated script hygiene (all platforms)', () => {
         assert.strictEqual(isAscii('café'), false);
     });
 
+    test('the profile call is asked again after its cold-start timeout, and only then', async () => {
+        const answers = (list: any[]) => { let calls = 0; return { call: async () => list[calls++], calls: () => calls }; };
+        const ok = { code: 0, out: 'OK S-1-15-2-1-2-3' };
+        const cold = answers([{ code: sw.__PS_TIMED_OUT, out: 'TIMEOUT after 90000 ms' }, ok]);
+        assert.deepStrictEqual(await sw.__runProfileApi(cold.call), ok, 'the second call answers');
+        assert.strictEqual(cold.calls(), 2);
+        const stuck = answers([{ code: sw.__PS_TIMED_OUT, out: '' }, { code: sw.__PS_TIMED_OUT, out: 'TIMEOUT' }, ok]);
+        assert.strictEqual((await sw.__runProfileApi(stuck.call)).code, sw.__PS_TIMED_OUT, 'bounded: once more, never a loop');
+        assert.strictEqual(stuck.calls(), 2);
+        const refused = answers([{ code: 0, out: 'FAIL create=-2147024891 derive=-1' }, ok]);
+        assert.match((await sw.__runProfileApi(refused.call)).out, /^FAIL/, 'an answer from Windows is final');
+        assert.strictEqual(refused.calls(), 1);
+    });
+
     test('no caller input is ever interpolated into script text', () => {
         // Every input travels through the launcher environment (base64 where it is a list or a command
         // line), so a plugin slug or an operator-chosen profile name can never become PowerShell source.

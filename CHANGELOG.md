@@ -40,6 +40,9 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- Windows: the plugin AppContainer is ready on a busy first start. When the call that creates its profile runs out
+  of time (Windows compiling and scanning it for the first time) it is asked once more, and a failure is no longer
+  remembered until the next restart.
 - Changing the TLS switch or the certificate no longer leaves requests without an answer. The gateway takes its
   workers off the connection list before it replaces them, starts the replacements at once and gives the old ones
   5 seconds to finish the requests in progress; before, they were cut, and a connection given to a worker that was
