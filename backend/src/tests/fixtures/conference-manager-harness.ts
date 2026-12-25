@@ -60,7 +60,7 @@ function pluginModule() {
 
 export type SqlHook = (sql: string, params: any[], verb: 'all' | 'get' | 'run' | 'batch' | 'create') => any;
 
-export async function bootPlugin(opts: { users?: HarnessUser[]; usersGrant?: boolean; quiet?: boolean; raw?: any; siteUrl?: string | null } = {}) {
+export async function bootPlugin(opts: { users?: HarnessUser[]; usersGrant?: boolean; quiet?: boolean; raw?: any; siteUrl?: string | null; db?: any } = {}) {
     const raw = opts.raw || new Database(':memory:');
     const siteState = { url: opts.siteUrl === undefined ? 'https://congreso.example.org' : opts.siteUrl };
     if (!opts.raw) raw.pragma('foreign_keys = ON');
@@ -84,7 +84,8 @@ export async function bootPlugin(opts: { users?: HarnessUser[]; usersGrant?: boo
     // request run between two statements of the same request.
     let dbHook: ((sql: string) => unknown) | null = null;
 
-    const db = {
+    // `opts.db` replaces the whole bridge (a real engine's driver); `raw`, `p.one` and `p.exec` do not reach it.
+    const db = opts.db || {
         tablePrefix: PREFIX,
         async all(sql: string, params: any[] = []) { guard(sql, READ); if (hook) await before(sql, params, 'all'); if (dbHook) await dbHook(sql); return raw.prepare(sql).all(...bindable(params)); },
         async get(sql: string, params: any[] = []) { guard(sql, READ); if (hook) await before(sql, params, 'get'); if (dbHook) await dbHook(sql); return raw.prepare(sql).get(...bindable(params)); },

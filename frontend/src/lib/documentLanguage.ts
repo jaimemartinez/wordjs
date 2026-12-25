@@ -154,3 +154,28 @@ export function resolveDocumentLanguage(
         dir: override ?? (isRtlLocale(parsed) ? "rtl" : "ltr"),
     };
 }
+
+/** Same language, reading a tag without a region as covering every region (`es` and `es-CO`). */
+export function sameLanguage(a: unknown, b: unknown): boolean {
+    const left = parseLocale(a);
+    const right = parseLocale(b);
+    if (!left || !right || left.language !== right.language || left.script !== right.script) return false;
+    const hasRegion = (l: ParsedLocale) => l.tag.toLowerCase() !== (l.script ? `${l.language}-${l.script}` : l.language);
+    return left.tag === right.tag || !hasRegion(left) || !hasRegion(right);
+}
+
+/**
+ * `lang` / `dir` for an entry written in another language than the site, or an empty object.
+ *
+ * `<html lang>` is the site's for every page (the root layout is cached and does not know the entry), so
+ * a translation was announced, hyphenated and laid out as if it were in the site's language. An entry
+ * with no language, or in the site's own, adds nothing: its markup does not change.
+ */
+export function entryLanguageAttributes(
+    entryLanguage: unknown,
+    settings: Record<string, unknown> | null | undefined,
+): { lang?: string; dir?: TextDirection } {
+    const parsed = parseLocale(entryLanguage);
+    if (!parsed || sameLanguage(parsed.tag, resolveDocumentLanguage(settings).lang)) return {};
+    return { lang: parsed.tag, dir: isRtlLocale(parsed) ? "rtl" : "ltr" };
+}

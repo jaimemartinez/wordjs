@@ -64,10 +64,10 @@ WordPress), exposed as `wordjs.db.tablePrefix` and derived in `createPluginApi()
 tier was removed; `plugin-trust.ts` no longer exists). The host (`assertSqlAllowed` in
 `plugin-api.ts`) requires that **every** table a query touches belongs to the plugin (sits under its
 prefix), and `assertSqlAllowed(tablePrefix)` is invoked **always** in `db.all/get/run` (and per
-statement in `db.batch`), with no code path that lifts the scoping. `createTable` does not go through
-`assertSqlAllowed`, but it imposes the same prefix confinement with a direct check of the table name
-(it must start with `tablePrefix`) and delegates to `createPluginTable`, which validates the identifier
-and rejects stacked statements. A token that cannot be attributed, or that carries no prefix, is
+statement in `db.batch`), with no code path that lifts the scoping. `createTable` checks the table name
+against the prefix, runs the `CREATE TABLE` it builds through the same guard (so a `REFERENCES`, a `DEFAULT`
+or a `CHECK` in a column follows the same rules) and delegates to `createPluginTable`, which validates every
+identifier and column definition. A token that cannot be attributed, or that carries no prefix, is
 **rejected** (fail-closed), not ignored — so a plugin cannot read another plugin's tables (mail-server's
 `received_emails`, say) or the core's, not even one absent from the explicit denylist.
 
@@ -118,6 +118,7 @@ Beyond the prefix default-deny, `assertSqlAllowed` rejects the following (defenc
   - **`$`**: closes the whole class of PostgreSQL dollar-quoting (`$$ … $$`, `$tag$ … $tag$`,
     non-ASCII tags included). The guard runs over SQL with `?`, before translation to `$N`, so a `$` is
     never legitimate.
+  - **Non-ASCII characters** outside a string literal or a quoted identifier.
   - **`[` / `]`**: in PostgreSQL these are array subscripts whose index is a **full expression** (a
     scalar subquery, for instance), not a quoted identifier. To quote an identifier, use `"…"`.
 - **`ATTACH` / `DETACH` / `PRAGMA` / `VACUUM`**: mounting host files as a database, reading
@@ -137,7 +138,7 @@ Beyond the prefix default-deny, `assertSqlAllowed` rejects the following (defenc
   `SELECT query_to_xml('select user_pass from users', …)` produces **no** table token at all, and both
   the prefix allowlist and the core denylist would pass **vacuously**. Denied textually on every driver.
 - **Stacked statements** (`SELECT 1; DROP TABLE x`) — one statement per call (a single trailing `;` is
-  tolerated).
+  tolerated). On PostgreSQL a plugin's query also travels in the extended protocol, which runs exactly one.
 - **A verb that is not permitted**: the statement must start with a verb from the allowlist for that
   method — `all/get` only `SELECT`/`WITH`; `run` only `INSERT/UPDATE/DELETE/CREATE/ALTER/DROP/REPLACE`;
   `batch` classifies each statement and uses `SELECT`/`WITH` for reads and
@@ -150,6 +151,8 @@ Beyond the prefix default-deny, `assertSqlAllowed` rejects the following (defenc
   parentheses) — these are **not** denied as a construct: the token walker recognises them and
   **attributes every table in the list**, so both (or all N) must carry your `wjp_<slug>_` prefix. Any
   that does not is rejected as "not owned".
+- **Tables named without `FROM`**: SQLite's `x IN tbl`, and MySQL's `INSERT tbl …` / `REPLACE tbl …` without
+  `INTO`, are attributed like any other table.
 - **`USING`** (PostgreSQL's `DELETE ... USING <table>`) and MySQL's `STRAIGHT_JOIN`: included in prefix
   attribution so a table referenced there cannot escape the scoping.
 - **`RETURNING`**: a scalar exfiltration channel — denied; use a separate `SELECT` (an insert's
@@ -204,8 +207,7 @@ comments differently (MySQL needs whitespace after `--` and treats `#` as a comm
 `/* */` and ends `--` at a lone `\r`) and plugin SQL has no use for them. Quoted identifiers (`"quotes"`, `` `backticks` ``) are
 emitted as **a single opaque token marked as a name**, so an alias like `AS "order"` is not confused
 with the `ORDER` keyword and does not inject a phantom parenthesis; `[brackets]` are not normalised —
-they are **denied** (see above). `createTable` applies the same principle: a plugin can only create
-tables under its own prefix (it cannot create or shadow core or other plugins' tables).
+they are **denied** (see above).
 
 #### Lifecycle: uninstalling and `dropData`
 

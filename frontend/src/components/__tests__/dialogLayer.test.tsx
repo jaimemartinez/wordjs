@@ -186,7 +186,7 @@ describe("no core admin overlay is left under the shell", () => {
             "app/admin/users/UserFormModal.tsx": 1,
             "app/admin/plugins/page.tsx": 7,
             "app/admin/plugins/MarketplaceTab.tsx": 2,
-            "app/admin/db-migration/page.tsx": 3,
+            "app/admin/db-migration/page.tsx": 4,
             "app/admin/media/page.tsx": 1,
             "app/admin/settings/site-address/page.tsx": 1,
         };

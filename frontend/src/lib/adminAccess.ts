@@ -168,6 +168,9 @@ export const ADMIN_ROUTE_RULES: AdminRouteRule[] = (() => {
         // The retired footer settings page — now only a redirect to the footer in the header & footer
         // editor, gated like the editor so the redirect never reveals more than its target would.
         { path: "/admin/footer", anyOf: ["edit_theme_options"] },
+        // The traffic report, opened from the dashboard's chart. Its endpoint is administrators-only, and
+        // the screen says so to anyone else.
+        { path: "/admin/analytics", anyOf: ["manage_options"] },
         // The theme customizer, reached from the Themes screen.
         { path: "/admin/themes/customize", anyOf: ["edit_theme_options"] },
         // Site notices — the screen itself is administrators-only; the guard keeps it to option managers.

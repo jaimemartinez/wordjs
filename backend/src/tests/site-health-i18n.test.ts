@@ -23,6 +23,16 @@ test('no check is built without its catalogue keys', () => {
     assert.doesNotMatch(core, /\?\s*\{\s*id: '/, 'a check built as an object literal in a ternary');
 });
 
+test('Node.js: an old patch release or an ended line is a warning, a patched one is not', () => {
+    const { checkNode } = require('../core/site-health');
+    const state = (v: string) => { const c = checkNode(v); return `${c.status} ${c.messageKey.split('.').pop()}`; };
+    for (const v of ['22.23.5', '24.22.1', '24.23.9', '26.12.1']) assert.equal(state(v), 'warn insecure', v);
+    for (const v of ['22.24.0', '24.24.0', '24.24.1', '24.30.0', '26.15.1', '28.0.0']) assert.equal(state(v), 'ok ok', v);
+    for (const v of ['23.11.0', '25.9.0']) assert.equal(state(v), 'warn ended', v);
+    assert.equal(state('20.19.0'), 'fail old');
+    assert.match(checkNode('24.22.1').message, /24\.24\.0 or later/);
+});
+
 test('every check title and message variant is translated in es, en and pt', () => {
     const keys = new Set<string>();
     for (const m of core.matchAll(/check\('([\w.]+)',\s*'\w+',\s*[^,]+,\s*([^,]+?),\s*'/g)) {

@@ -80,6 +80,8 @@ export default function LiveTimeline() {
                         }
                     }
                 }
+                // The server ended the stream (signed out, no longer an administrator, a restart).
+                if (active) setIsConnected(false);
             } catch (error: any) {
                 if (error.name !== 'AbortError') {
                     console.error("Stream error:", error);

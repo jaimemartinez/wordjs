@@ -64,13 +64,12 @@ export function routeRequest(request: NextRequest, headers: Headers = new Header
     headers.delete(SITE_ROUTE_HEADER);
     const pass = () => NextResponse.next({ request: { headers } });
 
-    const raw = request.headers.get(SITE_HOST_HEADER);
-    if (raw === null) {
-        if (pathname === SITE_TREE || pathname.startsWith(SITE_TREE + "/")) {
-            return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
-        }
-        return pass();
+    // The tree is internal on every site: only the rewrite below reaches it, never a visitor's own path.
+    if (pathname === SITE_TREE || pathname.startsWith(SITE_TREE + "/")) {
+        return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
+    const raw = request.headers.get(SITE_HOST_HEADER);
+    if (raw === null) return pass();
     const host = raw.trim().toLowerCase();
     if (host.length > 253 || !SITE_HOST.test(host)) {
         return new NextResponse("Bad Request", { status: 400, headers: { "Cache-Control": "no-store" } });

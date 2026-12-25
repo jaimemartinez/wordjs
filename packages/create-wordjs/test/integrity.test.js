@@ -177,6 +177,103 @@ test('installing a release without a checksum needs the explicit --allow-unverif
     assert.strictEqual(parseArgs(['upgrade', '.', '--yes', '--allow-unverified']).allowUnverified, true);
 });
 
+/** Run the CLI against a pretend GitHub: `release` is the API's answer, `bodies` the content of each asset URL. */
+function runAgainst(release, bodies, args) {
+    const assets = Object.fromEntries(Object.entries(bodies).map(([url, body]) => [url, Buffer.from(body).toString('base64')]));
+    const preload = path.join(fs.mkdtempSync(path.join(scratch, 'net-')), 'preload.js');
+    fs.writeFileSync(preload, `
+        const https = require('node:https'); const { Readable } = require('node:stream'); const { EventEmitter } = require('node:events');
+        const release = ${JSON.stringify(release)}; const assets = ${JSON.stringify(assets)};
+        https.get = (url, options, cb) => {
+            const body = String(url).startsWith('https://api.github.com/') ? Buffer.from(JSON.stringify(release)) : assets[url] && Buffer.from(assets[url], 'base64');
+            const res = Readable.from(body === undefined ? [] : [body], { objectMode: false });
+            res.statusCode = body === undefined ? 404 : 200; res.headers = {};
+            process.nextTick(cb, res);
+            return new EventEmitter();
+        };`);
+    const target = path.join(path.dirname(preload), 'site');
+    const r = spawnSync(process.execPath, ['-r', preload, CLI, target, '--no-start', '--yes', ...args], { cwd: path.dirname(preload), encoding: 'utf8' });
+    return { ...r, text: r.stdout + r.stderr, installed: fs.existsSync(path.join(target, 'package.json')) };
+}
+
+test('a release that must be signed is never installed without a valid signature, whatever the flags', () => {
+    const { SIGNATURE_REQUIRED_SINCE, signatureRequired } = require('../index.js');
+    const asset = (name) => ({ name, browser_download_url: `https://downloads.test/${name}` });
+    const other = crypto.generateKeyPairSync('ed25519');
+    for (const tag of [SIGNATURE_REQUIRED_SINCE, 'v99.0.0', 'v99.0.0-rc.1', 'nightly']) {
+        const name = `wordjs-${tag}.zip`;
+        const sums = `${HEX}  ${name}\n`;
+        const bodies = {
+            [`https://downloads.test/${name}`]: 'not a real bundle',
+            [`https://downloads.test/${name}.sha256`]: sums,
+            [`https://downloads.test/${name}.sha256.sig`]: crypto.sign(null, Buffer.from(sums), other.privateKey).toString('base64'),
+        };
+        const published = [[name], [name, `${name}.sha256`], [name, `${name}.sha256.sig`], [name, `${name}.sha256`, `${name}.sha256.sig`]];
+        for (const names of published) {
+            for (const flags of [[], ['--allow-unverified'], ['--allow-unverified', '--sha256', crypto.createHash('sha256').update('not a real bundle').digest('hex')]]) {
+                const r = runAgainst({ tag_name: tag, assets: names.map(asset) }, bodies, flags);
+                const what = `${names.join(', ')} ${flags.join(' ')}\n${r.text}`;
+                assert.strictEqual(r.status, 1, what);
+                assert.match(r.text, /Refusing to install/, what);
+                assert.match(r.text, /signature|signed/, what);
+                assert.strictEqual(r.installed, false, what);
+            }
+        }
+    }
+    assert.strictEqual(signatureRequired('v2.11.29'), false);
+    assert.strictEqual(signatureRequired('v2.12.0', []), false, 'nothing to verify with');
+});
+
+test('an older release without a checksum still installs with --allow-unverified, and only with it', () => {
+    const url = 'https://downloads.test/wordjs-v2.0.0.zip';
+    const bodies = { [url]: fs.readFileSync(bundle()) };
+    const release = { tag_name: 'v2.0.0', assets: [{ name: 'wordjs-v2.0.0.zip', browser_download_url: url }] };
+    const refused = runAgainst(release, bodies, []);
+    assert.strictEqual(refused.status, 1, refused.text);
+    assert.match(refused.text, /--allow-unverified/);
+    assert.strictEqual(refused.installed, false);
+    const accepted = runAgainst(release, bodies, ['--allow-unverified']);
+    assert.match(accepted.text, /could NOT be verified \(--allow-unverified\)/, accepted.text);
+    assert.strictEqual(accepted.installed, true, accepted.text);
+});
+
+test('signing the release checksum: the project\'s run stops without its key; a fork only gets a warning', () => {
+    const script = path.join(__dirname, '..', '..', '..', 'backend', 'scripts', 'sign-release-checksum.js');
+    const { verifyChecksumSignature } = require('../index.js');
+    const dir = fs.mkdtempSync(path.join(scratch, 'sign-'));
+    const file = path.join(dir, 'wordjs-v9.0.0.zip.sha256');
+    fs.writeFileSync(file, `${HEX}  wordjs-v9.0.0.zip\n`);
+    const sign = (key, ...flags) => {
+        fs.rmSync(`${file}.sig`, { force: true });
+        const r = spawnSync(process.execPath, [script, ...flags, file], { encoding: 'utf8', env: { ...process.env, RELEASE_SIGNING_KEY: key } });
+        return { status: r.status, text: r.stdout + r.stderr, signed: fs.existsSync(`${file}.sig`) };
+    };
+    // A throwaway key: it is not one the CLI embeds.
+    const throwaway = crypto.generateKeyPairSync('ed25519');
+    const pem = throwaway.privateKey.export({ type: 'pkcs8', format: 'pem' });
+
+    const missing = sign('', '--required');
+    assert.deepStrictEqual([missing.status, missing.signed], [1, false], missing.text);
+    assert.match(missing.text, /::error::RELEASE_SIGNING_KEY is not set/);
+    const foreign = sign(pem, '--required');
+    assert.deepStrictEqual([foreign.status, foreign.signed], [1, false], 'a key no site trusts');
+    assert.deepStrictEqual([sign('garbage', '--required').status, sign('garbage').status], [1, 1]);
+
+    const fork = sign('');
+    assert.deepStrictEqual([fork.status, fork.signed], [0, false], fork.text);
+    assert.match(fork.text, /::warning::/);
+    const forkSigned = sign(pem);
+    assert.deepStrictEqual([forkSigned.status, forkSigned.signed], [0, true], forkSigned.text);
+    assert.ok(verifyChecksumSignature(fs.readFileSync(file, 'utf8'), fs.readFileSync(`${file}.sig`, 'utf8'), [throwaway.publicKey.export({ type: 'spki', format: 'pem' })]));
+    for (const r of [foreign, forkSigned]) assert.doesNotMatch(r.text, /PRIVATE KEY/);
+
+    // The workflow asks for it in the project's repository, before the step that publishes.
+    const workflow = fs.readFileSync(path.join(__dirname, '..', '..', '..', '.github', 'workflows', 'release.yml'), 'utf8');
+    assert.match(workflow, /SIGN_REQUIRED: \$\{\{ github\.repository == 'jaimemartinez\/wordjs' && '--required' \|\| '' \}\}/);
+    const at = workflow.indexOf('sign-release-checksum.js $SIGN_REQUIRED');
+    assert.ok(at > 0 && at < workflow.indexOf('- name: Publish GitHub Release'));
+});
+
 test('the embedded release keys are Ed25519 public keys, and signatures are required from a set release', () => {
     const crypto = require('crypto');
     const { RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, signatureVerdict: verdict } = require('../index.js');

@@ -215,8 +215,9 @@ on a port (25, say) and pipe every connection to a port of the backend node (the
 993, 995, 2525, 4190, or the port the backend reports for its inbound SMTP listener), at most 10 forwards; changing them
 asks for your password (and your two-factor code when your account has one), and `tcpForwardBind` in `gateway-config.json` narrows the
 listeners to one address of the gateway machine. Add the gateway's address to the mail server's trusted proxies
-so it judges the real sender's address. The gateway needs the privilege to bind a port below 1024 (it runs as root
-under the `create-wordjs --systemd` unit; otherwise grant `CAP_NET_BIND_SERVICE`); the screen says when it cannot.
+so it judges the real sender's address. The gateway must be allowed to bind a port below 1024: lower
+`net.ipv4.ip_unprivileged_port_start` on its machine
+([Ports below 1024](deployment.md#ports-below-1024-without-a-capability)); the screen says when it cannot.
 Point the MX record at the gateway's public address.
 
 ## Verify
@@ -383,7 +384,8 @@ network, administrators of a single site):
   account has two-factor authentication). The screen
   shows the `node-join` command to run on the new machine, with the token in it, once.
 - **Remove** — the node stops receiving traffic at once and the gateway refuses its re-registration
-  (`gateway/cluster-removed.json`) until a new join token is minted for its address. Password, and the code
+  (`gateway/cluster-removed.json`) until a new join token is minted for its address. Its certificate is refused too,
+  so it cannot come back on another port. Password, and the code
   with two-factor authentication.
 - **Revoke them all** — burns every unused join token (password).
 

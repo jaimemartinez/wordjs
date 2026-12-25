@@ -41,12 +41,16 @@ function internal(gw, ca, identity, method, reqPath, body) {
 
 const readConfig = (gw) => JSON.parse(fs.readFileSync(path.join(gw.dir, 'gateway-config.json'), 'utf8'));
 
+// One poll of a listener that may be mid-reload: a short answer time, so a single slow poll never uses up
+// the time a test waits for the reload.
+const PROBE_MS = 2000;
+
 async function servesHttp(gw) {
-    const r = await harness.request({ port: gw.port, path: '/healthz' });
+    const r = await harness.request({ port: gw.port, path: '/healthz', timeoutMs: PROBE_MS });
     return r.status === 200;
 }
 async function servesHttps(gw) {
-    const r = await harness.request({ port: gw.port, path: '/healthz', secure: true });
+    const r = await harness.request({ port: gw.port, path: '/healthz', secure: true, timeoutMs: PROBE_MS });
     return r.status === 200;
 }
 

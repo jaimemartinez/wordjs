@@ -33,14 +33,14 @@ export interface PermissionMeta {
  */
 export const PERMISSION_META: Record<string, PermissionMeta> = {
     'database:read': {
-        label: 'Read database',
-        description: 'Query your site\'s content and settings tables. Cannot change data.',
+        label: 'Read its own data',
+        description: 'Read the database tables this plugin created. With this permission it cannot read your content, users or settings, and it cannot change data.',
         risk: 'low',
         icon: 'fa-database',
     },
     'database:write': {
-        label: 'Write database',
-        description: 'Insert, update or delete rows in your database. Can modify or destroy site data.',
+        label: 'Write its own data',
+        description: 'Create its own database tables, and add, change or delete rows in them. It cannot touch the tables of your site or of other plugins.',
         risk: 'high',
         icon: 'fa-database',
     },
@@ -93,8 +93,8 @@ export const PERMISSION_META: Record<string, PermissionMeta> = {
         icon: 'fa-user-secret',
     },
     'email:admin': {
-        label: 'Manage email',
-        description: 'Configure and administer the email/mail-server subsystem.',
+        label: 'Send email',
+        description: 'Send email from your site through its email provider, to any address and with any content. It cannot change the email settings or read mail.',
         risk: 'high',
         icon: 'fa-envelope',
     },

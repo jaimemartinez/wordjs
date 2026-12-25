@@ -2,16 +2,16 @@
   "schemaVersion": 1,
   "snapshot": {
     "restSource": {
-      "routeFiles": 54,
-      "endpointDeclarations": 381,
-      "mountDeclarations": 136,
-      "semanticSha256": "4006f9825d85a2fb658a30716e8ae4c3922eea65c61dfb4c32f6b282db721e2c"
+      "routeFiles": 53,
+      "endpointDeclarations": 370,
+      "mountDeclarations": 134,
+      "semanticSha256": "38a70d53fb0771f5383522bdc1abd94d31891acb73c58b8ac7b91937d95648d5"
     },
     "openapi": {
-      "paths": 299,
-      "operations": 375,
-      "coverage": 0.9843,
-      "semanticSha256": "115de59e22e18c4cb137a142395840276e70aa3ca01f95f635d62a311f3fc14f"
+      "paths": 293,
+      "operations": 365,
+      "coverage": 0.9865,
+      "semanticSha256": "947ce403e0667b5ef8de65fccb83bd732aba77b0921b4d1c8e4d167ea0bc6805"
     },
     "typingDebt": {
       "requestAny": {
@@ -51,8 +51,8 @@
       "semanticSha256": "a55bfd918edcf168f5b2ac7b8bb3a49d01d825497df27e9b2316876e69cd314e"
     },
     "verificationSurface": {
-      "backendTestFiles": 490,
-      "frontendTestFiles": 379,
+      "backendTestFiles": 496,
+      "frontendTestFiles": 384,
       "sandboxWorkflowSemanticSha256": "22de858abf3c0408aa7db1936414781014f1dfb409e5dd310d4eed02881d4119",
       "performanceBudgetsSha256": "5a608e783d98267030d14c9ce70edb7cc9f5354cbf006c31353648425d7a7556"
     }

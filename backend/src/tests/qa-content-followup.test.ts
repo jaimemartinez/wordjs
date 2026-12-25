@@ -159,6 +159,13 @@ test('a user uploads a profile picture (re-encoded to WebP), and removes it', as
     assert.strictEqual(notImage.status, 400);
     assert.strictEqual(notImage.body.code, 'rest_avatar_invalid');
 
+    // The form is one image: text fields beside it are bounded in number and size.
+    const many = request(app).put(`${B}/users/me/avatar`).set(bearer('pic'));
+    for (let i = 0; i < 10; i++) many.field(`f${i}`, 'x');
+    assert.strictEqual((await many).status, 400);
+    const big = await request(app).put(`${B}/users/me/avatar`).set(bearer('pic')).field('note', 'x'.repeat(64 * 1024)).attach('avatar', png, { filename: 'me.png', contentType: 'image/png' });
+    assert.strictEqual(big.status, 400, JSON.stringify(big.body));
+
     // A profile save cannot point avatar_url anywhere else.
     await request(app).put(`${B}/users/me`).set(bearer('pic')).send({ meta: { avatar_url: 'https://tracker.example/p.gif' } });
     assert.strictEqual((await request(app).get(`${B}/users/me`).set(bearer('pic'))).body.avatarUrl, up.body.avatarUrl);

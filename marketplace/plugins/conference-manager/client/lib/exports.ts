@@ -69,6 +69,9 @@ export function availableColumns(fields: ExportField[]): ExportColumn[] {
         { key: 'transport_paid', label: 'Transporte pagado', money: true, width: 16 },
         { key: 'transport_balance', label: 'Transporte saldo', money: true, width: 15 },
         { key: 'registration_date', label: 'Fecha de inscripción', width: 20 },
+        // 2.36.69: the day and the time apart, so a sheet can be sorted or filtered by either.
+        { key: 'registration_day', label: 'Día de inscripción', width: 14 },
+        { key: 'registration_time', label: 'Hora de inscripción', width: 12 },
         { key: 'notes', label: 'Notas (admin)', width: 30 },
     ];
 }
@@ -78,7 +81,22 @@ export function defaultColumnKeys(fields: ExportField[]): string[] {
     return [
         ...fields.slice(0, 2).map((f) => `field:${f.name}`),
         'reg_code', 'location', 'payment_status', 'balance', 'hotel_name', 'room_number',
+        'registration_day', 'registration_time',
     ];
+}
+
+/**
+ * The columns to start the custom export with, from the choice saved on this device. Without one (or none left),
+ * the defaults. 2.36.71: a choice saved before the day and time of registration existed (no `dayTime` mark) gets
+ * both added once, so they are selected for everyone; after that, unticking them is remembered.
+ */
+export function restoreColumnKeys(saved: any, defaults: string[], available: Set<string>): string[] {
+    const keys: string[] = Array.isArray(saved?.columns) ? saved.columns.filter((k: string) => available.has(k)) : [];
+    if (!keys.length) return defaults.filter((k) => available.has(k));
+    if (saved?.dayTime !== true) {
+        for (const k of ['registration_day', 'registration_time']) if (available.has(k) && !keys.includes(k)) keys.push(k);
+    }
+    return keys;
 }
 
 /** One cell of the custom roster. `extra` carries values the page resolves (e.g. transport labels). */
@@ -129,6 +147,9 @@ export function columnValue(p: ExportPerson, key: string, extra: { transport?: M
         case 'transport_paid': return { money: extra.transport?.get(Number(p.id))?.paid ?? 0 };
         case 'transport_balance': { const t = extra.transport?.get(Number(p.id)); return { money: t ? round2(t.due - t.paid) : 0 }; }
         case 'registration_date': return p.registration_date ? localStamp(p.registration_date) : '';
+        // 'YYYY-MM-DD' and 'HH:MM' of the same local stamp; a stamp without a time leaves the hour empty.
+        case 'registration_day': return p.registration_date ? localStamp(p.registration_date).slice(0, 10) : '';
+        case 'registration_time': { const t = p.registration_date ? localStamp(p.registration_date) : ''; return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(t) ? t.slice(11, 16) : ''; }
         default: return p[key] === undefined || p[key] === null ? '' : String(p[key]);
     }
 }

@@ -43,12 +43,19 @@ When editing another user who has two-factor authentication, **Reset two-factor*
 turns it off for them, for example when they lost their phone. It asks for your own password (and your
 two-factor code if you use two-factor), then acts at once. The bulk **Change role to…** asks the same.
 
+If you think someone else is using an account, open it and use the **Sessions** («Sesiones») card: **Sign out
+everywhere** («Cerrar todas sus sesiones») closes every session of that user at once, and **Also revoke their API
+tokens** («Revocar también sus tokens de API») stops their tokens too. It asks for your own password (and your
+two-factor code). Their password does not change: give them a new one if it may be known. Only an administrator
+can do it to another administrator.
+
 ### Editing your own row
 
 When you edit **your own** user from this list and change your email, your recovery email or your password, or
 turn on a plugin switch that changes your email, the form adds a **Current
-Password** field: type your password to save. A wrong one says **Current password is incorrect.** Editing other
-users never asks for it.
+Password** field: type your password to save. A wrong one says **Current password is incorrect.** Editing another
+user asks for your password (and your two-factor code) only when it gives access to a privileged account: creating
+one, giving someone a privileged role, or changing a privileged user's password or email.
 
 ## Bulk actions
 
@@ -77,4 +84,5 @@ Nothing but the account is deleted. Press **Delete account** («Eliminar cuenta�
 
 **Roles** lists every role with its capabilities. **Add New Role** («Agregar nuevo rol») creates one: give it a
 **Display Name** and tick its **Capabilities** (**Select All** / **Deselect All** help). Editing a role offers
-**Save Changes** and **Delete Role**.
+**Save Changes** and **Delete Role**. Adding a capability that gives control of the site (managing users, roles or
+settings) asks for your password, and your two-factor code if you use two-factor.

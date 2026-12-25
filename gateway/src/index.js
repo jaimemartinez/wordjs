@@ -28,6 +28,7 @@ require('winston-daily-rotate-file');
 const fs = require('fs');
 const path = require('path');
 
+const { createWorkerReload } = require('./worker-reload');
 const { createProxyServer, createUpstreamAgent, reloadingAgents, httpKeepAliveAgent } = require('./proxy-config');
 const { helmetOptions } = require('./security-headers');
 const clusterCa = require('./cluster-ca');
@@ -376,7 +377,14 @@ if (cluster.isPrimary) {
     // target url → when the cluster certificate it registered with expires (GET /cluster).
     const nodeCertExpiry = new Map();
 
+    // Workers a reload already replaced (src/worker-reload.js): their exit is expected and spawns nothing.
+    const workerReload = createWorkerReload({
+        cluster,
+        onRetire: (worker) => { edgeRefusals.remove(worker.id); workerTransport.remove(worker.id); },
+    });
+
     cluster.on('exit', (worker) => {
+        if (workerReload.exited(worker)) return;
         logger.error(`[Gateway] Worker ${worker.process.pid} died. Respawning...`);
         edgeRefusals.remove(worker.id);
         workerTransport.remove(worker.id);
@@ -635,10 +643,12 @@ if (cluster.isPrimary) {
     const RELOAD_AFTER_ANSWER_MS = 1000;
     const restartGateway = () => {
         logger.info('[Gateway] 🔄 Reloading workers...');
-        for (const id in cluster.workers) cluster.workers[id].kill();
+        workerReload.reload();
     };
 
     cluster.on('message', (worker, message) => {
+        // A replaced worker finishing its last requests no longer speaks for the public listener.
+        if (workerReload.isRetired(worker)) return;
         // NOTE: the former REGISTER_SERVICE branch was removed — nothing emits it, and it was an
         // UNAUTHENTICATED path into handleRegistration. All registration now flows through the mTLS
         // /register endpoint (identity-, route-, host- and owner-checked).

@@ -40,6 +40,9 @@ export function useDialogFocus(
         }, 20);
 
         const onKeyDown = (e: KeyboardEvent) => {
+            // Another dialog opened over this one (a password prompt, a confirmation) has the keyboard.
+            const layer = document.activeElement?.closest?.("[data-wjs-dialog-layer]");
+            if (layer && panelRef.current && !layer.contains(panelRef.current)) return;
             if (e.key === "Escape") {
                 e.preventDefault();
                 closeRef.current();

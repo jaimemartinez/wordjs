@@ -23,6 +23,23 @@ test('isBlockedIp blocks the dangerous ranges (v4)', () => {
     }
 });
 
+test('isBlockedIp blocks each private range up to its edges, and nothing next to it', () => {
+    // [first, last, the address before, the address after] — null where the neighbour is itself reserved.
+    const ranges: [string, string, string, string | null, string | null][] = [
+        ['10.0.0.0/8', '10.0.0.0', '10.255.255.255', '9.255.255.255', '11.0.0.0'],
+        ['172.16.0.0/12', '172.16.0.0', '172.31.255.255', '172.15.255.255', '172.32.0.0'],
+        ['192.168.0.0/16', '192.168.0.0', '192.168.255.255', '192.167.255.255', '192.169.0.0'],
+        ['127.0.0.0/8', '127.0.0.0', '127.255.255.255', '126.255.255.255', '128.0.0.0'],
+        ['169.254.0.0/16', '169.254.0.0', '169.254.255.255', '169.253.255.255', '169.255.0.0'],
+        ['100.64.0.0/10', '100.64.0.0', '100.127.255.255', '100.63.255.255', '100.128.0.0'],
+        ['fc00::/7', 'fc00::', 'fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', null, null],
+    ];
+    for (const [name, first, last, before, after] of ranges) {
+        for (const ip of [first, last]) assert.equal(eg.isBlockedIp(ip), true, `${name}: ${ip} must be BLOCKED`);
+        for (const ip of [before, after]) if (ip) assert.equal(eg.isBlockedIp(ip), false, `${name}: ${ip} is outside it`);
+    }
+});
+
 test('isBlockedIp allows public v4', () => {
     for (const ip of ['8.8.8.8', '1.1.1.1', '93.184.216.34', '172.15.0.1', '172.32.0.1', '11.0.0.1']) {
         assert.equal(eg.isBlockedIp(ip), false, `expected ${ip} to be ALLOWED`);

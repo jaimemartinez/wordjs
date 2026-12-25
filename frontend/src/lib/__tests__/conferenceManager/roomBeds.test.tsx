@@ -158,7 +158,9 @@ describe('the screens show the split', () => {
 
     it('«Sugerir reparto» with too few beds: the locations\' order, changed with the arrows and saved; a rule no room can keep is explained', () => {
         const sheet = read('../../../../../marketplace/plugins/conference-manager/client/admin/LodgingPlan.tsx');
-        expect(sheet).toContain('{plan.short && plan.order && plan.order.length > 1 && (');
+        // Also when beds are enough but the rules leave someone without one (2.36.63).
+        expect(sheet).toContain('{(plan.short || (plan.outcome && Number(plan.outcome.unplaced) > 0)) && plan.order && plan.order.length > 1 && (');
+        expect(sheet).toContain("tx('plan.order.hint.rules',");
         // ⇈ ↑ ↓ move a location at once and calculate nothing (2.36.47); the admin calculates when they choose — the
         // order is saved, then the plan — and «Aplicar» waits for it (the plan shown is the one applied).
         expect(sheet).toContain('list.splice(to, 0, item);');
@@ -208,7 +210,8 @@ describe('the screens show the split', () => {
 
     it('Alojamiento lists the hotels with a summary; a hotel\'s rooms (and their tools) only once it is entered', () => {
         const page = read('../../../../../marketplace/plugins/conference-manager/client/admin/page.tsx');
-        expect(page).toContain('return (open ? [open] : hotels).map(hotel => (');
+        // 2.36.56: the list honours the «Hospedaje» search (a hotel whose name, rooms or guests match).
+        expect(page).toContain('return (open ? [open] : hotels.filter(h => !found.active || found.hotelIds.has(Number(h.id)))).map(hotel => (');
         // The rooms and the allotment tools live in the entered hotel only.
         expect(page).toContain('{open ? (\n                    <div className="p-4 sm:p-8 bg-gray-50/30">'.split('\n').join(page.includes('\r\n') ? '\r\n' : '\n'));
         // The list: the summary (hotelStats) and the way in; back to all hotels from inside.

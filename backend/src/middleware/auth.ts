@@ -1198,6 +1198,23 @@ function issueSessionCookie(req: Request, res: Response, token: string, options:
     return false;
 }
 
+/**
+ * Does the page that sent this request say it was loaded over plain http from this very address? Read from
+ * Origin, which a browser sends with every POST and a page cannot set, or from Referer (GET /auth/me, which
+ * tells the login screen whether to show the form, carries no Origin). False when neither names this
+ * address: absence proves nothing.
+ */
+function pageLoadedOverHttp(req: Request): boolean {
+    const page = req.get('Origin') || req.get('Referer');
+    if (!page) return false;
+    try {
+        const { protocol, origin } = new URL(page);
+        return protocol === 'http:' && originAuthority(origin) !== undefined && originAuthority(origin) === trustedHost(req);
+    } catch {
+        return false;
+    }
+}
+
 /** Why a session may not be minted on this request: the connection, or the address itself. */
 type SignInRefusal = 'transport' | 'address';
 
@@ -1209,7 +1226,12 @@ type SignInRefusal = 'transport' | 'address';
  * a place where a 7-day bearer cookie is handed out, so outside development (where everything is allowed,
  * which is what keeps "my phone on the LAN IP" working) the rule is:
  *
- *   · the main address and loopback: unchanged — always allowed, exactly as before;
+ *   · loopback: always allowed;
+ *   · the main address: allowed, unless it is an https address and the page asking says it was itself
+ *     loaded over plain http ('transport', see pageLoadedOverHttp) — a password typed there crosses the
+ *     network in clear, and the Secure cookie it earns is dropped by the browser anyway. Judged by the
+ *     page and not by the connection: behind a proxy that terminates TLS without a trusted
+ *     X-Forwarded-Proto every request looks like plain http, and those sites must keep signing in;
  *   · the address must be ENABLED for sign-in ('address'). An alias or WORDJS_ALLOWED_HOSTS entry uses
  *     its declared `signIn` (core/host-policy computes the default). IP literals, tunnel names and .local
  *     names default to NO whatever their scheme (REDTEAM R2): the JWT outlives the name, and whoever is
@@ -1238,7 +1260,14 @@ function signInRefusal(req: Request): SignInRefusal | null {
     if (!siteHost) return null;
     const policy = siteHostPolicy.get();
     if (policy.dev) return null;
-    if (siteHost.cls === 'canonical' || siteHost.cls === 'loopback') return null;
+    if (siteHost.cls === 'loopback') return null;
+    if (siteHost.cls === 'canonical') {
+        // Multisite: another site's main address is canonical for THAT site, whose own scheme decides
+        // (as in sessionCookieSecure).
+        const secondary = typeof siteHost.siteId === 'number' && siteHost.siteId > 1;
+        const declared = secondary ? siteHost.entry?.scheme : policy.canonical?.scheme;
+        return declared === 'https' && siteHost.scheme !== 'https' && pageLoadedOverHttp(req) ? 'transport' : null;
+    }
 
     const insecure = siteHost.scheme !== 'https' && !!policy.canonical && policy.canonical.scheme === 'https';
     const entry = siteHost.entry && 'risk' in siteHost.entry ? siteHost.entry : null;
@@ -1271,7 +1300,7 @@ function refuseInsecureSignIn(req: Request, res: Response): boolean {
     res.status(403).json({
         code: 'rest_insecure_transport',
         message: reason === 'transport'
-            ? 'Signing in over an unencrypted connection is not allowed at this address. Open the site at its main address to sign in.'
+            ? 'Signing in over an unencrypted connection is not allowed at this address. Open the site at its main address, over https, to sign in.'
             : 'Signing in is not enabled at this address. Open the site at its main address to sign in.',
         data: { status: 403, reason }
     });
@@ -1855,11 +1884,30 @@ function csrfProtection(req: Request, res: Response, next: NextFunction) {
 
     // A plugin WEBHOOK route (core/plugin-webhooks): a signed server-to-server POST that sends no Origin
     // or Referer. The exemption grants nothing — the host resolves no user and forwards no cookie to
-    // such a route; the plugin authenticates the sender by the body's signature.
+    // such a route; the plugin authenticates the sender by the body's signature. The path alone decides
+    // here, before routing, so the request is remembered: an ordinary plugin route that turns out to serve
+    // it runs the skipped check first (csrfUnlessWebhookHandler).
     if (require('../core/plugin-webhooks').isWebhookRequest(req)) {
+        webhookExempted.add(req);
         return next();
     }
+    return csrfGate(req, res, next);
+}
 
+/** Requests csrfProtection let through because their path is a plugin webhook's. */
+const webhookExempted: WeakSet<object> = new WeakSet();
+
+/**
+ * For every plugin route that is NOT a webhook on a fixed path (core/plugin-isolate mounts it): a request exempted for its
+ * path, but served by this route because its pattern also matches and was registered first, gets the full
+ * CSRF check after all. A no-op for every other request.
+ */
+function csrfUnlessWebhookHandler(req: Request, res: Response, next: NextFunction) {
+    return webhookExempted.has(req) ? csrfGate(req, res, next) : next();
+}
+
+/** The two checks of csrfProtection, for a state-changing request no exemption covers. */
+function csrfGate(req: Request, res: Response, next: NextFunction) {
     const origin = req.get('Origin');
     const referer = req.get('Referer');
     const host = trustedHost(req);
@@ -1970,6 +2018,7 @@ module.exports = {
     generateToken,
     verifyToken,
     csrfProtection,
+    csrfUnlessWebhookHandler,
     // Same-origin boundary — ONE trusted-host derivation and ONE allow-list, consumed by every gate that
     // asks the question (csrfProtection here, sameOrigin() in routes/collab.ts). Exported so there is
     // nothing left to copy.

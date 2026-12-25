@@ -12,6 +12,7 @@ import { useModal } from "@/contexts/ModalContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { registerTranslations } from "@/lib/i18n";
+import RecordRetention from "@/components/RecordRetention";
 import { PageHeader, Card, EmptyState, DataTable, Pagination, UnstyledButton } from "@/components/ui";
 
 // The core dictionary (lib/i18n.ts) has no forms.* keys; register them through the same public
@@ -331,6 +332,7 @@ export default function FormsPage() {
                     </>
                 )}
             </Card>
+            <RecordRetention table="forms" />
         </div>
     );
 }

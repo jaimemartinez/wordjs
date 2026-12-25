@@ -227,3 +227,51 @@ describe('analytics retention — the table finally has an age', () => {
         assert.deepStrictEqual(await survivors(), ['/r/fresh', '/r/very-old']);
     });
 });
+
+describe('GET /analytics/stats data: one entry per day, never per weekday name', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');   // a Wednesday
+    const seed = async (iso: string, type = 'page_view') => {
+        const tag = `/stats/${iso}/${type}`;
+        assert.strictEqual((await track({ type, resource: tag })).status, 200);
+        await dbAsync.run(`UPDATE wordjs_analytics SET created_at = datetime(?, 'unixepoch') WHERE resource = ?`, [Date.parse(iso) / 1000, tag]);
+    };
+
+    it('the 30-day chart keeps four Mondays apart instead of adding them into one bar', async () => {
+        await dbAsync.run('DELETE FROM wordjs_analytics');
+        for (const day of ['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21']) await seed(`${day}T10:00:00Z`);
+        await seed('2026-12-21T11:00:00Z', 'click');
+
+        const stats = await analytics.getStats('monthly', NOW);
+        assert.strictEqual(stats.length, 30, 'thirty days, thirty entries');
+        assert.strictEqual(new Set(stats.map((d: any) => d.name)).size, 30, 'and thirty different labels');
+        const busy = stats.filter((d: any) => d.traffic || d.engagement);
+        assert.deepStrictEqual(busy.map((d: any) => [d.date, d.traffic, d.engagement]),
+            [['2026-11-30', 1, 0], ['2026-12-07', 1, 0], ['2026-12-14', 1, 0], ['2026-12-21', 1, 1]]);
+    });
+
+    it('the 7-day chart does not add the same weekday of last week to today', async () => {
+        await dbAsync.run('DELETE FROM wordjs_analytics');
+        await seed('2026-12-16T18:00:00Z');   // last Wednesday, less than 7 × 24 hours ago
+        await seed('2026-12-23T09:00:00Z');   // today
+        const stats = await analytics.getStats('weekly', NOW);
+        assert.strictEqual(stats.length, 7);
+        assert.deepStrictEqual([stats[0].date, stats[6].date], ['2026-12-17', '2026-12-23']);
+        assert.strictEqual(stats.reduce((n: number, d: any) => n + d.traffic, 0), 1);
+        assert.strictEqual(stats[6].traffic, 1);
+    });
+
+    it('a day starts at midnight in the site time zone, not in the server\'s', async () => {
+        const { updateOption } = require('../core/options');
+        await dbAsync.run('DELETE FROM wordjs_analytics');
+        await seed('2026-12-22T04:30:00Z');   // 23:30 on the 21st in Bogotá
+        await seed('2026-12-22T05:30:00Z');   // 00:30 on the 22nd in Bogotá
+        await updateOption('timezone_string', 'America/Bogota');
+        try {
+            const byDay = Object.fromEntries((await analytics.getStats('weekly', NOW)).map((d: any) => [d.date, d.traffic]));
+            assert.strictEqual(byDay['2026-12-21'], 1);
+            assert.strictEqual(byDay['2026-12-22'], 1);
+        } finally {
+            await updateOption('timezone_string', 'UTC');
+        }
+    });
+});

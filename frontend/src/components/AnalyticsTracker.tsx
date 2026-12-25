@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { csrfHeaders } from '@/lib/csrf';
+import { pageViewResource } from '@/lib/pageView';
 
 export function AnalyticsTracker() {
     const pathname = usePathname();
@@ -16,6 +17,9 @@ export function AnalyticsTracker() {
         // Simple logic to avoid double-tracking the exact same URL instantly (Strict Mode quirk)
         if (lastTracked.current === url) return;
         lastTracked.current = url;
+
+        const resource = pageViewResource(pathname, searchParams);
+        if (!resource) return;
 
         // Fire and forget
         const track = async () => {
@@ -32,7 +36,7 @@ export function AnalyticsTracker() {
                     headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
                     body: JSON.stringify({
                         type: 'page_view',
-                        resource: url
+                        resource
                     })
                 });
             } catch {

@@ -69,7 +69,7 @@ let dbAsync: any;
 let ownerId = 0;
 let token = '';
 const session = () => `Bearer ${jwt.sign({ userId: ownerId, username: 'owner' }, SECRET, { algorithm: 'HS256', expiresIn: '1h' })}`;
-const cleanup = (auth: string, file: string) => request(app).post(`${B}/db-migration/cleanup`).set('Authorization', auth).send({ file });
+const cleanup = (auth: string, file: string) => request(app).post(`${B}/db-migration/cleanup`).set('Authorization', auth).send({ file, currentPassword: PASSWORD });
 
 /** Every path fs.unlinkSync / fs.rmSync was asked to delete while `fn` ran. */
 async function deletionsDuring(fn: () => Promise<any>): Promise<{ result: any; deleted: string[] }> {
@@ -202,6 +202,33 @@ describe('a stale database is still cleaned — by an interactive session only',
     });
 });
 
+describe('both database actions are confirmed with the account password', () => {
+    // An invalid driver is the cheapest probe of /migrate: the handler answers it with a 400 and touches nothing.
+    const actions: Array<[string, any, number]> = [
+        ['migrate', { targetDriver: 'not-a-driver' }, 400],
+        ['cleanup', { file: 'wordjs.db' }, 200],
+    ];
+    const send = (action: string, auth: string, body: any) => request(app).post(`${B}/db-migration/${action}`).set('Authorization', auth).send(body);
+
+    for (const [action, body, reached] of actions) {
+        it(`${action}: a session without the password, or with a wrong one, changes nothing`, async () => {
+            const leftover = path.join(DATA, 'wordjs.db');
+            fs.writeFileSync(leftover, 'old');
+            const auth = session();
+            const none = await send(action, auth, body);
+            assert.strictEqual(none.status, 403, JSON.stringify(none.body));
+            assert.strictEqual(none.body.code, 'rest_sudo_required');
+            const wrong = await send(action, auth, { ...body, currentPassword: 'nope' });
+            assert.strictEqual(wrong.status, 403, JSON.stringify(wrong.body));
+            assert.strictEqual(wrong.body.code, 'rest_bad_current_password');
+            assert.ok(fs.existsSync(leftover), 'nothing was deleted');
+            const right = await send(action, auth, { ...body, currentPassword: PASSWORD });
+            assert.strictEqual(right.status, reached, JSON.stringify(right.body));
+            fs.rmSync(leftover, { force: true });
+        });
+    }
+});
+
 describe('POST /db-migration/migrate: a SQLite target that is the live file is refused (the twin)', () => {
     it('config names the pure-JS driver on wordjs-native.db; migrating to sqlite-native would replace that file', async () => {
         // A configuration the cleanup's rule also covers: { dbDriver: 'sqlite-legacy', dbPath: './data/wordjs-native.db' }.
@@ -214,7 +241,7 @@ describe('POST /db-migration/migrate: a SQLite target that is the live file is r
         config.dbDriver = 'sqlite-legacy';
         let res: any;
         try {
-            const out = await deletionsDuring(() => request(app).post(`${B}/db-migration/migrate`).set('Authorization', session()).send({ targetDriver: 'sqlite-native' }));
+            const out = await deletionsDuring(() => request(app).post(`${B}/db-migration/migrate`).set('Authorization', session()).send({ targetDriver: 'sqlite-native', currentPassword: PASSWORD }));
             res = out.result;
             assertLiveUntouched(out.deleted, 'migrate');
         } finally {

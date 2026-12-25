@@ -25,7 +25,7 @@ The friendliest path is the bundled wizard.
 1.  In the WordJS admin, open **Import** in the sidebar (route: `/admin/import`).
 2.  Drag your `.xml` / `.wxr` file onto the dropzone, or click to browse.
 3.  The file is **analyzed first** (a dry run — nothing is written yet). You'll see a preview of what was found: posts, pages, categories, tags, authors, comments, attachments and menu items, plus the WXR version.
-4.  Choose your options (see below), then click **Start import**.
+4.  Choose your options (see below), then click **Start import**. The import runs on the server, one at a time per site, and the screen shows its progress; leaving the page does not stop it.
 5.  When it finishes you get a summary — how many of each entity were **created** vs **skipped/matched** — and an expandable list of any per-item issues (the import keeps going past individual failures rather than aborting).
 
 ### Import options
@@ -283,4 +283,5 @@ This means you can analyze, do a partial import, fix something, and run again wi
 *   **Reset author passwords.** Tell imported authors to use the password-reset flow (their accounts exist but have unknown random passwords).
 *   **Check `summary.media.failures`** and re-run the import for anything that failed (a retry costs nothing for the files that already landed). If a handful of files are simply gone from the old host, copy them into `uploads/` at the path the summary names.
 *   **Assign your menus to theme locations** under **Menus** in the admin sidebar (`/admin/menus`) — a stock WXR carries no `nav_menu_locations`, so the menus and their items are imported but not yet placed.
+*   **Old feed subscribers keep working.** `/feed`, `/comments/feed` and `/category|tag|author/<slug>/feed` redirect to this site's feeds.
 *   **Spot-check content**, especially classic-editor posts (paragraph wrapping) and any custom fields your theme/plugins rely on.

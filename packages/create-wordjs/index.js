@@ -42,9 +42,13 @@ const REPO = 'jaimemartinez/wordjs';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
+const readline = require('readline');
 const { spawn, spawnSync } = require('child_process');
+
+const DEFAULT_SITE_DIR = 'my-wordjs-site';
 
 // Every npm this process starts (release:install and the npm installs inside it, the server scripts)
 // inherits this: npm's "new major version of npm available" notice otherwise lands in the middle of
@@ -67,6 +71,7 @@ Options:
   --version <tag>       Install/upgrade to a specific release tag (e.g. vX.Y.Z) instead of the latest.
   --allow-unverified    Install a GitHub release that publishes no .sha256 for its bundle (only very old
                         releases). Without it such a release is refused: nothing would be verified.
+                        No effect on newer releases: those always need a valid signature.
   --http                Serve plain HTTP instead of self-signed HTTPS (sets WORDJS_HTTP=1). (create)
   --no-start            Scaffold + install dependencies only; don't start the server.
   --yes, -y             Skip the confirmation prompt (required when upgrading non-interactively).
@@ -129,7 +134,12 @@ function fail(message, hint) {
     process.exit(1);
 }
 
-function parseArgs(argv) {
+/** A person at a terminal: not a pipe, a script or CI. */
+function isInteractive(env = process.env, stdin = process.stdin, stdout = process.stdout) {
+    return !!(stdin.isTTY && stdout.isTTY) && !env.CI;
+}
+
+function parseArgs(argv, interactive = false) {
     const opts = {
         mode: 'create', dir: null, zip: null, version: null, http: false, start: true, yes: false, force: false, install: true,
         role: null, gateway: null, token: null, caHash: null, advertise: null, enrollPort: null, host: null,
@@ -196,10 +206,22 @@ function parseArgs(argv) {
         if (opts.mode === 'upgrade') opts.dir = '.';                                   // upgrade defaults to cwd
         else if (opts.mode === 'gateway') opts.dir = 'wordjs-gateway';
         else if (opts.mode === 'join') opts.dir = opts.role ? `wordjs-${opts.role}` : 'wordjs-node';
+        // main() asks for it. With --no-start (scripts, images) a missing directory stays an error.
+        else if (interactive && opts.start) opts.askDir = true;
         else fail('Please specify a directory for your new site.', 'Example: npx create-wordjs@latest my-site');
     }
     if (opts.version && /^\d/.test(opts.version)) opts.version = 'v' + opts.version;   // accept "2.1.0" for "v2.1.0"
     return opts;
+}
+
+/** Ask for the new site's directory; Enter takes the suggestion. */
+function askDirectory(input = process.stdin, output = process.stdout) {
+    return new Promise((resolve) => {
+        const rl = readline.createInterface({ input, output });
+        let answer = null;
+        rl.question(`Directory for your new site (${DEFAULT_SITE_DIR}): `, (a) => { answer = a.trim() || DEFAULT_SITE_DIR; rl.close(); });
+        rl.on('close', () => resolve(answer)); // null: Ctrl+C / Ctrl+D, nothing was chosen
+    });
 }
 
 // --- tiny https helpers (plain node:https, no token, redirects followed) -----------------------
@@ -240,7 +262,8 @@ function readBody(res) {
 // extracted. release.yml publishes `wordjs-<tag>.zip.sha256` (sha256sum format: `<hex>  <name>`) next
 // to every tag-named bundle; the GitHub flow downloads it and refuses a ZIP whose digest differs.
 // A release that publishes no checksum (only those from before that asset existed) is refused unless
-// the operator passes --allow-unverified, which says out loud that nothing was checked. `--sha256 <hex>`
+// the operator passes --allow-unverified, which says out loud that nothing was checked; the flag never
+// applies to a release that must be signed (SIGNATURE_REQUIRED_SINCE below). `--sha256 <hex>`
 // pins a digest the user obtained out of band, for `--zip` sources (and on top of the release checksum
 // when both are present).
 //
@@ -258,6 +281,12 @@ const RELEASE_SIGNING_KEYS = [
 ];
 /** The first release tag every later release must be signed from (e.g. 'v2.12.0'), or null. */
 const SIGNATURE_REQUIRED_SINCE = 'v2.11.30';
+
+/** Must this release be signed? A tag that is not a version cannot be shown to be older, so it must. */
+function signatureRequired(tag, keys = RELEASE_SIGNING_KEYS, requiredSince = SIGNATURE_REQUIRED_SINCE) {
+    if (!Array.isArray(keys) || !keys.length || !requiredSince) return false;
+    return !/^v?\d+\.\d+\.\d+(?:[-+]|$)/.test(String(tag || '')) || compareTags(tag, requiredSince) >= 0;
+}
 
 /** Numeric x.y.z compare of two tags (pre-release suffixes ignored); <0, 0 or >0. */
 function compareTags(a, b) {
@@ -293,7 +322,7 @@ function signatureVerdict({ tag, checksumText, signatureText, keys = RELEASE_SIG
             ? { ok: true, state: 'verified' }
             : { ok: false, reason: `the release's checksum signature does not match the WordJS release key` };
     }
-    if (haveKeys && requiredSince && compareTags(tag, requiredSince) >= 0) {
+    if (signatureRequired(tag, keys, requiredSince)) {
         return { ok: false, reason: `release ${tag} publishes no checksum signature, and every release since ${requiredSince} must` };
     }
     return { ok: true, state: 'unsigned' };
@@ -621,6 +650,12 @@ async function obtainBundleZip(opts) {
         const asset = await resolveReleaseAsset(opts.version);
         tag = asset.tag;
         console.log(`  Found ${asset.tag} → ${asset.name}`);
+        // The signature is over the checksum file, so without that file there is nothing to verify: a
+        // release that must be signed is refused here, whatever the flags.
+        if (!asset.checksumUrl && signatureRequired(asset.tag)) {
+            fail(`Release ${asset.tag} publishes no signed ${asset.name}.sha256, and every release since ${SIGNATURE_REQUIRED_SINCE} must.`,
+                'Refusing to install it, with or without --allow-unverified: the download may not come from the WordJS project.');
+        }
         if (!asset.checksumUrl && !opts.allowUnverified) {
             fail(`Release ${asset.tag} publishes no ${asset.name}.sha256, so its download cannot be verified.`,
                 'Refusing to install it. Pick a release that publishes a checksum, or pass --allow-unverified if you accept installing it unchecked.');
@@ -646,7 +681,7 @@ async function obtainBundleZip(opts) {
             }
             checks.push({ expected, source: asset.checksumName });
         } else {
-            // Only reachable with --allow-unverified: say plainly that nothing was verified.
+            // Only reachable with --allow-unverified on a release from before signatures: say plainly that nothing was verified.
             console.warn(`  ⚠️  Release ${asset.tag} publishes no ${asset.name}.sha256 — the download's integrity`);
             console.warn('     could NOT be verified (--allow-unverified).');
             console.warn('     Pin one with --sha256 <hex> if you have it from a trusted source.');
@@ -1553,10 +1588,67 @@ async function join(opts) {
     console.log(line + '\n');
 }
 
+// --- opening the browser ------------------------------------------------------------------------
+
+/** Whether there is a browser to open here: a person at a terminal, and on Linux a desktop session. */
+function canOpenBrowser(platform = process.platform, env = process.env, interactive = isInteractive(env)) {
+    if (!interactive || env.SSH_CONNECTION) return false;
+    return platform === 'win32' || platform === 'darwin' || !!(env.DISPLAY || env.WAYLAND_DISPLAY);
+}
+
+/** The system's own "open this" command. */
+function openerFor(platform, file) {
+    if (platform === 'win32') return ['explorer.exe', [file]];
+    if (platform === 'darwin') return ['open', [file]];
+    return ['xdg-open', [file]];
+}
+
+/** Resolve true once `url` answers with a page (the self-signed certificate is accepted), false on timeout. */
+async function waitForPage(url, { timeoutMs = 5 * 60 * 1000, everyMs = 1000 } = {}) {
+    const client = url.startsWith('https:') ? https : http;
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+        const up = await new Promise((resolve) => {
+            // This server is on this machine and nothing is sent to it: only "does it answer yet?".
+            const req = client.get(url, { rejectUnauthorized: false, timeout: 10_000 }, (res) => { res.resume(); resolve(res.statusCode < 400); });
+            req.on('timeout', () => req.destroy());
+            req.on('error', () => resolve(false));
+        });
+        if (up) return true;
+        await new Promise((r) => { setTimeout(r, everyMs).unref(); });
+    }
+    return false;
+}
+
+/**
+ * Open the install page once the server answers. The browser is given a small local page that goes to the
+ * URL, not the URL itself: a command line is visible to every user of the machine, and the URL carries the
+ * install token. The page is private to this user (0600) and removed a minute later, or when this process
+ * exits (a token is good for one run of the server only). It lives inside the site because a sandboxed browser may not read the system's temporary folder.
+ */
+async function openWhenReady(url, siteDir, { platform = process.platform, run = spawn, wait = waitForPage } = {}) {
+    if (!await wait(url.split('#')[0])) return false;
+    const file = path.join(siteDir, 'open-install.html');
+    const remove = () => { try { fs.unlinkSync(file); } catch { /* already gone */ } };
+    remove();
+    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8"><title>WordJS</title><script>location.replace(${JSON.stringify(url)})</script>`, { mode: 0o600, flag: 'wx' });
+    process.once('exit', remove);
+    setTimeout(remove, 60_000).unref();
+    const [cmd, args] = openerFor(platform, file);
+    const child = run(cmd, args, { stdio: 'ignore', detached: true });
+    child.on('error', () => { /* no opener: the URL is printed above */ });
+    child.unref();
+    return true;
+}
+
 // --- main ---------------------------------------------------------------------------------------
 
 async function main() {
-    const opts = parseArgs(process.argv.slice(2));
+    const opts = parseArgs(process.argv.slice(2), isInteractive());
+    if (opts.askDir) {
+        opts.dir = await askDirectory();
+        if (!opts.dir) fail('No directory chosen; nothing was created.');
+    }
     // Checked before anything is downloaded: the unit names this machine's node and site paths, so it
     // can only be generated on the Linux host that will run it.
     if (opts.systemd && process.platform !== 'linux') {
@@ -1690,7 +1782,9 @@ async function main() {
     // banner in backend/src/core/install-token.ts.
     console.log(`   → ${proto}://localhost:3000/install#token=${token}`);
     console.log('');
-    console.log('   • The server is starting below — give it ~15–30 seconds, then open the URL.');
+    console.log(canOpenBrowser()
+        ? '   • The server is starting below — your browser opens by itself when it is ready (~15–30 seconds).'
+        : '   • The server is starting below — give it ~15–30 seconds, then open the URL.');
     if (!opts.http) {
         console.log('   • HTTPS uses a locally generated self-signed certificate, so your browser will');
         console.log('     warn once ("Your connection is not private") — click Advanced → Proceed.');
@@ -1715,6 +1809,7 @@ async function main() {
     });
     child.on('error', (e) => fail(`Could not start the server: ${e.message}`, `Run it manually: cd ${opts.dir} && npm run start:mono`));
     child.on('exit', (code) => process.exit(code == null ? 0 : code));
+    if (canOpenBrowser()) openWhenReady(`${proto}://localhost:3000/install#token=${token}`, targetDir).catch(() => { /* the URL is printed above */ });
 }
 
 // Run only when invoked as the CLI, so the pure helpers above can be required and exercised.
@@ -1723,9 +1818,10 @@ if (require.main === module) {
 }
 
 module.exports = {
-    pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, compareTags,
+    pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, signatureRequired, compareTags,
     RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, extractZip, normalizeSha256, parseChecksumFile, classifyZipSource, sha256File,
-    parseArgs, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,
+    canOpenBrowser, openerFor, waitForPage, openWhenReady,
+    parseArgs, askDirectory, isInteractive, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,
     copyMerge, PRESERVE_ON_UPGRADE, ROLE_CONFIGS, installRoles, runsGateway,
     sysctlDropIn, serviceUserProblem, systemdPreflight, createSystemdStagingDir, LOW_PORT_ADVICE, HELP, installedFileMode,
     installDirOwner, restoreInstallOwner,

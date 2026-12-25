@@ -7,6 +7,7 @@ import BreakableToken, { TOKEN_WRAP_CLASS } from "./BreakableToken";
 import { PermissionRow, RiskBadge, RISK_CLASSES, TOKEN_CLASS, REASON_LABEL_CLASS, PERMISSION_TOGGLE_CLASS, PERMISSION_DETAILS_CLASS } from "./PermissionRow";
 import { activationAsksNothing, activationGrant, activationLeavesSomeOff, ceilingAllows, rolesHeldState } from "./grantState";
 import DialogLayer from "@/components/DialogLayer";
+import PluginDialogPanel from "./PluginDialogPanel";
 import { PendingLabel, PluginToggleButton, type PluginPendingAction } from "./PluginActionButtons";
 import { permMeta } from "@/lib/permissionMeta";
 import { reloadActivePlugins } from "@/lib/plugins";
@@ -279,6 +280,8 @@ export default function PluginsPage() {
     // Structured activation-reject panel (missing grants vs hard-blocked dangerous calls).
     const [rejection, setRejection] = useState<{ pluginName: string; message?: string; missingPermissions?: string[]; dangerousCalls?: string[]; sandbox?: SandboxRefusal } | null>(null);
 
+    // The delete dialog opens on its password field.
+    const deletePasswordRef = useRef<HTMLInputElement>(null);
     // Per-plugin detail drawer.
     const [detailPlugin, setDetailPlugin] = useState<Plugin | null>(null);
 
@@ -824,12 +827,12 @@ export default function PluginsPage() {
                 Explains exactly WHAT will be disabled, that it is PERMANENT, and asks for consent. */}
             {portConflictPrompt && (
                 <DialogLayer className="bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
-                    <div className="bg-white/95 backdrop-blur-lg rounded-[32px] p-8 max-w-md w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 transform transition-all scale-100">
+                    <PluginDialogPanel titleId="plugin-dialog-port-conflict" onClose={() => setPortConflictPrompt(null)} busy={freeingPort} className="bg-white/95 backdrop-blur-lg rounded-[32px] p-8 max-w-md w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 transform transition-all scale-100">
                         <div className="flex items-center gap-4 mb-6">
                             <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center flex-shrink-0 text-amber-600 shadow-sm">
                                 <FaUnlock className="text-xl" />
                             </div>
-                            <h3 className="text-xl font-extrabold text-slate-900">{t('plugins.freeport.title')} {portConflictPrompt.conflict.port}?</h3>
+                            <h3 id="plugin-dialog-port-conflict" className="text-xl font-extrabold text-slate-900">{t('plugins.freeport.title')} {portConflictPrompt.conflict.port}?</h3>
                         </div>
 
                         <div className="mb-6 text-slate-500 leading-relaxed space-y-3.5 text-xs font-semibold">
@@ -858,7 +861,7 @@ export default function PluginsPage() {
                                 {t('plugins.freeport.confirm')}
                             </Button>
                         </div>
-                    </div>
+                    </PluginDialogPanel>
                 </DialogLayer>
             )}
 
@@ -875,12 +878,12 @@ export default function PluginsPage() {
             {/* Companion-theme installed: offer the optional one-click switch (option B). */}
             {themeSwitchPrompt && (
                 <DialogLayer className="bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
-                    <div className="bg-white/95 backdrop-blur-lg rounded-[32px] p-8 max-w-md w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 transform transition-all scale-100">
+                    <PluginDialogPanel titleId="plugin-dialog-theme-switch" onClose={() => setThemeSwitchPrompt(null)} busy={switchingTheme} className="bg-white/95 backdrop-blur-lg rounded-[32px] p-8 max-w-md w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 transform transition-all scale-100">
                         <div className="flex items-center gap-4 mb-6">
                             <div className="w-14 h-14 rounded-2xl bg-violet-50 border border-violet-100 flex items-center justify-center flex-shrink-0 text-violet-600 shadow-sm">
                                 <FaPalette className="text-xl" />
                             </div>
-                            <h3 className="text-xl font-extrabold text-slate-900">{t('plugins.theme.installed')}</h3>
+                            <h3 id="plugin-dialog-theme-switch" className="text-xl font-extrabold text-slate-900">{t('plugins.theme.installed')}</h3>
                         </div>
                         <div className="mb-6 text-slate-500 leading-relaxed space-y-3.5 text-xs font-semibold">
                             <p>
@@ -904,19 +907,19 @@ export default function PluginsPage() {
                                 {t('plugins.theme.switchNow')}
                             </Button>
                         </div>
-                    </div>
+                    </PluginDialogPanel>
                 </DialogLayer>
             )}
 
             {/* Delete Confirmation Modal */}
             {deleteModalOpen && (
                 <DialogLayer className="bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
-                    <div className="bg-white/95 backdrop-blur-lg rounded-[32px] p-8 max-w-md w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 transform transition-all scale-100">
+                    <PluginDialogPanel titleId="plugin-dialog-delete" onClose={() => setDeleteModalOpen(false)} busy={!!deletePending} initialFocus={deletePasswordRef} className="bg-white/95 backdrop-blur-lg rounded-[32px] p-8 max-w-md w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 transform transition-all scale-100">
                         <div className="flex items-center gap-4 mb-6">
                             <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center flex-shrink-0 text-rose-500 shadow-sm">
                                 <FaExclamationTriangle className="text-xl" />
                             </div>
-                            <h3 className="text-xl font-extrabold text-slate-900">{t('plugins.delete.title')}</h3>
+                            <h3 id="plugin-dialog-delete" className="text-xl font-extrabold text-slate-900">{t('plugins.delete.title')}</h3>
                         </div>
 
                         <p className="mb-6 text-slate-600 text-xs font-semibold leading-relaxed">
@@ -937,7 +940,7 @@ export default function PluginsPage() {
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder={t('users.password')}
                                 error={deleteError || undefined}
-                                autoFocus
+                                ref={deletePasswordRef}
                             />
                         </div>
 
@@ -962,21 +965,21 @@ export default function PluginsPage() {
                                 <PendingLabel pending={deletePending} label={t('plugins.delete.confirm')} t={t} />
                             </Button>
                         </div>
-                    </div>
+                    </PluginDialogPanel>
                 </DialogLayer>
             )}
 
             {/* Activation Rejection Modal — structured (missing grants vs hard-blocked dangerous calls) */}
             {rejection && (
                 <DialogLayer className="bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-                    <div className="bg-white/95 backdrop-blur-lg rounded-[32px] max-w-lg w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 max-h-[85dvh] flex flex-col transform transition-all scale-100">
+                    <PluginDialogPanel titleId="plugin-dialog-rejection" onClose={() => setRejection(null)} className="bg-white/95 backdrop-blur-lg rounded-[32px] max-w-lg w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 max-h-[85dvh] flex flex-col transform transition-all scale-100">
                         <div className="p-8 pb-4 flex-shrink-0">
                             <div className="flex items-center gap-4">
                                 <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center flex-shrink-0 text-rose-500 shadow-sm">
                                     <FaShieldAlt className="text-xl" />
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-extrabold text-slate-900">{rejection.sandbox ? t('plugins.sandbox.unavailableTitle') : t('plugins.activation.blocked')}</h3>
+                                    <h3 id="plugin-dialog-rejection" className="text-lg font-extrabold text-slate-900">{rejection.sandbox ? t('plugins.sandbox.unavailableTitle') : t('plugins.activation.blocked')}</h3>
                                     <p className="text-xs text-slate-400 font-semibold mt-0.5">{rejection.pluginName}</p>
                                 </div>
                             </div>
@@ -1020,7 +1023,7 @@ export default function PluginsPage() {
                                 {t('common.close') || 'Close'}
                             </Button>
                         </div>
-                    </div>
+                    </PluginDialogPanel>
                 </DialogLayer>
             )}
 
@@ -1028,14 +1031,14 @@ export default function PluginsPage() {
             {detailPlugin && (
                 <DialogLayer className="flex justify-end animate-in fade-in duration-300">
                     <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => setDetailPlugin(null)} />
-                    <div className="relative bg-white/95 backdrop-blur-lg w-full max-w-md h-full shadow-[0_0_50px_rgba(0,0,0,0.15)] flex flex-col border-l border-slate-200/50 animate-in slide-in-from-right duration-300">
+                    <PluginDialogPanel titleId="plugin-dialog-detail" onClose={() => setDetailPlugin(null)} className="relative bg-white/95 backdrop-blur-lg w-full max-w-md h-full shadow-[0_0_50px_rgba(0,0,0,0.15)] flex flex-col border-l border-slate-200/50 animate-in slide-in-from-right duration-300">
                         <div className="p-6 border-b border-slate-100 flex items-start justify-between gap-4">
                             <div className="flex items-center gap-3 min-w-0">
                                 <div className={`p-3.5 rounded-2xl transition-all duration-300 ${detailPlugin.active ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-100 text-slate-400'}`}>
                                     <FaPlug className="text-lg" />
                                 </div>
                                 <div className="min-w-0">
-                                    <h3 className="text-base font-extrabold text-slate-900 truncate" title={detailPlugin.name}>{detailPlugin.name}</h3>
+                                    <h3 id="plugin-dialog-detail" className="text-base font-extrabold text-slate-900 truncate" title={detailPlugin.name}>{detailPlugin.name}</h3>
                                     <p className="text-[11px] text-slate-400 font-mono mt-0.5 truncate">{detailPlugin.slug} · v{detailPlugin.version}</p>
                                 </div>
                             </div>
@@ -1149,14 +1152,14 @@ export default function PluginsPage() {
                                 )}
                             </div>
                         </div>
-                    </div>
+                    </PluginDialogPanel>
                 </DialogLayer>
             )}
 
             {/* Plugin Permissions Modal (activation consent) */}
             {permissionModalOpen && pluginToActivate && (
                 <DialogLayer className="bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
-                    <div className="bg-white/95 backdrop-blur-lg rounded-[32px] max-w-lg w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 max-h-[85dvh] flex flex-col transform transition-all scale-100">
+                    <PluginDialogPanel titleId="plugin-dialog-activate" onClose={() => { setPermissionModalOpen(false); setPluginToActivate(null); }} busy={!!activatePending} className="bg-white/95 backdrop-blur-lg rounded-[32px] max-w-lg w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 max-h-[85dvh] flex flex-col transform transition-all scale-100">
 
                         {/* Header - Fixed */}
                         <div className="p-8 pb-4 flex-shrink-0">
@@ -1164,7 +1167,7 @@ export default function PluginsPage() {
                                 <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center flex-shrink-0 text-blue-600 shadow-sm">
                                     <FaPlug className="text-xl" />
                                 </div>
-                                <h3 className="text-xl font-extrabold text-slate-900">{t('plugins.permissions')}</h3>
+                                <h3 id="plugin-dialog-activate" className="text-xl font-extrabold text-slate-900">{t('plugins.permissions')}</h3>
                             </div>
                         </div>
 
@@ -1224,19 +1227,19 @@ export default function PluginsPage() {
                                 <PendingLabel pending={activatePending} label={t('plugins.confirm.activate')} t={t} />
                             </Button>
                         </div>
-                    </div>
+                    </PluginDialogPanel>
                 </DialogLayer>
             )}
 
             {/* Manage Permissions Modal — Android-style per-permission grants (default-deny) */}
             {permsModalPlugin && (
                 <DialogLayer className="bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-300">
-                    <div className="bg-white/95 backdrop-blur-lg rounded-[32px] max-w-lg w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 max-h-[85dvh] flex flex-col transform transition-all scale-100">
+                    <PluginDialogPanel titleId="plugin-dialog-permissions" onClose={() => setPermsModalPlugin(null)} busy={savingPerms} className="bg-white/95 backdrop-blur-lg rounded-[32px] max-w-lg w-full shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] border border-slate-200/50 max-h-[85dvh] flex flex-col transform transition-all scale-100">
                         <div className="p-8 pb-4 flex-shrink-0">
                             <div className="flex items-center gap-4 text-blue-600">
                                 <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center flex-shrink-0 text-blue-600 shadow-sm"><FaSlidersH className="text-xl" /></div>
                                 <div className="min-w-0">
-                                    <h3 className="text-xl font-extrabold text-slate-900">{t('plugins.permissions.manage')}</h3>
+                                    <h3 id="plugin-dialog-permissions" className="text-xl font-extrabold text-slate-900">{t('plugins.permissions.manage')}</h3>
                                     <p className="text-xs text-slate-500 font-semibold mt-0.5 break-words">{permsModalPlugin.name}</p>
                                 </div>
                             </div>
@@ -1303,7 +1306,7 @@ export default function PluginsPage() {
                                 {t('plugins.permissions.save')}
                             </Button>
                         </div>
-                    </div>
+                    </PluginDialogPanel>
                 </DialogLayer>
             )}
 
@@ -1410,6 +1413,8 @@ export default function PluginsPage() {
                             return (
                             <div
                                 key={plugin.slug}
+                                role="group"
+                                aria-labelledby={`plugin-card-${plugin.slug}`}
                                 className={`
                                     group relative rounded-[24px] p-6 transition-all duration-500 border
                                     ${plugin.active
@@ -1423,18 +1428,18 @@ export default function PluginsPage() {
                                         <FaPlug className="text-lg" />
                                     </div>
                                     <div className="flex gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all duration-300 translate-y-0 [@media(hover:hover)]:translate-y-1 group-hover:translate-y-0 focus-within:translate-y-0">
-                                        <IconButton size="sm" variant="secondary" icon="fa-circle-info" label={t('plugins.details')} onClick={() => setDetailPlugin(plugin)} />
+                                        <IconButton size="sm" variant="secondary" icon="fa-circle-info" label={`${t('plugins.details')}: ${plugin.name}`} title={t('plugins.details')} onClick={() => setDetailPlugin(plugin)} />
                                         {!codeLocked && <PackPluginButton plugin={plugin} packing={!!packing[plugin.slug]} onPack={handlePack} t={t} />}
                                         {!plugin.active && !codeLocked && (
                                             <>
-                                                <IconButton size="sm" variant="secondary" icon="fa-download" label={t('plugins.downloadSource')} onClick={() => pluginsApi.download(plugin.slug)} />
-                                                <IconButton size="sm" variant="danger" icon="fa-trash" label={t('plugins.delete.title')} onClick={() => initiateDelete(plugin)} disabled={!!pendingAction[plugin.slug]} />
+                                                <IconButton size="sm" variant="secondary" icon="fa-download" label={`${t('plugins.downloadSource')}: ${plugin.name}`} title={t('plugins.downloadSource')} onClick={() => pluginsApi.download(plugin.slug)} />
+                                                <IconButton size="sm" variant="danger" icon="fa-trash" label={`${t('plugins.delete.title')}: ${plugin.name}`} title={t('plugins.delete.title')} onClick={() => initiateDelete(plugin)} disabled={!!pendingAction[plugin.slug]} />
                                             </>
                                         )}
                                     </div>
                                 </div>
 
-                                <h3 className="text-lg font-extrabold text-slate-900 mb-1.5 group-hover:text-blue-600 transition-colors duration-300 line-clamp-1" title={plugin.name}>
+                                <h3 id={`plugin-card-${plugin.slug}`} className="text-lg font-extrabold text-slate-900 mb-1.5 group-hover:text-blue-600 transition-colors duration-300 line-clamp-1" title={plugin.name}>
                                     {plugin.name}
                                 </h3>
                                 <p className="text-slate-500 text-xs mb-4 h-9 line-clamp-2 leading-relaxed font-medium">
@@ -1477,7 +1482,8 @@ export default function PluginsPage() {
                                             <IconButton
                                                 size="sm"
                                                 icon={restarting[plugin.slug] ? 'fa-rotate fa-spin' : 'fa-rotate'}
-                                                label={t('plugins.runtime.restartTitle')}
+                                                label={`${t('plugins.runtime.restartTitle')}: ${plugin.name}`}
+                                                title={t('plugins.runtime.restartTitle')}
                                                 onClick={() => handleRestart(plugin)}
                                                 disabled={!!restarting[plugin.slug]}
                                             />
@@ -1507,6 +1513,8 @@ export default function PluginsPage() {
                                                         className={`text-[11px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full border ${RISK_CLASSES[meta.risk]}`}
                                                     >
                                                         {p.scope === 'network' ? 'network' : `${p.scope}:${p.access}`}
+                                                        {/* The risk is a colour here and a tooltip: say it too. */}
+                                                        <span className="sr-only"> ({t(`plugins.risk.${meta.risk}`)})</span>
                                                     </span>
                                                 );
                                             })}

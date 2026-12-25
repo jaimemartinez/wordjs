@@ -21,12 +21,15 @@ interface Stats {
 
 interface ChartData {
     name: string;
+    /** The day, `YYYY-MM-DD` in the site's time zone. */
+    date: string;
     traffic: number;
     engagement: number;
 }
 
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { UnstyledButton } from "@/components/ui";
+import { UnstyledButton, ButtonLink } from "@/components/ui";
+import { formatDay } from "@/lib/trafficReport";
 
 // Local initials avatar — no external avatar-service request. Deterministic gradient pick
 // via a simple char-code hash (Tailwind needs literal class names, hence the map).
@@ -118,7 +121,7 @@ const HealthIndicator = ({ label, status, detail, icon }: { label: string, statu
 
 export default function DashboardPage() {
     const { user, can } = useAuth();
-    const { t } = useI18n();
+    const { t, language } = useI18n();
 
     // Access gate: the dashboard is for content managers. A subscriber (no edit_posts) must never see
     // dashboard data — not even by typing the URL. The admin layout's route guard (lib/adminAccess.ts)
@@ -388,11 +391,16 @@ export default function DashboardPage() {
                             </div>
                         </div>
 
-                        <div className="h-64 w-full">
+                        <div className="h-64 w-full" role="img" data-dashboard-chart=""
+                            aria-label={t('traffic.chart.dashboard')
+                                .replace('{n}', String(chartData.length))
+                                .replace('{views}', String(chartData.reduce((n, d) => n + d.traffic, 0)))
+                                .replace('{interactions}', String(chartData.reduce((n, d) => n + d.engagement, 0)))}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart
                                     data={chartData}
                                     margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                                    accessibilityLayer={false}
                                 >
                                     <defs>
                                         <linearGradient id="colorTraffic" x1="0" y1="0" x2="0" y2="1">
@@ -406,7 +414,8 @@ export default function DashboardPage() {
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                                     <XAxis
-                                        dataKey="name"
+                                        dataKey="date"
+                                        tickFormatter={(date: string) => formatDay(date, language, chartPeriod === 'weekly' ? { weekday: 'short' } : undefined)}
                                         axisLine={false}
                                         tickLine={false}
                                         tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 'bold' }}
@@ -418,6 +427,7 @@ export default function DashboardPage() {
                                         tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 'bold' }}
                                     />
                                     <Tooltip
+                                        labelFormatter={(date) => formatDay(String(date), language, { weekday: 'short', day: 'numeric', month: 'short' })}
                                         contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
                                         itemStyle={{ fontSize: '12px', fontWeight: 'bold' }}
                                         labelStyle={{ fontSize: '10px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}
@@ -425,6 +435,7 @@ export default function DashboardPage() {
                                     <Area
                                         type="monotone"
                                         dataKey="traffic"
+                                        name={t('traffic.views')}
                                         stroke="#2563eb"
                                         strokeWidth={3}
                                         fillOpacity={1}
@@ -433,6 +444,7 @@ export default function DashboardPage() {
                                     <Area
                                         type="monotone"
                                         dataKey="engagement"
+                                        name={t('traffic.interactions')}
                                         stroke="#7c3aed"
                                         strokeWidth={3}
                                         fillOpacity={1}
@@ -440,6 +452,9 @@ export default function DashboardPage() {
                                     />
                                 </AreaChart>
                             </ResponsiveContainer>
+                        </div>
+                        <div className="mt-6 relative z-10 flex">
+                            <ButtonLink href="/admin/analytics" variant="link" icon="fa-chart-line">{t('traffic.open')}</ButtonLink>
                         </div>
                     </div>
                     )}

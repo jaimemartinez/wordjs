@@ -81,6 +81,8 @@ Open **Admin → Settings → Media storage** and choose **S3-compatible bucket*
 Click **Save**. The status line reads **Now: S3-compatible bucket** and *Media is served from
 http://192.168.182.56:8333/media/uploads*. From this moment, new uploads go to the bucket.
 
+If you later point the stored secret at another endpoint, region or bucket, WordJS asks for your password first.
+
 For a real site, use **HTTPS** and a public URL on a domain other than the site's own (for example
 `https://media.example.com`), so that no cookies are ever sent with media requests.
 
