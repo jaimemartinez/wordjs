@@ -11,9 +11,9 @@ const { siteLocalDateTime, parseSiteDate } = require('./site-time');
 const { databaseNowMs, dbTimestamp } = require('./analytics-retention');
 
 const DAY_MS = 86400000;
-/** Days counted by one statement: few round trips on a network database, short ones on SQLite, which runs
- *  them on the main thread. */
-const DAYS_PER_STATEMENT = 31;
+/** Days counted by one statement: few round trips on a network database, and short statements on SQLite,
+ *  which runs them on the main thread. */
+const DAYS_PER_STATEMENT = 7;
 
 /** A day of the site: its date, and the half-open range of `created_at` values that belong to it. */
 interface SiteDay { date: string; start: string; end: string }
@@ -53,6 +53,9 @@ async function siteDays(from: string, count: number, offsetMs: number): Promise<
     return edges.slice(0, count).map((start, i) => ({ date: shiftDate(from, i), start, end: edges[i + 1] }));
 }
 
+/** Let waiting requests run between two statements: SQLite's are synchronous, and awaiting one does not yield. */
+const breathe = () => new Promise<void>((resolve) => { setImmediate(resolve); });
+
 /**
  * One row of aggregates per day, in the order of `days`: `select` is the aggregate list, `where` an extra
  * condition with its values. Days without events come back as zeros.
@@ -67,8 +70,9 @@ async function aggregateByDay(db: any, table: string, days: SiteDay[], select: s
         const rows = await db.all(sql, chunk.flatMap((d) => [d.start, d.end, ...values]));
         const byDay = new Map(rows.map((r: any) => [Number(r.day_no), r]));
         chunk.forEach((_, i) => out.push(byDay.get(i) || {}));
+        await breathe();
     }
     return out;
 }
 
-module.exports = { shiftDate, siteDate, databaseClockOffsetMs, columnTime, siteDays, aggregateByDay };
+module.exports = { shiftDate, siteDate, databaseClockOffsetMs, columnTime, siteDays, aggregateByDay, breathe };

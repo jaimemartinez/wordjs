@@ -9,14 +9,15 @@ class Analytics {
         // Auto-init removed to prevent race condition
     }
 
-    async init() {
+    /** @param db another connection, for the tests that run on every engine. */
+    async init(db: any = dbAsync) {
 
         // Use dbAsync directly
         // Simple schema: One row per event or aggregated? 
         // For Scale: Aggregated by hour/day is better. 
         // For MVP: Log events (id, type, target, ip, timestamp)
 
-        await dbAsync.run(`
+        await db.run(`
             CREATE TABLE IF NOT EXISTS ${this.tableName} (
                 id VARCHAR(36) PRIMARY KEY,
                 type VARCHAR(50) NOT NULL, -- 'page_view', 'api_call', 'engagement'
@@ -29,7 +30,7 @@ class Analytics {
         `);
 
         // Index for faster range queries
-        await dbAsync.run(`CREATE INDEX IF NOT EXISTS idx_analytics_date ON ${this.tableName}(created_at)`);
+        await db.run(`CREATE INDEX IF NOT EXISTS idx_analytics_date ON ${this.tableName}(created_at)`);
     }
 
     /**
@@ -56,6 +57,11 @@ class Analytics {
         return id;
     }
 
+    /** The traffic report of a period (core/analytics-report). */
+    async getReport(period: { from?: unknown; to?: unknown } = {}) {
+        return require('../core/analytics-report').trafficReport(period);
+    }
+
     /**
      * The dashboard chart: one entry per calendar day of the site, oldest first, today last. Days without
      * events are there with zeros.
@@ -69,12 +75,14 @@ class Analytics {
     async getStats(period = 'weekly', now: number = Date.now()) {
         const weekly = period === 'weekly';
         const count = weekly ? 7 : 30;
+        const { PUBLIC_VIEW, PUBLIC_VIEW_VALUES } = require('../core/analytics-report');
         const { siteDate, shiftDate, siteDays, aggregateByDay, databaseClockOffsetMs } = require('../core/analytics-days');
 
         const today = await siteDate(now);
         const days = await siteDays(shiftDate(today, 1 - count), count, await databaseClockOffsetMs());
         const rows = await aggregateByDay(dbAsync, this.tableName, days,
-            "COUNT(*) AS events, SUM(CASE WHEN type = 'page_view' THEN 1 ELSE 0 END) AS views");
+            "COUNT(*) AS events, SUM(CASE WHEN type = 'page_view' THEN 1 ELSE 0 END) AS views",
+            `(type <> 'page_view' OR (${PUBLIC_VIEW}))`, PUBLIC_VIEW_VALUES);
 
         // The label is unique within the chart: a weekday names one day of a week, not of a month.
         const label: Intl.DateTimeFormatOptions = weekly ? { weekday: 'short' } : { month: 'short', day: 'numeric' };

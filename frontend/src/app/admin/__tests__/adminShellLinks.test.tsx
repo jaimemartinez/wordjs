@@ -86,6 +86,17 @@ describe("the dashboard offers only shortcuts the user may open", () => {
     });
 });
 
+describe("the dashboard's activity chart", () => {
+    it("leads an administrator, and nobody else, to the traffic report, and has a text alternative", () => {
+        asUser("administrator", ["*"]);
+        const html = renderToStaticMarkup(<DashboardPage />);
+        expect(hrefs(html)).toContain("/admin/analytics");
+        expect(html).toMatch(/role="img"[^>]*aria-label="traffic\.chart\.dashboard"/);
+        asUser("editor", EDITOR);
+        expect(hrefs(renderToStaticMarkup(<DashboardPage />))).not.toContain("/admin/analytics");
+    });
+});
+
 describe("the dashboard shows only the numbers and panels its viewer can read", () => {
     const stats = (html: string) => Array.from(html.matchAll(/data-dashboard-stat="([^"]+)"/g)).map((m) => m[1]);
     // The stat grid's columns follow its own width (lib/dashboardStats.ts), from the classes for N cards.

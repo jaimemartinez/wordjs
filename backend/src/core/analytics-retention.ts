@@ -231,6 +231,6 @@ function initAnalyticsRetention(): void {
 }
 
 module.exports = {
-    initAnalyticsRetention, pruneAnalytics, retentionState, dbTimestamp, databaseNowMs, parseDbNow,
+    initAnalyticsRetention, pruneAnalytics, retentionState, retentionDays, dbTimestamp, databaseNowMs, parseDbNow,
     HOOK, DEFAULT_RETENTION_DAYS, INGEST_MAX_PER_MINUTE_PER_IP, MAX_ROWS_PER_RUN,
 };
