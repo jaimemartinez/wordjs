@@ -47,7 +47,8 @@ Open **Admin → Webhooks**:
 3. **Events:** under **Posts & pages**, pick **published** and **trashed**. If you pick nothing, the
    webhook gets every event except the opt-in ones, such as sign-ins.
 
-Click **Create webhook**. A dialog shows the **signing secret** (`whsec_…`) **once**. Copy it. If you
+Click **Create webhook** and confirm with your password (changing a webhook's address later asks for it too). A
+dialog shows the **signing secret** (`whsec_…`) **once**. Copy it. If you
 lose it, use **Rotate secret** on the webhook to get a new one.
 
 A private or loopback IP address is refused straight away (*Webhook URL points to a disallowed
@@ -96,6 +97,7 @@ Payloads never carry passwords, tokens, email addresses or option values.
 - An endpoint must answer `2xx` within 10 seconds. Otherwise the delivery is retried with growing
   delays, 6 attempts in total. The log shows it as **Pending** with the last status, for example
   `HTTP 405`.
+- Finished deliveries are deleted after 30 days.
 - After 20 failures in a row the webhook is paused. **Pause** does the same by hand.
 - `X-WordJS-Delivery` stays the same across retries of one delivery, and `eventId` stays the same for
   one event. Use them to ignore a delivery you already handled.

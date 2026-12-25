@@ -42,16 +42,17 @@ authentication) and click **Update to …**. WordJS:
 
 1. makes a backup (it appears in Settings → Backups);
 2. runs the same official upgrade as the command below — it downloads the release and checks its
-   SHA-256 before installing anything;
+   SHA-256 and the project's signature before installing anything;
 3. restarts itself; the page follows the update and reloads when the new version is up.
 
 If the update fails, the previous version is put back by itself; if the new version does not start, its
 supervisor puts the previous one back on the next start. Database schema changes are applied
 automatically. Site Health (Admin → Site Health) also says when an update is available.
 
-The panel offers this on the standard install (the monolith started by its service, with its own files).
-When it cannot update this way — a Docker container, a git checkout, split or separate mode, or code files
-that belong to another account — the Updates screen says so and gives the command to use instead.
+The panel offers this on the standard install (the monolith started by its service, with its own files) and on
+a split install on one machine started with `npm start`. When it cannot update this way — a Docker container, a
+git checkout, separate mode, a split install started another way, or code files that belong to another account —
+the Updates screen says so and gives the command to use instead.
 
 **From a terminal instead:** take a backup first (step 1). Then, on the server:
 
@@ -61,7 +62,7 @@ sudo npx -y create-wordjs@latest upgrade /srv/wordjs --yes
 
 The command:
 
-1. downloads the latest release and checks its SHA-256;
+1. downloads the latest release and checks its SHA-256 and, from v2.11.30 on, the project's signature;
 2. backs up the config;
 3. replaces the code. Your database, uploads, backups, `wordjs-config.json` and installed plugins are kept;
 4. reinstalls the dependencies;
