@@ -17,8 +17,8 @@
  *     Webhooks id/timestamp pair).
  * The plugin verifies with `wordjs.crypto.hmac` + `wordjs.crypto.timingSafeEqual`.
  *
- * Only POST is ever registered as a webhook, and only on a FIXED path. A `:param` or `*` in a webhook path
- * is refused at registration (isFixedWebhookPath): the exemption is decided before the router runs, so a
+ * Only POST is ever registered as a webhook, and only on a FIXED path. A route with a `:param` or `*` in its
+ * path is mounted but keeps the CSRF gate (isFixedWebhookPath): the exemption is decided before the router runs, so a
  * pattern would also exempt every sibling route it happens to cover — `/items/:id` covers `/items/settings`,
  * which may be an ordinary `{ auth: true }` route that must keep the CSRF gate. The sender puts the id in
  * the body or the query string.
@@ -32,7 +32,7 @@ function normalize(p: string): string {
     return path.length > 1 ? path.replace(/\/+$/, '') : path;
 }
 
-/** Is this route path one exact path (no `:param`, no `*`)? The only kind a webhook may have. */
+/** Is this route path one exact path (no `:param`, no `*`)? The only kind exempt from the CSRF gate. */
 function isFixedWebhookPath(routePath: string): boolean {
     return !/[:*]/.test(String(routePath || ''));
 }
