@@ -1884,11 +1884,30 @@ function csrfProtection(req: Request, res: Response, next: NextFunction) {
 
     // A plugin WEBHOOK route (core/plugin-webhooks): a signed server-to-server POST that sends no Origin
     // or Referer. The exemption grants nothing — the host resolves no user and forwards no cookie to
-    // such a route; the plugin authenticates the sender by the body's signature.
+    // such a route; the plugin authenticates the sender by the body's signature. The path alone decides
+    // here, before routing, so the request is remembered: an ordinary plugin route that turns out to serve
+    // it runs the skipped check first (csrfUnlessWebhookHandler).
     if (require('../core/plugin-webhooks').isWebhookRequest(req)) {
+        webhookExempted.add(req);
         return next();
     }
+    return csrfGate(req, res, next);
+}
 
+/** Requests csrfProtection let through because their path is a plugin webhook's. */
+const webhookExempted: WeakSet<object> = new WeakSet();
+
+/**
+ * For every plugin route that is NOT a webhook on a fixed path (core/plugin-isolate mounts it): a request exempted for its
+ * path, but served by this route because its pattern also matches and was registered first, gets the full
+ * CSRF check after all. A no-op for every other request.
+ */
+function csrfUnlessWebhookHandler(req: Request, res: Response, next: NextFunction) {
+    return webhookExempted.has(req) ? csrfGate(req, res, next) : next();
+}
+
+/** The two checks of csrfProtection, for a state-changing request no exemption covers. */
+function csrfGate(req: Request, res: Response, next: NextFunction) {
     const origin = req.get('Origin');
     const referer = req.get('Referer');
     const host = trustedHost(req);
@@ -1999,6 +2018,7 @@ module.exports = {
     generateToken,
     verifyToken,
     csrfProtection,
+    csrfUnlessWebhookHandler,
     // Same-origin boundary — ONE trusted-host derivation and ONE allow-list, consumed by every gate that
     // asks the question (csrfProtection here, sameOrigin() in routes/collab.ts). Exported so there is
     // nothing left to copy.

@@ -52,6 +52,15 @@ const INIT = String.raw`
   wordjs.http.route('get', '/hook-get', { webhook: true }, (req, res) => res.json({ reached: true }));
   // An ordinary POST keeps the CSRF gate.
   wordjs.http.route('post', '/plain', (req, res) => res.json({ reached: true }));
+  // Ordinary routes whose pattern also covers a webhook's fixed path: before it (they serve it) and after it.
+  wordjs.http.route('post', '/early/:id', (req, res) => res.json({ served: 'ordinary' }));
+  wordjs.http.route('post', '/early/hook', { webhook: true }, (req, res) => res.json({ served: 'webhook' }));
+  wordjs.http.route('all', '/every/*', (req, res) => res.json({ served: 'ordinary' }));
+  wordjs.http.route('post', '/every/hook', { webhook: true }, (req, res) => res.json({ served: 'webhook' }));
+  wordjs.http.route('post', '/pattern/:id', { webhook: true }, (req, res) => res.json({ served: 'ordinary' }));
+  wordjs.http.route('post', '/pattern/hook', { webhook: true }, (req, res) => res.json({ served: 'webhook' }));
+  wordjs.http.route('post', '/late/hook', { webhook: true }, (req, res) => res.json({ served: 'webhook' }));
+  wordjs.http.route('post', '/late/:id', (req, res) => res.json({ served: 'ordinary' }));
 `;
 
 let dir = '';
@@ -141,6 +150,28 @@ describe('a { webhook: true } route', () => {
         const req: any = { method: 'POST', originalUrl: `/api/v1/plugin/${SLUG}/plain` };
         webhooks.captureWebhookRawBody(req, null, Buffer.from('{"a":1}'));
         assert.strictEqual(req.rawBody, undefined);
+    });
+
+    test('the exemption holds only when the webhook handler serves the request', async () => {
+        const post = (url: string) => (request(app) as any).post(`/api/v1/plugin/${SLUG}${url}`).set('Host', 'localhost');
+        for (const url of ['/early/hook', '/every/hook', '/pattern/hook']) {
+            for (const headers of [{ Origin: 'https://other.example' }, {}] as Record<string, string>[]) {
+                const res = await post(url).set(headers).send({});
+                assert.strictEqual(res.status, 403, `${url} ${JSON.stringify(headers)}: ${JSON.stringify(res.body)}`);
+                assert.strictEqual(res.body.code, 'rest_csrf_invalid');
+            }
+            // A session cookie without its token is refused too: the whole gate runs, not only the origin half.
+            const session = require('../middleware/auth').generateToken({ id: 1, userLogin: 'someone' });
+            const noToken = await post(url).set('Origin', 'http://localhost').set('Cookie', `wordjs_token=${session}`).send({});
+            assert.strictEqual(noToken.status, 403, JSON.stringify(noToken.body));
+            assert.strictEqual(noToken.body.code, 'rest_csrf_token');
+            // The ordinary route keeps serving the requests it always served.
+            const own = await post(url).set('Origin', 'http://localhost').send({});
+            assert.deepStrictEqual([own.status, own.body.served], [200, 'ordinary']);
+        }
+        const hook = await post('/late/hook').send({});
+        assert.deepStrictEqual([hook.status, hook.body.served], [200, 'webhook'], 'a webhook registered first is served as one');
+        assert.strictEqual((await post('/late/other').send({})).status, 403);
     });
 
     test('unloading the plugin withdraws the exemption', async () => {

@@ -52,6 +52,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   affected: the rule looks at the address of the page, not at the connection.
 - **Moving the site to another database, and deleting an old database file, ask for your password** and, with two-factor
   on, a current code, like restoring a backup. The Database migration screen asks for them.
+- A plugin webhook's exemption from the CSRF check applies only when the webhook's own handler serves the request. An
+  ordinary route of the plugin whose pattern also matches that path keeps the check.
 - The profile picture upload limits the text fields sent with the image, in number and size, like the other uploads.
 - Multisite: the frontend's internal per-site paths (`/wjs-site/…`) answer 404 on every site's address, as they already
   did on the main one.

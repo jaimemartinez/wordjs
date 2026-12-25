@@ -3325,6 +3325,9 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
                 // plugin is not active on that site, no worker at all (404).
                 const siteGate = (req: any, res: any, next: any) => (siteContext.currentSiteIdOrNull() === siteId ? next() : next('route'));
                 const mw: any[] = [siteGate];
+                // The webhook CSRF exemption is decided by path, before routing: it holds only when a webhook on that
+                // exact path serves the request. Every other route, a webhook with a pattern included, checks.
+                if (!isWebhook || /[:*]/.test(routePath)) mw.push(require('../middleware/auth').csrfUnlessWebhookHandler);
                 if (msg.opts && msg.opts.auth) mw.push(require('../middleware/auth').authenticate);
                 if (msg.opts && msg.opts.admin) mw.push(require('../middleware/permissions').isAdmin);
                 // Multipart uploads can't be serialized over RPC, so the HOST parses them (multer)
