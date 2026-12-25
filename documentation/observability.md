@@ -31,7 +31,7 @@ administrators, the main site on a network; read-only):
 
 | Group | Checks |
 |---|---|
-| Versions | WordJS and Node.js (22 or later) |
+| Versions | WordJS and Node.js: 22 or later, not a line that has ended (23, 25), and at least the latest security release of its line when this WordJS was released (warning) |
 | Files and disk | uploads, data, plugins and themes writable; `wordjs-config.json` writable; not running as root; free disk space (warning under 2 GB, failure under 512 MB) |
 | Database | the database answers; the engine (`sqlite-legacy` links to the move to `sqlite-native`) |
 | Email | a transport for password resets and notifications (Settings → Email); SPF and DMARC records for the site email's domain |

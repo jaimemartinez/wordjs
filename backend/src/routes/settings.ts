@@ -104,6 +104,8 @@ const ALL_SETTINGS = [
     'large_size_h',
     'backup_schedule', // Backup Scheduler Frequency
     'audit_retention_days', // core/audit prune window (Admin › Auditoría); 0 keeps the log for ever
+    'forms_retention_days',              // Admin › Forms: how long submissions are kept (core/record-retention); 0 = for ever
+    'webhook_deliveries_retention_days', // Admin › Webhooks: the same for finished deliveries
     'backup_time',     // Backup Time of Day (HH:mm)
     'backup_day',      // Backup Day (0-6)
     'upload_max_size_mb', // Settings → Media: the largest upload, in MB (core/upload-limit; '' = configured default)
@@ -301,6 +303,27 @@ function knownLocaleTag(tag: string): boolean {
  * Settings whose validity depends on stored data. `homepage_id` must name a published page: an id that
  * does not exist (or a draft, or a post) was stored and the front page fell back without a word.
  */
+/**
+ * What a save does to how long records are kept, for its audit row: `<key>_from`, `<key>_to` and `<key>_shortens`
+ * for each window that changes (flat: core/audit stores no nested objects). Asked BEFORE writing. Day counts are not sensitive, and a shorter window deletes
+ * records, so — unlike every other setting — the row says the values, as audit.settings.update does.
+ */
+async function retentionChanges(updates: Record<string, any>): Promise<Record<string, any>> {
+    const { RETENTION_DEFAULTS, retentionDays } = require('../core/record-retention');
+    const { retentionShortens } = require('../core/audit');
+    const changes: Record<string, any> = {};
+    for (const key of Object.keys(RETENTION_DEFAULTS)) {
+        if (!Object.prototype.hasOwnProperty.call(updates, key)) continue;
+        const from = await retentionDays(key);
+        const to = Number(normalizedSettingValue(key, updates[key]));
+        if (from === to) continue;
+        changes[`${key}_from`] = from;
+        changes[`${key}_to`] = to;
+        changes[`${key}_shortens`] = retentionShortens(from, to);
+    }
+    return changes;
+}
+
 async function settingDataProblem(key: string, value: any): Promise<string | null> {
     if (key === 'page_for_posts') {
         const raw = typeof value === 'number' ? String(value) : (typeof value === 'string' ? value.trim() : '');
@@ -409,6 +432,8 @@ const SETTING_VALIDATORS: Record<string, (v: any) => string | null> = {
     comment_max_links: (v: any) => integerSettingProblem('comment_max_links', v, 0, 100),
     // Admin › Auditoría offers exactly these windows; anything else would be a value no screen can show.
     audit_retention_days: (v: any) => ['0', '90', '180', '365', '730'].includes(typeof v === 'number' ? String(v) : (typeof v === 'string' ? v.trim() : '')) ? null : 'audit_retention_days must be 0, 90, 180, 365 or 730.',
+    forms_retention_days: (v: any) => integerSettingProblem('forms_retention_days', v, 0, 3650),
+    webhook_deliveries_retention_days: (v: any) => integerSettingProblem('webhook_deliveries_retention_days', v, 0, 3650),
     posts_per_rss: (v: any) => integerSettingProblem('posts_per_rss', v, 1, 100),
     robots_txt_extra: (v: any) => require('../core/seo-helper').robotsExtraProblem(v),
     date_format: (v: any) => (v === '' || DATE_FORMATS.includes(v)) ? null : 'date_format must be one of: ' + DATE_FORMATS.join(', ') + '.',
@@ -541,6 +566,8 @@ const SETTING_NORMALIZERS: Record<string, (v: any) => any> = {
     // algún día se escribe por un camino que no valide (apagado es el lado seguro).
     redis_cache_enabled: (v: any) => booleanishSetting(v) ?? '0',
     backup_retention: (v: any) => String(Number(String(v).trim())),
+    forms_retention_days: (v: any) => String(Number(String(v).trim())),
+    webhook_deliveries_retention_days: (v: any) => String(Number(String(v).trim())),
     graphql_introspection: (v: any) => booleanishSetting(v) ?? '0',
     author_legacy_slugs: (v: any) => booleanishSetting(v) ?? '0',
     posts_per_page: (v: any) => String(Number(String(v).trim())),
@@ -775,6 +802,7 @@ router.put('/', authenticate, isAdmin, asyncHandler(async (req: Request, res: Re
     const network = await changedNetworkSettings(req, writable);
     if (network.length) return refuseNetworkSettings(res, network);
     const skipUnchangedNetwork = networkSettingsReadOnly(req);
+    const retention = await retentionChanges(writable);
 
     for (const [key, value] of Object.entries(updates)) {
         if (skipUnchangedNetwork && NETWORK_WIDE_SETTINGS.has(key)) continue;
@@ -789,10 +817,10 @@ router.put('/', authenticate, isAdmin, asyncHandler(async (req: Request, res: Re
     }
 
     // AUDIT: record WHICH settings changed — the key names only, never their values (a value could be
-    // admin_email / other sensitive config). One row per bulk save.
+    // admin_email / other sensitive config), except a retention window (retentionChanges). One row per bulk save.
     const changedKeys = Object.keys(updated);
     if (changedKeys.length) {
-        await recordAudit(req.user && req.user.id, 'settings.update', 'settings', '', { keys: changedKeys });
+        await recordAudit(req.user && req.user.id, 'settings.update', 'settings', '', { keys: changedKeys, ...retention });
     }
 
     res.json(updated);
@@ -860,8 +888,9 @@ router.put('/:key', authenticate, isAdmin, asyncHandler(async (req: Request, res
     if (network.length) return refuseNetworkSettings(res, network);
 
     if (!(networkSettingsReadOnly(req) && NETWORK_WIDE_SETTINGS.has(key))) {
+        const retention = await retentionChanges({ [key]: value });
         await updateOption(key, normalizedSettingValue(key, value));
-        await recordAudit(req.user && req.user.id, 'settings.update', 'settings', '', { keys: [key] });
+        await recordAudit(req.user && req.user.id, 'settings.update', 'settings', '', { keys: [key], ...retention });
     }
 
     res.json({

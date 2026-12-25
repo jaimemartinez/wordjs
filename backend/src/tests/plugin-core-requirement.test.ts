@@ -227,6 +227,22 @@ describe('the plugin build', () => {
         assert.strictEqual(hostModuleRequirementProblem('x', {}, ['lib/api', 'contexts/ModalContext'], SINCE), null, 'modules that predate the field need nothing');
     });
 
+    it('every host module added after 2.9.0 has the release that first ships it', () => {
+        const src = fs.readFileSync(path.resolve(__dirname, '../../scripts/build-plugin.js'), 'utf8');
+        const modules = [...src.match(/const HOST_MODULES = \[([\s\S]*?)\n    \];/)![1].replace(/\/\/.*/g, '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+        const since = Object.fromEntries([...src.match(/const HOST_MODULE_SINCE = \{([\s\S]*?)\n    \};/)![1].matchAll(/'([^']+)': '(\d+\.\d+\.\d+)'/g)].map((m) => [m[1], m[2]]));
+        // What 2.9.0 exposed. Never add to this list: a new module goes in HOST_MODULE_SINCE.
+        const BASELINE = [
+            'lib/api', 'lib/i18n', 'lib/plugin-hooks', 'lib/sanitize', 'lib/csrf',
+            'contexts/ModalContext', 'contexts/I18nContext', 'contexts/ToastContext', 'contexts/AuthContext',
+            'components/MediaPickerModal',
+            'components/ui/StatCard', 'components/ui/PageHeader', 'components/ui/Card', 'components/ui/ActionCard',
+        ];
+        assert.deepStrictEqual(modules.filter((m) => !BASELINE.includes(m)).sort(), Object.keys(since).sort());
+        assert.strictEqual(since['components/map/MapView'], '2.11.23');
+        assert.strictEqual(since['lib/qr'], '2.11.23');
+    });
+
     it('conference-manager declares the WordJS its DatePicker import needs, and the catalog build carries it', () => {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../marketplace/plugins/conference-manager/manifest.json'), 'utf8'));
         assert.strictEqual(hostModuleRequirementProblem('conference-manager', manifest, ['components/ui/DatePicker'], SINCE), null);

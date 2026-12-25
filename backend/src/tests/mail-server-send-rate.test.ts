@@ -9,7 +9,7 @@
  * Driven through the REAL plugin module: a stub relay records what leaves; the queue timer is captured
  * and run by hand; a new minute is simulated by clearing the plugin's own rate table.
  */
-import { test, describe } from 'node:test';
+import { test, describe, mock, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
 import path from 'path';
@@ -104,10 +104,14 @@ async function call(b: Boot, key: string, body: any = {}) {
 
 const siteMail = (n: number, extra: any = {}) => ({ to: `reader${n}@example.org`, subject: `m${n}`, text: `message ${n}`, ...extra });
 const subjects = (b: Boot) => b.sent.map((m) => m.subject);
-/** A new minute: the plugin's own count of this minute is gone, and held mail is due. */
-async function nextMinute(b: Boot) {
-    await b.db.run(`DELETE FROM ${PREFIX}send_rate`);
-    await b.db.run(`UPDATE ${PREFIX}received_emails SET next_attempt_at = ? WHERE paced = 1`, [new Date(Date.now() - 1000).toISOString()]);
+// The cap counts by the clock's minute, so the clock is the test's: it stands still in the middle of a minute
+// and moves only in nextMinute(). On the real clock, a test that crossed a minute boundary saw one more
+// message leave than the cap allows in "this" minute.
+beforeEach(() => mock.timers.enable({ apis: ['Date'], now: Math.floor(Date.now() / 60_000) * 60_000 + 30_000 }));
+afterEach(() => mock.timers.reset());
+/** A new minute begins: it has room again, and held mail is due. */
+async function nextMinute(_b: Boot) {
+    mock.timers.tick(60_000);
 }
 const pacedRows = (b: Boot) => b.db.all(`SELECT id, subject, to_address, delivery_status, delivery_attempts FROM ${PREFIX}received_emails WHERE paced = 1 ORDER BY id`);
 

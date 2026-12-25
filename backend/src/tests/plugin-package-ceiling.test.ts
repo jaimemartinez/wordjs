@@ -19,11 +19,10 @@ test('one plugin package ceiling, 50 MB, for the upload, the marketplace, the pa
     assert.equal(PLUGIN_PACKAGE_MAX_BYTES, 50 * 1024 * 1024);
     assert.match(read('src', 'routes', 'plugins.ts'), /fileSize: require\('\.\.\/core\/zip-guard'\)\.PLUGIN_PACKAGE_MAX_BYTES/);
     assert.match(read('src', 'routes', 'marketplace.ts'), /const MAX_ZIP_BYTES = require\('\.\.\/core\/zip-guard'\)\.PLUGIN_PACKAGE_MAX_BYTES/);
-    for (const [file, name] of [['pack-plugin.js', 'MAX_UPLOAD_BYTES'], ['verify-marketplace.js', 'MAX_ZIP_BYTES']]) {
-        const m = read('scripts', file).match(new RegExp(`const ${name} = (\\d+) \\* 1024 \\* 1024;`));
-        assert.ok(m, file);
-        assert.equal(Number(m![1]) * 1024 * 1024, PLUGIN_PACKAGE_MAX_BYTES, file);
-    }
+    assert.match(read('scripts', 'pack-plugin.js'), /loadCore\('zip-guard'\)\.PLUGIN_PACKAGE_MAX_BYTES/);
+    const m = read('scripts', 'verify-marketplace.js').match(/const MAX_ZIP_BYTES = (\d+) \* 1024 \* 1024;/);
+    assert.ok(m, 'verify-marketplace.js');
+    assert.equal(Number(m![1]) * 1024 * 1024, PLUGIN_PACKAGE_MAX_BYTES, 'verify-marketplace.js');
 });
 
 test('MCP upload_media applies the site limit below what one request carries', () => {

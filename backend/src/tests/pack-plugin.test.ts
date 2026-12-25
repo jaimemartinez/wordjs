@@ -149,6 +149,19 @@ test('a package the server refuses to auto-install switches the plugin to bundle
     assert.ok(names.includes('native/node_modules/sharp/index.js'));
 });
 
+test('a plugin that declares the raw file access it uses is packed; an undeclared one is refused', () => {
+    // The upload checks declarations (nothing is granted before the install); the packer now does the same.
+    const index = "const fs = require('fs');\nmodule.exports = { init() { fs.writeFileSync(require('path').join(__dirname, 'data', 'x.txt'), 'x'); } };\n";
+    const permissions = [{ scope: 'filesystem', access: 'read' }, { scope: 'filesystem', access: 'write' }];
+    const { names } = packOk('raw-files', fixture('raw-files', { ...MANIFEST, permissions }, index));
+    assert.ok(names.includes('raw-files/index.js'));
+    const f = fixture('raw-undeclared', MANIFEST, index);
+    const r = run(['raw-undeclared', '--dir', f.plugins, '--out', f.out]);
+    assert.notStrictEqual(r.status, 0);
+    assert.match(r.stderr + r.stdout, /filesystem/i);
+    assert.ok(!fs.existsSync(f.out), 'nothing written');
+});
+
 test('pack:plugin refuses what the installer would refuse, and writes nothing', () => {
     const cases: Array<[string, object, string, RegExp]> = [
         ['not-isolated', { name: 'X', isolated: false }, OK_INDEX, /isolated/],
@@ -169,6 +182,17 @@ test('pack:plugin refuses what the installer would refuse, and writes nothing', 
         assert.match(r.stderr + r.stdout, reason, slug);
         assert.ok(!fs.existsSync(f.out), `${slug}: nothing written`);
     }
+});
+
+test('a package over the upload limit is refused, and the message names the real limit', () => {
+    const { PLUGIN_PACKAGE_MAX_BYTES } = require('../core/zip-guard');
+    const f = fixture('too-big', MANIFEST, OK_INDEX);
+    // Random bytes: they do not compress, so the ZIP is as large as the file.
+    fs.writeFileSync(path.join(f.plugins, 'too-big', 'lib', 'big.bin'), require('crypto').randomBytes(PLUGIN_PACKAGE_MAX_BYTES + 1024 * 1024));
+    const r = run(['too-big', '--dir', f.plugins, '--out', f.out]);
+    assert.notStrictEqual(r.status, 0);
+    assert.match(r.stderr + r.stdout, new RegExp(`over the ${PLUGIN_PACKAGE_MAX_BYTES / 1048576} MB upload limit`));
+    assert.ok(!fs.existsSync(f.out), 'nothing written');
 });
 
 test('pack:plugin refuses non-registry dependency specs the server would have to npm-install', () => {

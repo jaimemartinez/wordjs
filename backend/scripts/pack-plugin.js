@@ -45,7 +45,6 @@ const walkAst = require('acorn-walk');
 const { stagePackagedStylesheet, PACKAGED_STYLESHEET } = require('./plugin-stylesheet');
 
 // The limits the install path enforces (routes/plugins.ts multer fileSize; core/zip-guard.ts DEFAULTS).
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // = core/zip-guard PLUGIN_PACKAGE_MAX_BYTES (pinned by src/tests/plugin-package-ceiling.test.ts)
 const MAX_ENTRIES = 5000;
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
 
@@ -294,7 +293,10 @@ function pack(opts) {
         }
 
         console.log(`🔎 Checking ${slug} ${version} the way the installer does…`);
-        try { installer.validatePluginPermissions(slug, stageDir, packed, { mode: 'grant' }); } catch (e) {
+        // DECLARATION mode (the default), as the upload itself checks (routes/plugins.ts): nothing is granted
+        // to a plugin that is not installed yet, so the grant-aware pass refused every plugin that declares a
+        // raw capability it uses (filesystem, network…). That pass runs at activation, after the approval.
+        try { installer.validatePluginPermissions(slug, stageDir, packed); } catch (e) {
             fail(`the installer would refuse this plugin: ${e.message}`);
         }
         // The merged dependency set (package.json folded into the manifest above) and the browser:script
@@ -317,7 +319,8 @@ function pack(opts) {
         if (entries > MAX_ENTRIES) fail(`${entries} files, over the installer's ${MAX_ENTRIES}-entry limit.`);
         if (unpacked > MAX_UNPACKED_BYTES) fail(`${(unpacked / 1048576).toFixed(1)} MB unpacked, over the installer's 200 MB limit.`);
         const buf = zip.toBuffer();
-        if (buf.length > MAX_UPLOAD_BYTES) fail(`the ZIP is ${(buf.length / 1048576).toFixed(1)} MB, over the 10 MB upload limit.`);
+        const maxZip = loadCore('zip-guard').PLUGIN_PACKAGE_MAX_BYTES; // the constant the upload route itself uses
+        if (buf.length > maxZip) fail(`the ZIP is ${(buf.length / 1048576).toFixed(1)} MB, over the ${maxZip / 1048576} MB upload limit.`);
 
         fs.mkdirSync(opts.out, { recursive: true });
         const file = path.join(opts.out, `${slug}-${version}.zip`);

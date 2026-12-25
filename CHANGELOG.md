@@ -7,6 +7,25 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **How long form submissions and webhook deliveries are kept is set from the panel** (Admin → Forms and Admin →
+  Webhooks). The defaults stay (2 years and 30 days). Keeping less asks first, and the audit log records the old and
+  the new value.
+- **The Plugins screen works better with a keyboard and a screen reader.** Its dialogs take the focus, keep Tab inside,
+  close with Escape and give the focus back; each card and its icon buttons name their plugin; a permission's risk is
+  read out, not only coloured.
+- `npx create-wordjs` opens the setup page in your browser when the server is ready (at a terminal on a desktop; not
+  over SSH, in CI or with `--no-start`).
+- `npx create-wordjs` with no directory asks for one at a terminal (Enter for `my-wordjs-site`). In a script, in CI and
+  with `--no-start` it is still an error.
+- **Site Health warns when Node.js itself needs a security update** (or its line no longer gets any), and names the
+  release to install.
+- **Mail Server 3.4.0: mail that cannot be delivered yet is tried for about four days** (it gave up after 30 minutes):
+  quickly at first, then every 6 hours. The sender is told once, after about 4 hours, that a message is delayed.
+  A full mailbox on the same server is treated the same way whoever writes: a message sent from this server waits in
+  the queue and arrives when there is room, instead of failing at once.
+- A plugin webhook route (`{ webhook: true }`) with a parameter or a wildcard in its path is never recognised as a
+  webhook, so its sender gets 403. The log now says so when the route is registered, and what to do: use a fixed path
+  and take the id from the body or the query string.
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows
   the default time that applies, marked «Por defecto», and a chosen time can go back to it. Stored times do not change.
@@ -40,6 +59,21 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
 ### Fixed
+- The permission texts say what a plugin can really do: the database permissions cover only its own tables, not the
+  site's content, users or settings, and the email permission lets it send mail, not manage the mail settings.
+- The plugin build also refuses a plugin that uses the map component or the QR module (`components/map/MapView`,
+  `lib/qr`) without declaring WordJS 2.11.23 or later, the release that first has them.
+- `npm run pack:plugin` names the real upload limit (50 MB) when a package is too large; it said 10 MB.
+- `npm run pack:plugin` packs a plugin that declares the raw capabilities it uses (file access, network). It checked
+  them against permissions already granted, which a plugin not installed yet never has; it now checks the
+  declaration, as the upload does.
+- Windows: the plugin AppContainer is ready on a busy first start. When the call that creates its profile runs out
+  of time (Windows compiling and scanning it for the first time) it is asked once more, and a failure is no longer
+  remembered until the next restart.
+- Changing the TLS switch or the certificate no longer leaves requests without an answer. The gateway takes its
+  workers off the connection list before it replaces them, starts the replacements at once and gives the old ones
+  5 seconds to finish the requests in progress; before, they were cut, and a connection given to a worker that was
+  already ending waited until its own timeout.
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.

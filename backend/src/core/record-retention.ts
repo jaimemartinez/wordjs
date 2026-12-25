@@ -19,7 +19,12 @@ const BATCH = 5000;
 const MAX_BATCHES = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-async function days(option: string, fallback: number): Promise<number> {
+/** The two windows and their defaults, in days. Set on Admin → Forms and Admin → Webhooks (routes/settings.ts). */
+const RETENTION_DEFAULTS: Record<string, number> = { forms_retention_days: 730, webhook_deliveries_retention_days: 30 };
+
+/** The window in force, in days; 0 keeps the records for ever. */
+async function retentionDays(option: string): Promise<number> {
+    const fallback = RETENTION_DEFAULTS[option];
     const n = Number(await getOption(option, fallback));
     return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
 }
@@ -40,8 +45,8 @@ async function prune(table: string, where: string, params: any[]): Promise<numbe
 
 async function pruneRecords(): Promise<{ forms: number; deliveries: number }> {
     const now = await databaseNowMs(Date.now());
-    const formDays = await days('forms_retention_days', 730);
-    const deliveryDays = await days('webhook_deliveries_retention_days', 30);
+    const formDays = await retentionDays('forms_retention_days');
+    const deliveryDays = await retentionDays('webhook_deliveries_retention_days');
     const forms = formDays > 0 ? await prune('form_submissions', 'created_at < ?', [dbTimestamp(now - formDays * DAY_MS)]) : 0;
     const deliveries = deliveryDays > 0
         ? await prune('webhook_deliveries', "status NOT IN ('pending','delivering') AND created_at < ?", [dbTimestamp(now - deliveryDays * DAY_MS)])
@@ -60,4 +65,4 @@ function initRecordRetention(): void {
     });
 }
 
-module.exports = { initRecordRetention, pruneRecords, HOOK };
+module.exports = { RETENTION_DEFAULTS, retentionDays, initRecordRetention, pruneRecords, HOOK };

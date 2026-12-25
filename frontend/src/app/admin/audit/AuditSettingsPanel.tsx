@@ -16,6 +16,7 @@ import { auditApi, AuditChainReport, AuditExportConfig, AuditSettings } from "@/
 import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { registerTranslations } from "@/lib/i18n";
+import { retentionShortens } from "@/lib/retention";
 import { Card, Select, Button, Input, Checkbox, SegmentedControl } from "@/components/ui";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
 
@@ -170,13 +171,6 @@ registerTranslations({
 });
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
-
-/** Does `to` keep less history than `from`? (0 = for ever.) The same rule as backend core/audit.retentionShortens. */
-export function retentionShortens(from: number, to: number): boolean {
-    if (to === 0) return false;
-    if (from === 0) return true;
-    return to < from;
-}
 
 const RETENTION_LABEL: Record<string, string> = { "90": "audit.retention.d90", "180": "audit.retention.d180", "365": "audit.retention.d365", "730": "audit.retention.d730", "0": "audit.retention.forever" };
 

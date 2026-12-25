@@ -3319,6 +3319,11 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
                     log.warn({ slug: logSafe(slug) }, `[Isolate ${logSafe(slug)}] rejected webhook route '${logSafe(routePath.slice(0, 80))}': a webhook is a plain POST with no auth/admin/multipart.`);
                     return;
                 }
+                // A pattern is mounted but never exempted: the exemption covers one exact path.
+                const exempt = isWebhook && require('./plugin-webhooks').isFixedWebhookPath(routePath);
+                if (isWebhook && !exempt) {
+                    log.warn({ slug: logSafe(slug) }, `[Isolate ${logSafe(slug)}] webhook route '${logSafe(routePath.slice(0, 80))}' keeps the CSRF check, so a server that calls it gets 403: a webhook path must be fixed, with no ':param' or '*'. Register a fixed path (for example '/hook/ack') and send the id in the body or the query string.`);
+                }
                 // Multisite: every site's worker of this plugin mounts the same path. Each mount answers only
                 // its own site's requests and passes the others on ('route' skips this mount's handlers, auth
                 // included), so a request reaches the worker of the site it was addressed to — or, when the
@@ -3500,10 +3505,10 @@ async function startIsolate(slug: string, siteId: number, entryFile: string, opt
                 // appRegistry does not wrap this trusted host code. (No sandbox weakening: the child is
                 // unchanged, and callApi() at bridge time still runs in-context for permission checks.)
                 app[m](full, ...mw, finalHandler);
-                if (isWebhook) require('./plugin-webhooks').registerWebhookPath(full);
+                if (exempt) require('./plugin-webhooks').registerWebhookPath(full);
                 // Keep the HANDLER, not just the verb: teardown matches on handler identity because
                 // the verb is not reliably recoverable from the layer (see the teardown comment).
-                registeredRoutes.push({ m, full, handler: finalHandler, webhook: isWebhook });
+                registeredRoutes.push({ m, full, handler: finalHandler, webhook: exempt });
                 // A read route is also what the GraphQL bridge may resolve a declared field through: the
                 // same middleware (site gate, auth, admin) and handler, on the plugin's own router.
                 if ((m === 'get' || m === 'all') && !(msg.opts && msg.opts.multipart)) graphRouter.get(routePath, ...mw, finalHandler);

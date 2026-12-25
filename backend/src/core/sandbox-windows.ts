@@ -215,6 +215,8 @@ const PIDS_MAX = 512;
 // helper completed on the next invocation. This is setup work, cached for the process/install, so give
 // the profile API a realistic cold-start budget without ever treating a timeout as success.
 const PROFILE_API_TIMEOUT_MS = 90000;
+/** The exit code runPowerShellWithEnv reports for a call it ended at its timeout. */
+const PS_TIMED_OUT = -2;
 
 /** Windows quoting for one argv element (the CommandLineToArgvW rules: backslashes only double before a quote). */
 function quoteWinArg(arg: string): string {
@@ -324,13 +326,34 @@ function ensureAppContainerProfile(name?: string): Promise<string | null> {
         if (process.platform !== 'win32') return null;
         // The name goes in through the environment, never interpolated into the script text — so a name
         // from config can never become PowerShell source.
-        const r = await runPowerShellWithEnv(buildProfileScript(profile, 'ensure'), { WJS_AC_NAME: profile }, PROFILE_API_TIMEOUT_MS);
+        const script = buildProfileScript(profile, 'ensure');
+        const r = await runProfileApi(() => runPowerShellWithEnv(script, { WJS_AC_NAME: profile }, PROFILE_API_TIMEOUT_MS));
         const m = /OK (S-1-15-2-[0-9-]+)/.exec(r.out);
         if (!m) { log.warn({ profile: logSafe(profile) }, `[Sandbox] AppContainer profile '${logSafe(profile)}' unavailable: ${logSafe(r.out.trim().slice(0, 200))}`); return null; }
         return m[1];
     })();
     profileSidCache.set(profile, p);
+    // Only a SID is worth remembering for the life of the process. A failure is forgotten after a minute, so
+    // a host that was busy once gets its AppContainer at the next launch instead of at the next restart.
+    p.then((sid) => {
+        if (sid !== null || process.platform !== 'win32') return;
+        const t = setTimeout(() => { if (profileSidCache && profileSidCache.get(profile) === p) profileSidCache.delete(profile); }, PROFILE_FAILURE_TTL_MS);
+        if (t.unref) t.unref();
+    }, () => { /* never rejects */ });
     return p;
+}
+
+const PROFILE_FAILURE_TTL_MS = 60 * 1000;
+
+/**
+ * Run the profile call, once more when it TIMED OUT. The timeout is the documented cold start (the first
+ * Add-Type waiting on Defender and the JIT): the call that follows finds the work done and answers in a
+ * second. Any other failure is Windows' answer and is not asked again.
+ */
+async function runProfileApi(call: () => Promise<{ code: number; out: string }>): Promise<{ code: number; out: string }> {
+    const first = await call();
+    if (first.code !== PS_TIMED_OUT || /OK S-1-15-2-/.test(first.out)) return first;
+    return call();
 }
 
 /** Delete the AppContainer profile. Exposed so an operator turning the layer off can leave no residue. */
@@ -362,7 +385,7 @@ function runPowerShellWithEnv(script: string, extra: Record<string, string>, tim
             killProcessTree(ps && ps.pid);
             try { ps.kill(); } catch { /* */ }
             out += `${out && !out.endsWith('\n') ? '\n' : ''}TIMEOUT after ${timeoutMs} ms`;
-            finish(-2);
+            finish(PS_TIMED_OUT);
         }, timeoutMs);
         if (t.unref) t.unref();
         ps.on('error', () => { clearTimeout(t); finish(-1); });
@@ -1879,6 +1902,8 @@ module.exports = {
     __killProcessTree: killProcessTree,
     __v3MarkerPath: v3MarkerPath,
     __aclCacheKey: appContainerAclCacheKey,
+    __runProfileApi: runProfileApi,
+    __PS_TIMED_OUT: PS_TIMED_OUT,
     __aclCacheRoot: appContainerAclCacheRoot,
     __aclGrantIsCached: aclGrantIsCached,
     __buildCommandLine: buildCommandLine,
