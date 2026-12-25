@@ -188,7 +188,7 @@ Manages YouTube video carousels. Galleries and their videos are stored in **opti
 ---
 
 ## 4. Mail Server 📧
-**ID:** `mail-server` | **Version:** 3.3.7
+**ID:** `mail-server` | **Version:** 3.3.13
 
 A complete SMTP server and email manager. Allows sending and receiving emails directly within WordJS.
 
@@ -205,6 +205,8 @@ A complete SMTP server and email manager. Allows sending and receiving emails di
     *   Registers the host-wide mail sender (`provideMail`) and a notification transport
     *   Ships an admin page (`/admin/plugin/emails`) and a frontend hooks file
         (`client/UserFormExtension.tsx`: the "Professional Mail Account" toggle on the core user form)
+    *   After the site's mail domain changes, the admin page moves every mailbox to the new domain in one step
+    *   A recipient domain that does not exist fails at once instead of being retried
 *   **Requested capabilities:** `browser:script` (its admin page and hooks bundle), `settings` (read/write — non-secret SMTP/display options + the safe `site` bridge), `database` (read/write — its own `wjp_mail_server_*` tables), `email` (admin + provider), `notifications` (send/provider), `filesystem` (read/write), `users` (read — resolves local recipients via the safe users projection, never password hashes), `network` (outbound MX / relay and the DNS bridge), `smtp:inbound` (the host listener above), `express` (register_route), `admin_menu` (register).
 *   **Egress:** because it holds the `network` grant, its outbound connections are validated at connect
     time against the egress guard — direct-MX delivery is **IP-pinned** into nodemailer and only public
@@ -220,7 +222,7 @@ A complete SMTP server and email manager. Allows sending and receiving emails di
 ---
 
 ## 5. Conference Manager 🎟️
-**ID:** `conference-manager` | **Version:** 2.36.23
+**ID:** `conference-manager` | **Version:** 2.36.56
 
 Complex business logic for managing church conferences.
 
@@ -228,7 +230,8 @@ Complex business logic for managing church conferences.
     *   Inscription/Registration management: admin CRUD plus a **dynamic registration form** whose fields are
         defined per conference (schema-follows-form — each field is a real column on the inscriptions table,
         with `required`/`unique` flags). Dynamic values are canonicalised server-side (`"0030"` → `"30"`), so the
-        admin form and the coordinator portal store the same representation. A new conference starts with
+        admin form and the coordinator portal store the same representation. A `unique` field is checked across the
+        whole conference from both. A new conference starts with
         **no field** (and no assignment rule); the base fields — Nombre, Apellido, Email, Teléfono, Género, Grupo
         familiar, Requiere hospedaje — are **templates** (`POST /fields { conference_id, template, label? }`) created with the
         exact column, type, options and role the other features read (`409 field_exists` for a second copy).
@@ -274,11 +277,15 @@ Complex business logic for managing church conferences.
         sets a manual group (kept by every recalculation). `GET /meals/priority` returns letters, counts and
         times to `meals:view`, and scores only to `health:view`. `PUT /meals/priority/config` (`meals:manage`)
         sets `enabled`, the weights, the pace and the companions. While it is off (the default) no letter
-        leaves the page. Once on, the badge token `@meal_group` prints the letter, «Mi inscripción» shows the
-        group and each meal's turn, and the meal scanner's cards show the letter without ever blocking a
-        delivery.
-    *   **Fee rules** (`/fee-rules`): the base fee plus ordered `set`/`add` rules matched against form values, in
-        integer cents. `POST /public/quote` returns the fee for a set of values (the portal shows it live while
+        leaves the page. Once on, the badge token `@meal_group` prints the letter and «Mi inscripción» shows the
+        group. The groups are called by hand from «Comidas › Llamados» (`POST /meals/priority/call
+        { service_id, group, undo? }`, `meals:manage` or `meals_delivery:manage`): the person's page says to wait
+        for the call, then that the group was called, and shows no time. Once a service has called a group, the
+        scanner answers `group_not_called` for someone of a group not called yet; «Dejar pasar igual»
+        (`allow_group: true`) serves them and records the exception.
+    *   **Fee rules** (`/fee-rules`): the base fee plus `set`/`add` rules matched against form values, in
+        integer cents. The rules are read by priority, lower number first, and the **first** one a person meets
+        decides their fee; later rules do not apply to them (since 2.36.39). `POST /public/quote` returns the fee for a set of values (the portal shows it live while
         registering); `POST /reprice` re-applies the current rules to every inscription of a conference.
     *   **Fee payments — «Pagos de cuotas»** (2.18.0; fees only — transport is paid in Transporte). A
         **payment** is one receipt (a bank transfer or a cash handover): a row of `payment_transfers` (the
@@ -529,6 +536,15 @@ Complex business logic for managing church conferences.
         actual state. Confirmations and toasts name the arrangements a change affects. The coordinator's
         portal shows «Ajustado por la administración el …», and its submit confirmation says the
         administration may adjust the arrangement.
+        **Later additions:** a room may be fixed to one sex or kept for mixed families («Sexo de la habitación»,
+        2.36.28), and its number, beds, sex and notes are edited with `PUT /rooms/:id`. A hotel may carry a
+        priority from 1 to 99, filled first (2.36.30). A location may have a preferred hotel, a preference and not
+        a reservation (`POST /assignment/location-order { conference_id, preferred_hotel: { location_id,
+        hotel_id | null } }`, 2.36.53). `GET|PUT /assignment/infants { conference_id, age }` makes people younger
+        than `age` (0 = off, at most 6) take no bed and sleep in their carer's room (2.36.44). «Sugerir reparto»
+        keeps each location in as few hotels as it can (2.36.46). Before a location's lodging opens,
+        `GET /portal/lodging` returns no rooms, people or rules (2.36.26). The review of each location is under the
+        lodging permissions (2.36.27).
     *   **Registration codes**: every attendee gets a unique random 10-character `reg_code` (a QR Code since
         2.22.0, the Code 128 barcode before; the scanners read both), visible in the admin panel with `inscriptions:view`. It is never in a portal LIST; a
         person's badge (below) carries it, through the badge endpoints only.
@@ -552,7 +568,10 @@ Complex business logic for managing church conferences.
         the plugin (SIL OFL, `fonts/`, loaded by literal `require` as base64 modules — no `filesystem` grant),
         the person's data as tokens, images (JPEG / PNG, `badge_assets`), shapes, rotation and opacity; the PDF
         embeds the TrueType fonts (`server/badge-pdf.js`, `badge-font.js`, `badge-png.js`). Exactly one QR
-        always. Older designs open converted (`client/lib/badgeEditor.ts` `fromLegacy`).
+        always. Older designs open converted (`client/lib/badgeEditor.ts` `fromLegacy`). The data field «Comidas»
+        (`@meals`, 2.36.41) prints one letter per meal the person has, grouped by meal: `DDD-AAA-CCC`.
+        **Label printer** (2.36.40): badges and stickers print on a thermal label printer, over USB from the page
+        (TSPL, Chrome / Edge) or through the browser's print window (`client/lib/labelPrinter.ts`).
     *   **«Mi inscripción»** (2.23.0): `/portal/conference/yo#c=<code>`, the registrant's own page behind their
         badge's QR. The code alone is not enough: the person confirms the document type and number they
         registered with (the form fields chosen in «Escarapelas › Uso», detected by label otherwise); a match opens
@@ -739,7 +758,7 @@ Complex business logic for managing church conferences.
 ## 6. Database Migration 🚚 — now in core (no longer a plugin)
 **Location:** `backend/src/core/db-admin/` | Admin UI: `/admin/db-migration` (permanent core Sidebar item)
 
-Database administration (migrate data between SQLite and PostgreSQL, run schema migrations at boot) is
+Database administration (migrate data between SQLite, PostgreSQL and MySQL/MariaDB, or to another database of the same engine; run schema migrations at boot) is
 **no longer a plugin**. It was de-pluginized because it is database infrastructure, not a feature
 plugin: it runs around the DB lifecycle at boot and cannot run in an isolated worker. It moved into core (`backend/src/core/db-admin/`, routes still
 `/api/v1/db-migration/*`) and its admin UI is a native frontend route reached from a permanent **core**
