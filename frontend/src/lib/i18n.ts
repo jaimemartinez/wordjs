@@ -2157,6 +2157,7 @@ export const translations: Record<Language, Record<string, string>> = {
         'nav.webhooks': 'Webhooks',
         'nav.network': 'Red',
         'nav.siteHealth': 'Salud del sitio',
+        'nav.brokenLinks': 'Enlaces rotos',
         'nav.apiTokens': 'Tokens de API',
 
         // AI provider layer — /admin/settings/ai, editor suggestions, ai:use
@@ -5817,6 +5818,7 @@ export const translations: Record<Language, Record<string, string>> = {
         'nav.webhooks': 'Webhooks',
         'nav.network': 'Network',
         'nav.siteHealth': 'Site Health',
+        'nav.brokenLinks': 'Broken links',
         'nav.apiTokens': 'API Tokens',
 
         // AI provider layer — /admin/settings/ai, editor suggestions, ai:use
@@ -9478,6 +9480,7 @@ export const translations: Record<Language, Record<string, string>> = {
         'nav.webhooks': 'Webhooks',
         'nav.network': 'Rede',
         'nav.siteHealth': 'Saúde do site',
+        'nav.brokenLinks': 'Links quebrados',
         'nav.apiTokens': 'Tokens de API',
 
         // AI provider layer — /admin/settings/ai, editor suggestions, ai:use

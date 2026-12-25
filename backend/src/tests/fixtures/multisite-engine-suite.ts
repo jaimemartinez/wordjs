@@ -479,6 +479,48 @@ export function runMultisiteEngineSuite(engine: Engine): void {
         });
     });
 
+    describe(`multisite on ${engine}: broken links`, () => {
+        test("a site's check reads and reports its own entries, whatever its twin holds", async (t: any) => {
+            if (skipped(t)) return;
+            const linkCheck = require('../../core/link-check');
+            const siteContext = require('../../core/site-context');
+            const cron = require('../../core/cron');
+            const publish = async (host: string, key: string, slug: string, content: string) => {
+                const res = await bearer('post', `${API}/posts`, host, tokens[key]).send({ title: slug, slug, content, status: 'publish' });
+                assert.ok(res.status === 200 || res.status === 201, JSON.stringify(res.body));
+                return Number(res.body.id);
+            };
+            // The same address works on one twin and not on the other; letter case matters on every engine.
+            await publish(THREE, 'three', 'only-on-three', '<p>x</p>');
+            const holder = await publish(TWO, 'two', 'links-holder', '<a href="/only-on-three">a</a><a href="/links-holder">b</a><a href="/LINKS-HOLDER">c</a><a href="https://other.example/">d</a>');
+            await publish(THREE, 'three', 'links-holder', '<a href="/only-on-three">a</a>');
+
+            assert.strictEqual((await bearer('put', `${API}/seo/links/schedule`, TWO, tokens.two).send({ weekly: true })).status, 200);
+            const asked = await bearer('post', `${API}/seo/links/scan`, TWO, tokens.two).send({});
+            assert.deepStrictEqual([asked.status, asked.body.started], [202, true], JSON.stringify(asked.body));
+            const again = await bearer('post', `${API}/seo/links/scan`, TWO, tokens.two).send({});
+            assert.strictEqual(again.body.started, false);
+
+            const other = (await bearer('get', `${API}/seo/links`, THREE, tokens.three)).body;
+            assert.deepStrictEqual([other.scan, other.report, other.settings.weekly], [null, null, false], 'the twin has no check');
+
+            const probed: string[] = [];
+            const tick = (site: number) => siteContext.runWithSite(site, async () => {
+                await linkCheck.tick({ probe: async (address: string) => { probed.push(address); return { state: 'broken', reason: 'http', status: 404 }; } });
+                await linkCheck.whenIdle();
+            });
+            await tick(ids.three); // nothing pending there
+            await tick(ids.two);
+            const list = (await bearer('get', `${API}/seo/links`, TWO, tokens.two)).body;
+            assert.deepStrictEqual(list.items.map((i: any) => i.address).sort(), ['/LINKS-HOLDER', '/only-on-three', 'https://other.example/']);
+            assert.ok(list.items.every((i: any) => i.entries.length === 1 && i.entries[0].id === holder), JSON.stringify(list.items));
+            assert.deepStrictEqual(probed, ['https://other.example/']);
+            assert.strictEqual((await bearer('get', `${API}/seo/links`, THREE, tokens.three)).body.report, null);
+            assert.strictEqual(await siteContext.runWithSite(ids.three, () => cron.nextScheduled(linkCheck.LINK_CHECK_HOOK)), false);
+            assert.ok(await siteContext.runWithSite(ids.two, () => cron.nextScheduled(linkCheck.LINK_CHECK_HOOK)));
+        });
+    });
+
     describe(`multisite on ${engine}: deleting a site`, () => {
         test('an active site cannot be deleted, and the slug must be repeated', async (t: any) => {
             if (skipped(t)) return;

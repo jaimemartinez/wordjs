@@ -145,6 +145,9 @@ const AUDIT_ACTIONS = Object.freeze({
     ROLE_UPDATE: 'role.update',
     ROLE_DELETE: 'role.delete',
     FORM_SUBMISSION_DELETE: 'form.submission.delete',
+    // Broken links (routes/seo.ts): a check asked for {}, and its two switches {external, weekly}.
+    LINKS_SCAN: 'links.scan',
+    LINKS_SCHEDULE: 'links.schedule',
     WEBHOOK_CREATE: 'webhook.create',
     WEBHOOK_UPDATE: 'webhook.update',
     WEBHOOK_DELETE: 'webhook.delete',

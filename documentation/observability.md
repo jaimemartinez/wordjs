@@ -38,6 +38,8 @@ administrators, the main site on a network; read-only):
 | HTTPS and proxy | the audit log's hash chain and its external copy; a main address naming a protocol the gateway does not serve; HTTPS on a public address, certificate expiry and self-signed certificates (Security); a request that came through an untrusted proxy on this machine (Security → Server) |
 | Background work | the scheduler, the servers of a cluster, plugin isolation, plugins whose files changed, undelivered content events, the page-cache purge, and whether WordJS can restart itself |
 
+Links and images in the content are checked apart, per site: [Broken links](admin-guide/broken-links.md).
+
 `GET /api/v1/health/details` (below) stays the raw, machine-oriented view of the same probes.
 
 ## Logging

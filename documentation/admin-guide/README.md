@@ -45,6 +45,8 @@ Three screens look after the installation itself. They are on the main site only
   standard install and for a split install on one machine started with `npm start`. Where the panel cannot
   update (a container, a git checkout, separate mode), it says what to do instead.
 
+**Broken links** («Enlaces rotos») sits next to them but belongs to each site of a network: see [its page](broken-links.md).
+
 ## Never a browser pop-up
 
 Every confirmation, question and warning opens inside the panel, in your language: WordJS never uses the
@@ -67,6 +69,7 @@ wrong under the field. If you ever see a browser pop-up while using the admin, i
 | [Emails](emails.md) | Editing the subject and words of every message the site sends, per language; placeholders, the preview, a test to yourself, the layout's colours |
 | [Plugins](plugins.md) | Installing from the Marketplace or a ZIP, permissions, activating, deactivating and deleting |
 | [Audit log and duplicate records](audit-and-integrity.md) | How long the audit log is kept, checking that nobody changed it, the copy to a syslog server or webhook; resolving repeated logins, emails and slugs |
+| [Broken links](broken-links.md) | Checking the links and images of published pages, on demand or weekly; what «Not verified» means; ignoring an address |
 | [Site address and HTTPS](site-address-and-https.md) | The certificate form, **Automatic Certificate Renewal** for several names, the HTTPS switch, Site address |
 
 This guide covers WordJS itself. Each plugin adds its own screens; what the official plugins do is in the

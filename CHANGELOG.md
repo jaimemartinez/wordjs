@@ -44,6 +44,11 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   the campaigns (`utm_source`, `utm_campaign`), and a CSV download. Administrators only, each site of a network its
   own, days in the site's time zone. It reads what WordJS already counted: no cookie, no outside service, nothing new
   stored about a visitor. API: `GET /analytics/report`.
+- **Broken links: a check of the links and images in published pages (Admin → Broken links).** It lists the
+  addresses that do not work and those that could not be verified, with the pages that hold them; an address can be
+  ignored. Addresses of the site are checked without requests; those of other sites get at most one request per
+  second each, can be left out, and never include private network addresses. Checks run in the background, on demand
+  or weekly (off by default), and a notice appears when new broken links do. API: `/api/v1/seo/links`.
 
 ### Changed
 - A browser asks again for a page's permanent redirect instead of keeping it for good, so an address that comes back

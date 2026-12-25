@@ -745,6 +745,14 @@ Base path: `/api/v1/seo` (`backend/src/routes/seo.ts`). The three public documen
 | `GET`  | `/category/:slug/feed.xml`, `/tag/:slug/feed.xml`, `/author/:slug/feed.xml` | No | RSS feed of one category's / tag's / author's published posts |
 | `GET`  | `/comments/feed.xml` | No       | RSS feed of the latest approved comments               |
 | `GET`  | `/meta/:postId`  | `edit_posts` | The SEO meta an editor sees for one post. The post must also be one the caller may read exactly as `GET /posts/:id` decides (its type's read policy; for an attachment, the entry it hangs off) — otherwise the 404 of a missing post — and the excerpt-derived description is withheld from a caller who may read a password-protected entry but does not manage it |
+| `GET`  | `/links`         | Administrator | The last check of links and images: `settings` (`external`, `weekly`, `nextRun`), `scan` (the check waiting or running, or `null`), `report` (times and counts, or `null`), `totals` per filter, and one page of `items`. Query: `filter` (`broken`, the default, `unverified` or `ignored`), `page`, `per_page` (20, at most 50) |
+| `POST` | `/links/scan`    | Administrator | Ask for a check; the scheduler starts it within a minute. `202 { started }`, `started: false` when one was already waiting or running |
+| `POST` | `/links/ignore`  | Administrator | `{ address, ignored }`: hide an address of the report, or show it again. `404` for an address the report does not have, `409` with 500 already ignored |
+| `PUT`  | `/links/schedule` | Administrator | `{ weekly?, external? }`: the weekly check, and whether other sites are contacted |
+
+The `/links` routes belong to each site of a network and always answer `Cache-Control: no-store`. An item's `state` is
+`broken` (404, 410, an unknown host, or something this site does not have or has not published) or `unverified` (no
+certain answer), with a `reason` and, for an HTTP answer, its `status`.
 
 ### 6.17 Health Probes ❤️
 Two different things share the word "health". The **root** probes are for orchestrators and the gateway; the `/api/v1/health` pair is the app-level report.

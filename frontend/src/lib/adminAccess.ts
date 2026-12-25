@@ -101,6 +101,8 @@ export const CORE_MENU_ITEMS: AdminMenuItem[] = [
     // The main site's on a network, like the certificates and server settings it points at — and, like
     // them, the network administrators' (backend routes/index.ts networkAdminOnMainSite).
     { href: "/admin/site-health", label: "nav.siteHealth", icon: "fa-heart-pulse", cap: "manage_options", mainSiteOnly: true, networkWide: true },
+    // Broken links (backend /seo/links, core/link-check): every site of a network has its own, unlike Site Health.
+    { href: "/admin/site-health/links", label: "nav.brokenLinks", icon: "fa-link-slash", cap: "manage_options" },
     // Servers (backend routes/cluster.ts): the nodes the gateway knows, join tokens, removal: the network's.
     { href: "/admin/cluster", label: "nav.cluster", icon: "fa-server", cap: "manage_options", mainSiteOnly: true, networkWide: true },
     // Updates (backend routes/update.ts): newer releases, their notes, the one-click update: the network's.
@@ -321,7 +323,7 @@ const CORE_GROUP: Record<string, SidebarGroup> = {
     "/admin/users": "people", "/admin/users/roles": "people", [ACCOUNT_PATH]: "people",
     "/admin/plugins": "plugins",
     "/admin/settings": "settings", "/admin/settings/ai": "settings", "/admin/redirects": "settings", "/admin/security": "settings",
-    "/admin/settings/backups": "settings", "/admin/site-health": "settings", "/admin/update": "settings", "/admin/network": "settings",
+    "/admin/settings/backups": "settings", "/admin/site-health": "settings", "/admin/site-health/links": "settings", "/admin/update": "settings", "/admin/network": "settings",
 };
 
 /**
