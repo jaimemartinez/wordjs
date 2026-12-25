@@ -41,6 +41,10 @@ import {
 } from "./lodging";
 import { readOnlyReason } from "./lodgingView";
 import LodgingExplorer from "./LodgingExplorer";
+import { lodgingWorkbook, readLodgingUpload, type UploadReading } from "./lodgingExcel";
+import { readXlsx } from "../lib/xlsxRead";
+import { buildXlsx, downloadXlsx } from "../lib/xlsx";
+import { exportFilename } from "../lib/exports";
 import { useFieldErrors } from "../lib/useFieldErrors";
 import {
     Badge,
@@ -140,6 +144,9 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
     const [runResult, setRunResult] = useState<AssignmentRunResult | null>(null);
     const [confirm, setConfirm] = useState<Confirm | null>(null);
     const [editor, setEditor] = useState<RuleEditor | null>(null);
+    // «Subir Excel con mi reparto» (2.36.68): what the chosen file changes, before applying it.
+    const [upload, setUpload] = useState<{ file: string; reading: UploadReading; refused?: { row: number | null; message: string }[] } | null>(null);
+    const uploadInput = useRef<HTMLInputElement | null>(null);
     /** The control that opened the confirm (see `openConfirm`); a cancel focuses it again. */
     const confirmReturn = useRef<HTMLElement | null>(null);
     // STABLE callbacks: ui.tsx's Modal re-runs its focus effect whenever `onClose` changes identity,
@@ -274,6 +281,7 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
     const rooms = Array.isArray(d.rooms) ? d.rooms : [];
     const unassigned = Array.isArray(d.unassigned) ? d.unassigned : [];
     const noLodging = Array.isArray(d.no_lodging) ? d.no_lodging : [];
+    const unlinked = Array.isArray(d.unlinked_minors) ? d.unlinked_minors : [];
     const elsewhere = Array.isArray(d.placed_elsewhere) ? d.placed_elsewhere : [];
     const violations = Array.isArray(d.violations) ? d.violations : [];
     const adminRules = Array.isArray(d.rules?.conference) ? d.rules.conference : [];
@@ -334,6 +342,60 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
         onOk: () => act(`/portal/lodging/rules/${rule.id}`, undefined, { method: 'DELETE', okMessage: 'Regla eliminada.' }),
     });
 
+    // «Descargar Excel» (2.36.66): the location's people with hotel, address and room, from the payload on screen.
+    // 2.36.68: a protected workbook where, while the arrangement can be changed, only «Habitación» can be edited
+    // (a list of the location's rooms with their beds), and a «Habitaciones» sheet with each room's beds left.
+    const workbook = lodgingWorkbook(d, editable);
+    const downloadExcel = () => {
+        try {
+            downloadXlsx(buildXlsx(workbook), exportFilename('hospedaje', d.location_name || ''));
+        } catch {
+            addToast('No se pudo generar el Excel.', 'error');
+        }
+    };
+    const chooseUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) { addToast('El archivo es demasiado grande.', 'error'); return; }
+        try {
+            const sheets = await readXlsx(new Uint8Array(await file.arrayBuffer()));
+            if (!mounted.current) return;
+            setUpload({ file: file.name, reading: readLodgingUpload(sheets, d) });
+        } catch (err: any) {
+            addToast(err && err.message ? String(err.message) : 'No se pudo leer el archivo.', 'error');
+        }
+    };
+    const applyUpload = async () => {
+        if (!upload || busy || !upload.reading.moves.length) return;
+        setBusy(true);
+        try {
+            const res = await fetch(`${API}/portal/lodging/assign`, {
+                method: 'POST', credentials: 'include',
+                headers: headersRef.current({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ moves: upload.reading.moves }),
+            });
+            const body = await res.json().catch(() => ({})) as Record<string, any>;
+            if (!mounted.current) return;
+            if (res.ok) {
+                setUpload(null);
+                addToast(`Reparto aplicado: ${Number(body.applied) || 0} ${Number(body.applied) === 1 ? 'cambio' : 'cambios'}.`, 'success');
+                await load();
+                onLocationRefresh();
+            } else if (Array.isArray(body.errors) && body.errors.length) {
+                const rowOf = new Map(upload.reading.changes.map((c) => [c.id, c.row]));
+                setUpload({ ...upload, refused: body.errors.map((x: any) => ({ row: rowOf.get(Number(x.inscription_id)) ?? null, message: String(x.error || '') })) });
+            } else {
+                addToast(portalErrorMessage(res.status, body, 'No se pudo aplicar el reparto.'), 'error');
+                if (res.status === 409) { setUpload(null); await load(); }
+            }
+        } catch {
+            if (mounted.current) addToast('Error de conexión', 'error');
+        } finally {
+            if (mounted.current) setBusy(false);
+        }
+    };
+
     const heroTone = status === 'validated' ? 'emerald' : status === 'submitted' ? 'amber' : 'blue';
     // The admin's LODGING_STATUS_META: draft is a gray pill with a pen-ruler, submitted amber, validated emerald.
     const statusTone = status === 'validated' ? 'emerald' : status === 'submitted' ? 'amber' : 'gray';
@@ -353,9 +415,16 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
                         {status === 'submitted' && d.submitted_at && <div className={cx(captionCls, "mt-2")}>Enviado el {fmtTimestamp(d.submitted_at)}</div>}
                         {status === 'validated' && d.reviewed_at && <div className={cx(captionCls, "mt-2")}>Validado el {fmtTimestamp(d.reviewed_at)}</div>}
                     </div>
-                    {status === 'submitted' && deadlineState(d) !== 'passed' && deadlineState(d) !== 'not_yet' && (
-                        <Button variant="outline" icon="fa-rotate-left" onClick={withdraw} disabled={busy} className="shrink-0">Retirar envío</Button>
-                    )}
+                    <div className="flex flex-wrap gap-3 shrink-0">
+                        {!notYet && <Button variant="outline" icon="fa-file-excel" onClick={downloadExcel} disabled={!workbook[0].rows.length} data-testid="lodging-excel">Descargar Excel</Button>}
+                        {!notYet && editable && hasRooms && <>
+                            <Button variant="outline" icon="fa-file-arrow-up" onClick={() => uploadInput.current && uploadInput.current.click()} disabled={busy} data-testid="lodging-excel-upload">Subir Excel con mi reparto</Button>
+                            <input ref={uploadInput} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={chooseUpload} data-testid="lodging-excel-file" />
+                        </>}
+                        {status === 'submitted' && deadlineState(d) !== 'passed' && deadlineState(d) !== 'not_yet' && (
+                            <Button variant="outline" icon="fa-rotate-left" onClick={withdraw} disabled={busy}>Retirar envío</Button>
+                        )}
+                    </div>
                     {status === 'validated' && <span className="text-xs text-emerald-800 font-bold sm:max-w-xs sm:text-right">Solo lectura. El administrador puede ajustar la acomodación; para cambiarla tú, pídele reabrir el hospedaje.</span>}
                 </div>
                 {deadlineMessage(d) && (
@@ -380,6 +449,15 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
                         <span className="font-black">{noLodging.length === 1 ? '1 participante no requiere hospedaje' : `${noLodging.length} participantes no requieren hospedaje`}:</span>{' '}
                         {noLodging.map((a) => String(a.display_name || [a.first_name, a.last_name].filter(Boolean).join(' ') || `#${a.id}`)).join(', ')}.
                         <span className="block text-xs opacity-70 mt-0.5">No entran en la asignación automática ni se les puede asignar habitación.</span>
+                    </Notice>
+                )}
+                {!notYet && unlinked.length > 0 && (
+                    // «Menores sin familia enlazada» (2.36.57): the location's children a «Requiere acompañante» rule
+                    // covers whose «Grupo familiar» links them to no adult of their family.
+                    <Notice tone="amber" icon="fa-children" data-testid="lodging-unlinked-minors">
+                        <span className="font-black">{unlinked.length === 1 ? '1 menor sin un adulto de su familia enlazado' : `${unlinked.length} menores sin un adulto de su familia enlazado`}:</span>{' '}
+                        {unlinked.map((m) => `${m.name}${m.family_group ? ` (${m.family_group})` : ''}`).join(', ')}.
+                        <span className="block text-xs opacity-70 mt-0.5">Irán con un adulto de tu localidad. Para que vayan con su familia, escribe en su «Grupo familiar» el mismo texto que el de su mamá o papá, o el nombre completo de ella o él.</span>
                     </Notice>
                 )}
             </HeroCard>
@@ -579,6 +657,58 @@ export default function Hospedajes({ authHeaders, onLocationRefresh, storageScop
                     <p className="text-sm text-gray-700 leading-relaxed">{confirm.text}</p>
                 </Modal>
             )}
+            {upload && (
+                <Modal
+                    size="lg"
+                    title="Subir Excel con mi reparto"
+                    subtitle={upload.file}
+                    onClose={() => setUpload(null)}
+                    testId="lodging-upload"
+                    footer={(
+                        <>
+                            <Button variant="ghost" onClick={() => setUpload(null)}>Cancelar</Button>
+                            <Button icon="fa-check" onClick={applyUpload} disabled={busy || !upload.reading.moves.length || upload.reading.errors.length > 0 || !!(upload.refused && upload.refused.length)} data-testid="lodging-upload-apply">Aplicar reparto</Button>
+                        </>
+                    )}
+                >
+                    <UploadSummary upload={upload} />
+                </Modal>
+            )}
+        </div>
+    );
+}
+
+/** What an uploaded file changes, the rows it refuses and why (module level: never a component inside a component). */
+function UploadSummary({ upload }: { upload: { reading: UploadReading; refused?: { row: number | null; message: string }[] } }) {
+    const { reading, refused } = upload;
+    const problems = [...reading.errors, ...(refused || [])];
+    return (
+        <div className="space-y-4">
+            {problems.length > 0 && (
+                <Notice tone="rose" icon="fa-triangle-exclamation" data-testid="lodging-upload-errors">
+                    <div>
+                        <div className="font-black">{refused && refused.length ? 'La plataforma no aplicó ningún cambio.' : 'El archivo tiene filas que no se pueden aplicar.'} Corrige estas filas en el Excel y vuelve a subirlo:</div>
+                        <ul className="mt-2 space-y-1 list-disc pl-5">
+                            {problems.map((x, i) => <li key={i}>{x.row ? `Fila ${x.row}: ` : ''}{x.message}</li>)}
+                        </ul>
+                    </div>
+                </Notice>
+            )}
+            {!problems.length && !reading.changes.length && <Notice tone="blue" icon="fa-circle-info">El archivo no cambia nada: todos siguen en la misma habitación.</Notice>}
+            {reading.changes.length > 0 && (
+                <div>
+                    <div className="text-sm font-bold text-gray-800 mb-2">{reading.changes.length} {reading.changes.length === 1 ? 'cambio' : 'cambios'}:</div>
+                    <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-100 max-h-[50vh] overflow-y-auto" data-testid="lodging-upload-changes">
+                        {reading.changes.map((c) => (
+                            <li key={c.id} className="px-4 py-2.5 text-sm">
+                                <div className="font-bold text-gray-900">{c.name}</div>
+                                <div className="text-gray-600 text-xs mt-0.5">{c.from} <i className="fa-solid fa-arrow-right mx-1 text-gray-400" aria-hidden="true"></i> <span className="font-bold text-gray-800">{c.to}</span></div>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            <p className="text-xs text-gray-500">Solo se lee la columna «Habitación» de cada persona; lo demás del archivo no cambia nada en la plataforma. Se aplica todo o nada.</p>
         </div>
     );
 }
