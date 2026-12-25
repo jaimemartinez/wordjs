@@ -427,7 +427,9 @@ exports.init = (wordjs) => {
   (`auth`, `admin`, the site gate) authorizes it, and the plugin code that answers runs in its sandbox, so
   a field shows exactly what the REST route would show that caller.
 - Only `Query.<field>` entry points take a route; nested fields read the route's JSON. At most 50 routed
-  fields and 5 `extend` calls per plugin, SDL up to 20 000 characters. Every routed field costs a REST read
+  fields and 5 `extend` calls per plugin, SDL up to 20 000 characters. The SDL may only declare new types and `extend type Query` with exactly the
+  fields it routes: extending any other type, input or enum, redefining a root type, a schema definition or a
+  directive refuses the whole declaration. Every routed field costs a REST read
   (`list: true` makes it a page). The extension rules above still apply, so a declaration that names an
   existing field (`Query.posts`) or a type that already exists is refused as a whole and logged.
 - The routes need the plugin's `express:register_route` grant, as always. Its extensions belong to the site

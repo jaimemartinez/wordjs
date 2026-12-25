@@ -144,7 +144,7 @@ Loads any plugin marked `"isolated": true` in its manifest into a **separate OS 
 Monkey-patches `fs` inside the isolated child so plugin code is confined to its own dir plus a few safe zones. A plugin **cannot**:
 
 *   rewrite its own `manifest.json` (a permission-escalation primitive), read the raw DB files or secret-named files;
-*   **create/rename/copy a file into an executable code extension** — `EXECUTABLE_CODE_EXT` covers `.js/.cjs/.mjs/.jsx/.ts/.cts/.mts/.tsx/.node/.wasm` **and `.html`/`.htm`/`.xhtml`/`.shtml`/`.xht`** (kills write-`.txt`-then-rename-`.js` scanner evasion). "Executable" here means executable *by the server* **or** by the browser: a `.html` file is a document in this origin, where the global CSP allows `'unsafe-inline'` and the frontend shares the origin in both shipped modes — so a plugin that wrote `pwn.html` had a stored-XSS primitive with zero permissions. Other data files (`.json`/`.txt`/images) stay writable.
+*   **create/rename/copy a file into an executable code extension** — `EXECUTABLE_CODE_EXT` covers `.js/.cjs/.mjs/.jsx/.ts/.cts/.mts/.tsx/.node/.wasm` **and `.html`/`.htm`/`.xhtml`/`.shtml`/`.xht`** (kills write-`.txt`-then-rename-`.js` scanner evasion). "Executable" here means executable *by the server* **or** by the browser: a `.html` file is a document in this origin, where the CSP of the public pages allows `'unsafe-inline'` and the frontend shares the origin in both shipped modes — so a plugin that wrote `pwn.html` had a stored-XSS primitive with zero permissions. Other data files (`.json`/`.txt`/images) stay writable.
 *   **write anywhere on the publicly-served surface** — `isPluginPublishedPath` denies the whole `plugins/<slug>/public/` subtree (case-folded off Linux) plus the three fixed host-known files. This module is the **single source of truth** for that surface: `isPluginServedRelPath` answers "may `backend/src/index.ts` serve this over HTTP?" and `isPluginPublishedPath` answers "may the plugin write it?", derived from one declaration so the two can never disagree. Serving an allowlist while leaving it writable would simply reopen the write→HTTP-read exfiltration channel next door. See `documentation/security.md` §1.3a.
 *   **Copy/link ends are both checked:** `copyFile`/`copyFileSync`/`cp`/`link`/`linkSync`/`symlink` validate **source-read AND dest-write**, closing the copy-the-DB / hard-link-a-secret exfiltration hole.
 *   **Per-plugin disk-write quota:** raw `writeFile`/`appendFile`/`createWriteStream` growth is capped (a single-write byte cap plus `PLUGIN_GROW_QUOTA` = 512 MB of append/stream growth per rolling window per plugin), surfaced as a normal stream error rather than silently filling the disk.
@@ -166,9 +166,9 @@ Monkey-patches `fs` inside the isolated child so plugin code is confined to its 
 One-click install of first-party plugins **and themes** distributed **outside** the core build. The builder (`npm run build:marketplace` from the repo root) packs every plugin under `marketplace/plugins/<slug>/` into `marketplace/dist/<slug>-<version>.zip` and emits `marketplace/dist/marketplace-index.json` (id/name/version/category/permissions/size + **sha256** per zip). The `dist/` output is a **build artifact — NOT committed** (it is gitignored by `**/dist/`); `release.yml` builds it on a `v*` tag and publishes it as **GitHub Release assets**, so plugin releases are decoupled from the core-code bundle.
 
 ### Logic
-*   **Source resolution** (`resolveSources()` — plural, **admin-configurable**): the ordered source list is resolved by precedence: (1) the admin-managed `marketplace_sources` option (a JSON **array** of `https` catalogs set from the Marketplace UI — official + private), else (2) the legacy single `marketplace_source` option (back-compat), else (3) the repo-local `marketplace/dist/` when present (dev), else (4) the built-in default `https://github.com/jaimemartinez/wordjs/releases/latest/download` (release assets — **not** a `raw.githubusercontent.com/.../marketplace/dist` URL, which 404s because `dist` isn't committed). Multiple sources are **merged** (dedup by `id`, earlier sources win) with **per-source error isolation** — one bad URL is reported but never hides the rest. Remote sources must be **https** (or `http://localhost` in dev).
-*   **Endpoints** (all `authenticate` + `isAdmin`): `GET /api/v1/marketplace/catalog` returns the merged catalog annotated with installed/active/`updateAvailable` state + a per-source status array (5-minute in-memory cache keyed by the source set, `?refresh=1` busts it; `sourcesCacheKey()` additionally stamps a **local** source with its index file's `mtime`+`size`, so re-running `npm run build:marketplace` invalidates the cache instead of serving the pre-build catalog for up to 5 minutes); `POST /api/v1/marketplace/install` takes a catalog `id` and installs from the exact source that entry was listed under; `GET`/`PUT /api/v1/marketplace/sources` read/replace the admin source list (each URL must pass the same https/localhost check; capped at 12).
-*   **Install hardening:** the catalog `file` name must match a strict `SAFE_FILE_RE` (no path smuggling from a hostile catalog; local reads are additionally resolved-path-confined to the dist dir), the download is size-capped (**10 MB**, mirroring the upload route's multer cap), and the bytes are **sha256-verified** against the catalog entry before install.
+*   **Source resolution** (`resolveSources()` — plural, **admin-configurable**): the ordered source list is resolved by precedence: (1) the admin-managed `marketplace_sources` option (a JSON **array** of `https` catalogs set from the Marketplace UI — official + private), else (2) the legacy single `marketplace_source` option (back-compat), else (3) the repo-local `marketplace/dist/`, only in a git checkout, else (4) the built-in default `https://github.com/jaimemartinez/wordjs/releases/latest/download` (release assets — **not** a `raw.githubusercontent.com/.../marketplace/dist` URL, which 404s because `dist` isn't committed). Multiple sources are **merged** (dedup by `id`, earlier sources win) with **per-source error isolation** — one bad URL is reported but never hides the rest. Remote sources must be **https** (or `http://localhost` in dev).
+*   **Endpoints** (all `authenticate` + `isAdmin`): `GET /api/v1/marketplace/catalog` returns the merged catalog annotated with installed/active/`updateAvailable` state + a per-source status array (5-minute in-memory cache keyed by the source set, `?refresh=1` busts it; `sourcesCacheKey()` additionally stamps a **local** source with its index file's `mtime`+`size`, so re-running `npm run build:marketplace` invalidates the cache instead of serving the pre-build catalog for up to 5 minutes); `POST /api/v1/marketplace/install` takes a catalog `id` and installs from the exact source that entry was listed under; with `background: true` it (and `POST /update`) answers `202 { job }` at once, and `GET /jobs/:id` follows it; `GET`/`PUT /api/v1/marketplace/sources` read/replace the admin source list (each URL must pass the same https/localhost check; capped at 12).
+*   **Install hardening:** the catalog `file` name must match a strict `SAFE_FILE_RE` (no path smuggling from a hostile catalog; local reads are additionally resolved-path-confined to the dist dir), the download is size-capped (**50 MB** — `PLUGIN_PACKAGE_MAX_BYTES` in `core/zip-guard.ts`, the same ceiling as a plugin upload), and the bytes are **sha256-verified** against the catalog entry before install.
 *   **Shared pipeline:** the verified zip is written to a temp file and handed to `installPluginFromZip()` from `routes/plugins.ts` — the exact pipeline manual uploads use (zip-bomb budget via `zip-guard`, Zip Slip/slug validation, squat refusal, manifest + AST scan) — so the marketplace adds no new install surface beyond the catalog fetch. Installed plugins land inactive with **default-deny** grants (§4a).
 *   **Themes ride the same mechanism:** the builder also packs `marketplace/themes/<slug>/` → `marketplace/dist/theme-<slug>-<version>.zip` + `marketplace/dist/marketplace-themes-index.json`. That source directory is **optional and absent from this repo** — the first-party theme catalogue was retired, so the builder emits an empty themes index and a checkout without it still builds the plugin catalog. A parallel set of admin endpoints serves a theme catalog — `GET /api/v1/marketplace/themes/catalog`, `POST /api/v1/marketplace/themes/install`, and `GET`/`PUT /api/v1/marketplace/themes/sources` — resolved by `resolveThemeSources()` against an **independent** `marketplace_theme_sources` option (`THEMES_INDEX_FILE = marketplace-themes-index.json`), so themes can point at a different origin than plugins. Verified theme zips install through `installThemeFromZip()` (`core/themes.ts`), the same hardened zip-guard/slug-validation pipeline.
 
@@ -268,7 +268,7 @@ These WordPress-style core services back most CMS configuration.
 *   A wp-cron-style scheduler: `scheduleEvent / scheduleSingleEvent / unscheduleEvent / clearScheduledHook / nextScheduled`. Events are stored in the `cron` option keyed by timestamp; `startCron()` polls (default every 60s) and `runCron()` dispatches due events.
 *   **Concurrency-safe writes:** `runCron()` snapshots due events, then re-reads a **fresh** copy of the `cron` option before writing back, applying only its own deletes/reschedules — so a concurrent `scheduleEvent()` between read and write isn't clobbered.
 *   **Isolation-aware:** a plugin-scheduled event records its `pluginSlug` and is dispatched via `doActionForPlugin` (only that plugin's callbacks). Core-scheduled events (no slug) dispatch normally. Recurrence intervals are resolved at run time from the live `schedules` map, so custom schedules registered later still recur.
-*   Built-in jobs include `wordjs_version_check` (daily), `wordjs_db_maintenance` (weekly), `wordjs_scheduled_backup` (driven by the `backup_schedule` / `backup_time` / `backup_day` options), `wordjs_cert_renewal` (twicedaily — the ACME/Let's Encrypt renewal check, which only renews when the cert is within its renewal window), `wordjs_collab_sweep` (hourly — retires the orphaned real-time collaboration room state a node that died abruptly leaves behind), `wordjs_audit_prune` (daily — `core/audit.ts`, the `audit_retention_days` option) and `wordjs_analytics_prune` (daily, scheduled from `index.ts` — `core/analytics-retention.ts`, the `analytics_retention_days` option, default 90). Scheduled publishing uses one-off events: saving a post as published with a future date stores it as `future` and arms `publish_future_post` with `[postId]` for that timestamp (`core/scheduled-publish.ts`); editing the date re-arms it and moving the post off publish cancels it.
+*   Built-in jobs include `wordjs_version_check` (daily), `wordjs_db_maintenance` (weekly), `wordjs_scheduled_backup` (driven by the `backup_schedule` / `backup_time` / `backup_day` options), `wordjs_cert_renewal` (twicedaily — the ACME/Let's Encrypt renewal check, which only renews when the cert is within its renewal window), `wordjs_collab_sweep` (hourly — retires the orphaned real-time collaboration room state a node that died abruptly leaves behind), `wordjs_audit_prune` (daily — `core/audit.ts`, the `audit_retention_days` option) and `wordjs_analytics_prune` (daily, scheduled from `index.ts` — `core/analytics-retention.ts`, the `analytics_retention_days` option, default 90) and `wordjs_record_retention_prune` (daily — `core/record-retention.ts`: old form submissions and finished webhook deliveries, see [database.md](./database.md#retention)). A plugin may hold at most **200** scheduled events, each with at most **4 KB** of arguments, and the store at most **5000**; it cannot replace an event of the core or of another plugin. Scheduled publishing uses one-off events: saving a post as published with a future date stores it as `future` and arms `publish_future_post` with `[postId]` for that timestamp (`core/scheduled-publish.ts`); editing the date re-arms it and moving the post off publish cancels it.
 *   **Multi-node safe:** `runCron()` executes inside `distLock.runAsLeader('wordjs:cron', …)` (see Distributed Lock) so only one node in a cluster fires due events per tick.
 
 ### Object Cache (`backend/src/core/cache.ts`)
@@ -524,3 +524,80 @@ Used by the mail-server plugin: **[mail-server.md](./mail-server.md)**.
 *   **`theme-doctor.ts`** — a read-only, fail-open lint of an installed theme against the `wordjs-ui.css` token contract (`backend/public/theme-tokens.json`).
 
 Full reference: **[theming.md](./theming.md)** and **[themes.md](./themes.md)**.
+
+---
+
+## 23. The Other Core Modules 🗂️
+
+Modules of `backend/src/core` without a section of their own. The header comment of each file has the reasoning.
+
+**Accounts and sessions**
+
+| Module | What it is |
+| :-- | :-- |
+| `account-mail` · `mail-provider` | Which transport carries password resets, verification links and sign-up notices · whether a plugin provides the site's mail |
+| `email-templates` | Every message the core sends, editable in Settings → Emails, and their shared layout |
+| `email-change` | A change of your own address, applied when the link sent to the new address is followed |
+| `pending-registrations` · `registration-settings` | Sign-ups waiting for their email to be confirmed · who may register and with which role |
+| `login-throttle` · `limiter-fallback-store` · `limiter-charge` · `client-ip` | Lockout per address and account · the sign-in limiters' store when Redis is down · charging a limiter for work beyond one request · the client address every limiter uses |
+| `session-revocation` · `network-handoff` | Ending one session or all of them · opening another site of the network as administrator |
+| `public-identity` · `author-aliases` | An account's public name and slug are never its login · old author slugs, resolved only when an administrator allows it |
+| `reserved-capabilities` · `post-capabilities` | Core capabilities a content type cannot name · the capability family of each post type |
+
+**Content**
+
+| Module | What it is |
+| :-- | :-- |
+| `content-contract` · `content-rollout` · `content-schemas-builtins` | Validation, policy and OpenAPI generated from the content schema · its rollout levels · the built-in types |
+| `editor-fields` | Fields plugins add to the post editor (`post_editor_fields`) |
+| `comment-scope` · `comment-notify` | Which comments a moderator may moderate · comment notices by email |
+| `attachment-visibility` · `media-derivatives` · `media-edit` · `media-folders` | Who may see a media item · image sizes and their WebP/AVIF versions · rotate, flip, crop and scale · folders |
+| `upload-limit` · `upload-names` · `file-type-detect` · `svg-sanitize` · `site-upload-quota` | Maximum upload size · stored file names · type by magic bytes · the SVG allowlist · quota per site of a network |
+| `sticky-posts` · `site-time` · `language-tag` · `text-diff` · `revision-constants` | Pinned posts · the site's time zone in dates · the locale as a language tag · the diff behind revisions · names revisions share |
+| `formatting` · `seo-helper` · `widgets` | Slugs, excerpts and HTML sanitizing · sitemaps, robots and the RSS feed · the widget system |
+| `import-export` · `wxr-import-jobs` · `wxr-media` · `wxr-menus` | WordJS bundles · WordPress imports as background jobs, one per site · their media · their menus |
+| `starter-content` · `starter-showcase` | What the install wizard seeds |
+| `agent-publishing` | What an AI agent published, and how to take it back |
+
+**Themes and chrome**
+
+| Module | What it is |
+| :-- | :-- |
+| `chrome-validate` · `chrome-legacy` · `default-theme-chrome` | The header and footer contract · converting the former footer and menu settings · the default theme's footer |
+| `template-validate` · `theme-mods` · `theme-declaration` | Page templates · customizer overrides · the permissions a theme asks for in `theme.json` |
+| `stitch-import` · `theme-verify` | A Stitch design system into `theme.json` · checking a theme against the design it came from |
+
+**Plugins**
+
+| Module | What it is |
+| :-- | :-- |
+| `hook-access` | Which core hooks a plugin may subscribe to, and what it receives ([security.md §8.1](./security.md)) |
+| `plugin-slug-policy` · `core-requirement` · `scan-exclusions` | Reserved slugs · `requires.wordjs` · what the install-time scan does not read |
+| `plugin-integrity` · `plugin-origins` · `marketplace-signature` | Fingerprint of a plugin's code, checked before each start · where it was installed from · signed catalogs |
+| `plugin-own-data` · `plugin-owned-options` · `plugin-package-files` | A plugin's `data/` folder · the options it created · the files that belong in its package |
+| `plugin-db-isolation` · `egress-tunnel` · `egress-tunnel-client` | A database principal per plugin · the host side and the plugin side of its network connections |
+| `plugin-serving` · `plugin-assets` · `plugin-admin-css` · `portal-pages` | Which plugin files are public · scripts and styles on public pages · its admin stylesheet · `/portal/<slug>` pages |
+| `plugin-webhooks` · `plugins-ready` · `port-conflicts` · `appRegistry` · `adminMenu` | Signed webhook routes · the 503 while plugins start · a port another program holds · routes registered on the app · sidebar items |
+| `plugin-dev-watch` | Reload on save, in development only |
+
+**Database**
+
+| Module | What it is |
+| :-- | :-- |
+| `schema-migrations` · `unique-integrity` · `mysql-unique-keys` | Versioned migrations · the uniqueness rules and stored duplicates · how MySQL holds them |
+| `safe-sql` · `sql-like` · `sql-exact-text` · `sqlite-functions` · `option-names` · `db-errors` | Identifiers in DDL · substring search · exact comparison · SQLite functions · option names as the database compares them · driver errors |
+| `db-dump` · `portable-dump` · `db-file-mode` | Dumps with the engine's tools · dumps WordJS writes and reads itself · permissions of a SQLite file |
+| `record-retention` | Daily removal of old form submissions and webhook deliveries ([database.md](./database.md#retention)) |
+
+**Operation**
+
+| Module | What it is |
+| :-- | :-- |
+| `updater` | Updates from Admin → Updates |
+| `site-health` · `system-health` · `readiness` · `recent-logs` · `admin-notices` | Site Health · system figures · `/readyz` · the last log lines, in memory, for Security → Server · persistent notices |
+| `audit-chain` · `audit-export` | The audit log's hash chain · its copy outside the site |
+| `acme-client` · `site-certs` | The ACME client · one certificate per site of a network |
+| `network-setup` · `site-workers` | Turning a network on and off from the panel · plugin workers of its other sites |
+| `runtime-services` · `graceful-shutdown` · `client-abort` · `configManager` | Background services of an installed site · stopping without cutting requests · clients that disconnect · cached reads of the config file |
+| `map-tiles` | The tile server maps use |
+| `safe-path` · `query-params` · `pagination` · `crypto-utils` | A name that becomes a path · scalar query parameters and route ids · page bounds · webhook signatures |

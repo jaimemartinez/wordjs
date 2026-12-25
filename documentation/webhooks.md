@@ -52,7 +52,8 @@ function verify(secret, headers, rawBody, toleranceSec = 300) {
 ```
 
 Answer with any `2xx` to acknowledge. Anything else (or no answer within 10 s) is retried with exponential
-backoff — 6 attempts in all — and an endpoint that fails 20 times in a row is paused.
+backoff — 6 attempts in all — and an endpoint that fails 20 times in a row is paused. The delivery log keeps
+finished deliveries for 30 days (the `webhook_deliveries_retention_days` option; `0` keeps them for ever).
 
 ## Subscribing
 

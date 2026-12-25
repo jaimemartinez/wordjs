@@ -519,8 +519,8 @@ nothing when empty, and `switchTheme()` resets it, so changing themes starts fro
 The narrative reference (core tables, alias/editor-internal rules, per-block groups) lives in
 [`theming.md`](./theming.md); the **complete machine-readable contract** is
 `backend/public/theme-tokens.json`, regenerated from `wordjs-ui.css` with
-`node scripts/generate-token-manifest.js`. The manifest currently tracks **781 tokens** and
-**1790 `var()` uses** across 75 name groups — mostly per-block groups such as `cta` (57),
+`node scripts/generate-token-manifest.js`. The manifest currently tracks **791 tokens** and
+**1853 `var()` uses** across 79 name groups — mostly per-block groups such as `cta` (57),
 `pricing` (53), `accordion` and `card` (40 each), `hero` (38), `form` (37), `audio` (36),
 `testimonial` (30), `tabs` (29), `button` and `search` (26 each).
 
@@ -830,7 +830,7 @@ closest-match suggestion.
 ```
 
 A flat map. The name must exist in the token manifest (`backend/public/theme-tokens.json`,
-781 tokens) — or be one of the documented `--wjs-footer-*` chrome-bridge tokens, which are valid
+791 tokens) — or be one of the documented `--wjs-footer-*` chrome-bridge tokens, which are valid
 even before the manifest learns them. Editor-internal `--wjs-r-*` tokens are rejected. Values
 follow the portable token rules: non-empty, ≤ 120 chars, charset `#a-zA-Z0-9 ,.%()/_'"-`
 (spaces allowed), no backslash, no `//`, no `url()`, and every parenthesis and quote **balanced**.
@@ -888,7 +888,7 @@ warning is not certified correct** — it is either fine or unjudged. Source:
 ### `styles` — nested element styling
 
 Top-level keys are **themable elements**: every entry of the manifest's `elements` registry
-(51 entries — 29 `.wp-block-*` blocks such as `hero`, `card`, `button`, `posts-grid`, … plus 22
+(56 entries — 34 `.wp-block-*` blocks such as `hero`, `card`, `button`, `posts-grid`, … plus 22
 platform surfaces that are not blocks: the chrome (`header`, `logo`, `nav`, `footer`,
 `chromeHeader`, `chromeFooter`, `chromeSearch`, `headerNav`), the post/listing surfaces
 (`singlePost`, `postCard`, `postList`, `postMeta`), search (`searchPage`, `searchForm`,
