@@ -55,6 +55,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - The profile picture upload limits the text fields sent with the image, in number and size, like the other uploads.
 - Multisite: the frontend's internal per-site paths (`/wjs-site/…`) answer 404 on every site's address, as they already
   did on the main one.
+- Backend dependencies: `glob` 14.0.9 and `minimatch` 11.0.21, used to read the API documentation comments and by the
+  test and lint tools.
 
 ### Fixed
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
