@@ -1112,6 +1112,39 @@ const MIGRATIONS: Migration[] = [
             }
             return deferUntilEnforced('0026', ['users.email'], await ui.ensureUniqueIndexes(ctx, engine));
         }
+    },
+    {
+        // Redirects and missing pages (core/redirects). Both are looked up by the sha256 of the lower-cased
+        // path, which fits a unique index on every engine whatever the path's length. An automatic rule
+        // names its entry (post_id) and has no stored target. Times are epoch SECONDS, as in 0002 and 0016.
+        id: '0027_create_redirects',
+        up: async (ctx: MigrationCtx) => {
+            const INT_PK = ctx.isPostgres ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            await ctx.exec(
+                `CREATE TABLE IF NOT EXISTS redirects (` +
+                `id ${INT_PK}, ` +
+                `source_path TEXT NOT NULL, ` +
+                `source_hash TEXT NOT NULL UNIQUE, ` +
+                `match_kind TEXT NOT NULL DEFAULT 'exact', ` +
+                `target TEXT NOT NULL DEFAULT '', ` +
+                `status INTEGER NOT NULL DEFAULT 301, ` +
+                `origin TEXT NOT NULL DEFAULT 'manual', ` +
+                `post_id INTEGER, ` +
+                `enabled INTEGER NOT NULL DEFAULT 1, ` +
+                `created_at INTEGER NOT NULL DEFAULT 0, ` +
+                `updated_at INTEGER NOT NULL DEFAULT 0)`
+            );
+            await ctx.exec('CREATE INDEX IF NOT EXISTS idx_redirects_post ON redirects (post_id)');
+            await ctx.exec(
+                `CREATE TABLE IF NOT EXISTS missing_pages (` +
+                `path_hash TEXT PRIMARY KEY, ` +
+                `path TEXT NOT NULL, ` +
+                `hits INTEGER NOT NULL DEFAULT 1, ` +
+                `first_seen INTEGER NOT NULL DEFAULT 0, ` +
+                `last_seen INTEGER NOT NULL DEFAULT 0)`
+            );
+            await ctx.exec('CREATE INDEX IF NOT EXISTS idx_missing_pages_hits ON missing_pages (hits, last_seen)');
+        }
     }
 ];
 

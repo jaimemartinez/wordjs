@@ -460,6 +460,19 @@ const analyticsLimiter = rateLimit({
     message: { error: 'Too many tracking events, please try again later.' }
 });
 
+// POST /redirects/missing: the 404 page's own anonymous beacon. It writes at most one row per address, in a
+// table bounded in core/redirects; this bounds the calls. One 404 every two seconds is far above any visitor.
+const missingPagesLimiter = rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: ipKey,
+    store: limiterStore('rl:missing-pages:'),
+    passOnStoreError: true,
+    message: { error: 'Too many reports, please try again later.' }
+});
+
 const authLimiter = rateLimit({
     windowMs: 60 * 60 * 1000, // 1 hour
     max: 10, // Limit each IP to 10 attempts per hour on the abuse-prone unauthenticated endpoints
@@ -630,6 +643,7 @@ app.post(`${config.api.prefix}/forms/submit`, formsSubmitLimiter);
 // (#21) Same exact-path shape for the anonymous tracking beacon, so the admin's authenticated
 // GET /analytics/stats never draws on the public write budget.
 app.post(`${config.api.prefix}/analytics/track`, analyticsLimiter);
+app.post(`${config.api.prefix}/redirects/missing`, missingPagesLimiter);
 // POST /comments is the third anonymous public write, and until now the loosest: `optionalAuth` lets a
 // guest post and the only ceiling was the global apiLimiter (1000/15min), ~100× looser than the two
 // mounts above. Its limiter is BUILT AND MOUNTED on the router's own `router.post('/')` declaration

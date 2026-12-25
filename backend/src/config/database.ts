@@ -1140,6 +1140,8 @@ async function clearDatabase(db: any = null) {
     // newly imported ids. These two deletes are fail-closed below because continuing would emit an
     // externally visible action for content that no longer exists.
     'webhook_deliveries', 'content_outbox',
+    // Automatic redirects name entries by id.
+    'redirects', 'missing_pages',
     'term_relationships', 'term_taxonomy', 'terms',
     'comment_meta', 'comments',
     'post_meta', 'posts',
