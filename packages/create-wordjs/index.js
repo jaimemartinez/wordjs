@@ -44,7 +44,10 @@ const os = require('os');
 const path = require('path');
 const https = require('https');
 const crypto = require('crypto');
+const readline = require('readline');
 const { spawn, spawnSync } = require('child_process');
+
+const DEFAULT_SITE_DIR = 'my-wordjs-site';
 
 // Every npm this process starts (release:install and the npm installs inside it, the server scripts)
 // inherits this: npm's "new major version of npm available" notice otherwise lands in the middle of
@@ -129,7 +132,12 @@ function fail(message, hint) {
     process.exit(1);
 }
 
-function parseArgs(argv) {
+/** A person at a terminal: not a pipe, a script or CI. */
+function isInteractive(env = process.env, stdin = process.stdin, stdout = process.stdout) {
+    return !!(stdin.isTTY && stdout.isTTY) && !env.CI;
+}
+
+function parseArgs(argv, interactive = false) {
     const opts = {
         mode: 'create', dir: null, zip: null, version: null, http: false, start: true, yes: false, force: false, install: true,
         role: null, gateway: null, token: null, caHash: null, advertise: null, enrollPort: null, host: null,
@@ -196,10 +204,22 @@ function parseArgs(argv) {
         if (opts.mode === 'upgrade') opts.dir = '.';                                   // upgrade defaults to cwd
         else if (opts.mode === 'gateway') opts.dir = 'wordjs-gateway';
         else if (opts.mode === 'join') opts.dir = opts.role ? `wordjs-${opts.role}` : 'wordjs-node';
+        // main() asks for it. With --no-start (scripts, images) a missing directory stays an error.
+        else if (interactive && opts.start) opts.askDir = true;
         else fail('Please specify a directory for your new site.', 'Example: npx create-wordjs@latest my-site');
     }
     if (opts.version && /^\d/.test(opts.version)) opts.version = 'v' + opts.version;   // accept "2.1.0" for "v2.1.0"
     return opts;
+}
+
+/** Ask for the new site's directory; Enter takes the suggestion. */
+function askDirectory(input = process.stdin, output = process.stdout) {
+    return new Promise((resolve) => {
+        const rl = readline.createInterface({ input, output });
+        let answer = null;
+        rl.question(`Directory for your new site (${DEFAULT_SITE_DIR}): `, (a) => { answer = a.trim() || DEFAULT_SITE_DIR; rl.close(); });
+        rl.on('close', () => resolve(answer)); // null: Ctrl+C / Ctrl+D, nothing was chosen
+    });
 }
 
 // --- tiny https helpers (plain node:https, no token, redirects followed) -----------------------
@@ -1556,7 +1576,11 @@ async function join(opts) {
 // --- main ---------------------------------------------------------------------------------------
 
 async function main() {
-    const opts = parseArgs(process.argv.slice(2));
+    const opts = parseArgs(process.argv.slice(2), isInteractive());
+    if (opts.askDir) {
+        opts.dir = await askDirectory();
+        if (!opts.dir) fail('No directory chosen; nothing was created.');
+    }
     // Checked before anything is downloaded: the unit names this machine's node and site paths, so it
     // can only be generated on the Linux host that will run it.
     if (opts.systemd && process.platform !== 'linux') {
@@ -1725,7 +1749,7 @@ if (require.main === module) {
 module.exports = {
     pickBundleAsset, pickChecksumAsset, pickSignatureAsset, verifyChecksumSignature, signatureVerdict, compareTags,
     RELEASE_SIGNING_KEYS, SIGNATURE_REQUIRED_SINCE, extractZip, normalizeSha256, parseChecksumFile, classifyZipSource, sha256File,
-    parseArgs, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,
+    parseArgs, askDirectory, isInteractive, buildSystemdFiles, systemdInstallSteps, writeSystemdFiles,
     copyMerge, PRESERVE_ON_UPGRADE, ROLE_CONFIGS, installRoles, runsGateway,
     sysctlDropIn, serviceUserProblem, systemdPreflight, createSystemdStagingDir, LOW_PORT_ADVICE, HELP, installedFileMode,
     installDirOwner, restoreInstallOwner,

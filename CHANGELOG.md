@@ -7,6 +7,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- `npx create-wordjs` with no directory asks for one at a terminal (Enter for `my-wordjs-site`). In a script, in CI and
+  with `--no-start` it is still an error.
 - **Site Health warns when Node.js itself needs a security update** (or its line no longer gets any), and names the
   release to install.
 - **Mail Server 3.4.0: mail that cannot be delivered yet is tried for about four days** (it gave up after 30 minutes):
