@@ -391,6 +391,37 @@ describe('the multilingual routes use the SAME three-part gate', () => {
         assert.strictEqual(unlink.status, 403, `unlink: expected 403, got ${unlink.status}`);
     });
 
+    test('GET /posts/:id/translations says beforehand what those routes will answer', async () => {
+        const pub = await seedPost(U.contributor, 'publish');
+        const draft = await seedPost(U.contributor, 'draft');
+        const canEdit = async (who: any, id: number) => {
+            const res = await as(who, 'get', `/posts/${id}/translations`);
+            assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+            return res.body.canEdit;
+        };
+        assert.strictEqual(await canEdit('contributor', pub), false, 'own entry, already published');
+        assert.strictEqual(await canEdit('contributor', draft), true, 'own draft');
+        assert.strictEqual(await canEdit('admin', pub), true);
+        const foreign = await seedPost(U.admin, 'publish');
+        assert.strictEqual(await canEdit('contributor', foreign), false, "somebody else's entry");
+    });
+
+    test('the translations list names each entry and still hides what the caller may not read', async () => {
+        const source = await seedPost(U.admin, 'publish');
+        const hidden = await seedPost(U.admin, 'draft');
+        const shown = await seedPost(U.admin, 'publish');
+        for (const [id, language] of [[source, 'en'], [hidden, 'es'], [shown, 'fr']] as const) {
+            assert.strictEqual((await as('admin', 'put', `/posts/${id}/language`).send({ language })).status, 200);
+        }
+        assert.strictEqual((await as('admin', 'post', `/posts/${source}/translations`).send({ translationId: hidden })).status, 200);
+        assert.strictEqual((await as('admin', 'post', `/posts/${source}/translations`).send({ translationId: shown })).status, 200);
+        const seen = async (who: any) => (await as(who, 'get', `/posts/${source}/translations`)).body.translations;
+        assert.deepStrictEqual((await seen('contributor')).map((t: any) => t.id), [shown]);
+        const all = await seen('admin');
+        assert.deepStrictEqual(all.map((t: any) => t.id).sort(), [hidden, shown].sort());
+        assert.ok(all.every((t: any) => typeof t.title === 'string' && t.title), 'every row has a title');
+    });
+
     test('POSITIVE CONTROL: the same contributor still manages the language of their own DRAFT', async () => {
         const draft = await seedPost(U.contributor, 'draft');
         const res = await as('contributor', 'put', `/posts/${draft}/language`).send({ language: 'de-DE' });

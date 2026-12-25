@@ -27,6 +27,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   portal with the children a «Requiere acompañante» rule covers who are linked to no adult of their family, so their
   «Grupo familiar» can be completed.
 
+### Added
+- **Languages and translations in the panel.** The post and page editors have a «Language and translations» control:
+  set an entry's language, create a translation as a linked draft with the same blocks, link one that already exists,
+  or unlink. The post and page lists label entries that have translations or are not in the site's language, and the
+  public page of such an entry carries its own `lang` and `dir`. Entries with no language, and sites in one language,
+  keep the same pages and addresses. `GET /posts/:id/translations` also answers `canEdit` and each translation's `title`.
+
 ### Changed
 - **conference-manager 2.36.78: families stay together, and children go with their family or their location.**
   «Grupo familiar» texts that differ only in accents, case, spacing or a lead-in («familia», «grupo familiar de»…), or

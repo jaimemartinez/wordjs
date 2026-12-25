@@ -57,7 +57,7 @@ wrong under the field. If you ever see a browser pop-up while using the admin, i
 |---|---|
 | [Signing in and your account](account.md) | **Remember me**, two-factor, your picture, your email, your password, downloading or deleting your data |
 | [Media library](media.md) | Uploading, folders, moving files, the file details, editing images, the editor's media picker |
-| [Posts, pages, categories and tags](content.md) | The post settings, the date picker, scheduling, creating tags from the editor, the Categories and Tags screens |
+| [Posts, pages, categories and tags](content.md) | The post settings, the date picker, scheduling, creating tags from the editor, languages and translations, the Categories and Tags screens |
 | [Menus](menus.md) | Adding pages, posts, categories, tags and links; submenus; new tab; menu locations |
 | [Comments](comments.md) | Moderating, threaded replies on the site, the moderation rules and the notification emails |
 | [Users](users.md) | Adding and editing users, bulk role changes and deletions, what happens to a deleted user's content |

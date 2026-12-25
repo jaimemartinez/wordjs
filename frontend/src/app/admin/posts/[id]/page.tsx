@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import { useRouter, useParams } from "next/navigation";
 import EditorBootFallback from "@/components/verso/editor/EditorBootFallback";
 import { postsApi, categoriesApi, tagsApi, apiGet, Category, Tag, PostTermRef } from "@/lib/api";
@@ -45,6 +45,8 @@ import { useModal } from "@/contexts/ModalContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { trStr } from "@/lib/editorI18n";
 import { withAiSuggestions } from "@/components/verso/fields/AiSuggestField";
+import { TranslationsRecordProvider, withTranslationsField, type RecordChange } from "@/components/verso/fields/TranslationsField";
+import { advanceBaseModified } from "@/lib/translations";
 
 // Paginación de la carga de etiquetas: el backend tapa `per_page` a 100, y el tope de páginas evita
 // que un sitio con miles de etiquetas dispare decenas de peticiones al abrir el editor. Las
@@ -377,6 +379,14 @@ export default function PostEditorPage() {
     // Once a NEW post is first saved, remember its id — before this, every save created ANOTHER
     // post (params.id stays "new"). Also lets autosave create the draft once and then update it.
     const createdIdRef = useRef<number | null>(null);
+    // The same id as state: the «Language and translations» control works on a saved entry only, so it has to
+    // redraw when the first save gives this one an id.
+    const [createdId, setCreatedId] = useState<number | null>(null);
+    // The control writes the entry's language on its own, which moves `modified`: keep the save's conflict
+    // check pointing at the version this editor has.
+    const handleRecordChange = useCallback((change: RecordChange) => {
+        baseModifiedRef.current = advanceBaseModified(baseModifiedRef.current, change);
+    }, []);
     // Holds a legacy post's original HTML body while its Puck canvas is still empty (see loadPost).
     // Cleared once the user builds real blocks, after which the normal block→HTML path takes over.
     const legacyHtmlRef = useRef<string | null>(null);
@@ -521,6 +531,7 @@ export default function PostEditorPage() {
                 saved = await postsApi.create({ ...finalPostData, type: "post" } as any);
                 if (saved?.id) {
                     createdIdRef.current = saved.id;
+                    setCreatedId(saved.id);
                     // Keep the URL honest without remounting the editor mid-session.
                     window.history.replaceState(null, "", `/admin/posts/${saved.id}`);
                 }
@@ -572,7 +583,7 @@ export default function PostEditorPage() {
     // sustituida por el select por ID (que es lo que Post.setTerms espera). Memorizado para no
     // reconstruir el objeto en cada pulsación.
     const rootFields = useMemo(
-        () => withAiSuggestions(withRecordRootFields(rootFieldsPost, {
+        () => withTranslationsField(withAiSuggestions(withRecordRootFields(rootFieldsPost, {
             categories,
             currentCategory: rootCategory,
             recordCategories,
@@ -581,7 +592,7 @@ export default function PostEditorPage() {
             accessLevels,
             currentAccess: recordAccess,
             pluginFields,
-        })),
+        })), "post"),
         [categories, rootCategory, recordCategories, allTags, recordTags, accessLevels, recordAccess, pluginFields],
     );
 
@@ -602,6 +613,7 @@ export default function PostEditorPage() {
 
     return (
         <div className="h-full w-full overflow-hidden flex flex-col">
+            <TranslationsRecordProvider recordId={postId ?? createdId} onRecordChange={handleRecordChange}>
                 {/* MOTOR VERSO — el único. Carga/seeding ya hechos arriba (loadPost/seedLegacyVersoData),
                    handleSubmit lee el doc vivo vía versoHandleRef, root fields de POST (SEO/
                    categoría/comentarios — la asimetría del CMS, W41), y el fallback HTML usa el
@@ -673,6 +685,7 @@ export default function PostEditorPage() {
                         }
                     }}
                 />
+            </TranslationsRecordProvider>
         </div>
     );
 }
