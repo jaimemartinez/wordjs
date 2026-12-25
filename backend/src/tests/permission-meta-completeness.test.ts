@@ -20,6 +20,8 @@ import path from 'path';
 const REPO = path.resolve(__dirname, '..', '..', '..');
 const PLUGINS_TS = path.join(REPO, 'backend', 'src', 'core', 'plugins.ts');
 const META_TS = path.join(REPO, 'frontend', 'src', 'lib', 'permissionMeta.ts');
+const ISOLATE_TS = path.join(REPO, 'backend', 'src', 'core', 'plugin-isolate.ts');
+const REFERENCE_MD = path.join(REPO, 'documentation', 'plugins-reference.md');
 
 /** The canonical tokens, read from the KNOWN_PERMISSIONS literal itself. */
 function canonicalTokens(): string[] {
@@ -90,4 +92,67 @@ test('every write-ish permission is rated high', () => {
 
     assert.deepStrictEqual(understated, [],
         `these grants let a plugin change things but are not rated high: ${understated.join(', ')}`);
+});
+
+// ── The capability table of documentation/plugins-reference.md ───────────────────────────────────────
+//
+// Plugin authors choose what to ask for from that table, so it is held to the code: every token a manifest
+// may declare, with the risk the grant screen shows, and every bridge method somewhere on the page.
+
+type CapabilityRow = { token: string; grants: string; risk: string; example: string };
+
+/** The rows of "Capabilities a plugin can ask for". A cell never holds an unescaped pipe. */
+function capabilityTable(): CapabilityRow[] {
+    const doc = fs.readFileSync(REFERENCE_MD, 'utf8').replace(/\r\n/g, '\n');
+    const start = doc.indexOf('### Capabilities a plugin can ask for\n');
+    assert.ok(start >= 0, 'plugins-reference.md lost its "Capabilities a plugin can ask for" section');
+    const end = doc.indexOf('\n### ', start);
+    const body = doc.slice(start, end < 0 ? undefined : end);
+    const rows = [...body.matchAll(/^\| `([^`]+)` \| (.+?) \| (.+?) \| (.+) \|$/gm)]
+        .map(([, token, grants, risk, example]) => ({ token, grants, risk, example }));
+    assert.ok(rows.length >= 10, `read only ${rows.length} capability rows — the table's shape changed`);
+    return rows;
+}
+
+/** The risk the grant screen shows for each token, in the words the table uses. */
+function screenRisks(): Map<string, string> {
+    const words: Record<string, string> = { low: 'Low', med: 'Medium', high: 'High' };
+    const src = fs.readFileSync(META_TS, 'utf8').replace(/\r\n/g, '\n');
+    const body = src.match(/export const PERMISSION_META[\s\S]*?\n\};/)![0];
+    const entries = [...body.matchAll(/^ {4}'([^']+)':\s*\{([\s\S]*?)^ {4}\},/gm)];
+    return new Map(entries.map(([, token, block]) => [token, words[(block.match(/risk:\s*'(\w+)'/) || [])[1]]]));
+}
+
+test('the documented capability table lists exactly the requestable permissions', () => {
+    const documented = capabilityTable().map((r) => r.token);
+    assert.deepStrictEqual([...documented].sort(), [...canonicalTokens()].sort(),
+        'documentation/plugins-reference.md and KNOWN_PERMISSIONS disagree: add, remove or rename the row.');
+});
+
+test('each documented capability shows the risk of the grant screen and an example', () => {
+    const risks = screenRisks();
+    for (const row of capabilityTable()) {
+        assert.strictEqual(row.risk, risks.get(row.token), `${row.token}: the documented risk is not the one in permissionMeta.ts`);
+        assert.ok(row.grants.trim().length > 10, `${row.token}: say what it grants`);
+        assert.match(row.example, /^`.+`$/, `${row.token}: the example is one line of code`);
+    }
+});
+
+test('every bridge method is in the plugin reference', () => {
+    const src = fs.readFileSync(ISOLATE_TS, 'utf8');
+    const literal = src.match(/const ALLOWED_BRIDGE_METHODS = new Set\(\[([\s\S]*?)\n\]\);/);
+    assert.ok(literal, 'could not locate ALLOWED_BRIDGE_METHODS in core/plugin-isolate.ts');
+    const code = literal![1].replace(/\/\/.*$/gm, '');
+    const methods = [...code.matchAll(/'([\w.]+)'/g)].map((x) => x[1]);
+    assert.ok(methods.length >= 20, `parsed only ${methods.length} bridge methods`);
+
+    // The table groups siblings in one row (`users.findByEmail / findByLogin / …`): the row must name the
+    // namespace and the method.
+    const rows = fs.readFileSync(REFERENCE_MD, 'utf8').split(/\r?\n/).filter((l) => l.startsWith('| `'))
+        .map((l) => l.split(' | ')[0]);
+    const missing = methods.filter((m) => {
+        const [ns, name] = m.includes('.') ? m.split('.') : [null, m];
+        return !rows.some((cell) => (!ns || cell.includes(`${ns}.`)) && new RegExp(`\\b${name}\\b`).test(cell));
+    });
+    assert.deepStrictEqual(missing, [], `plugins-reference.md does not document: ${missing.join(', ')}`);
 });

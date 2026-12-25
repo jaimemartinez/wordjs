@@ -57,6 +57,42 @@ Two enforcement gates live on the host (`backend/src/core/plugin-isolate.ts`):
     their own — they are policed by caps and denylists only). They are deliberately absent from
     `ALLOWED_BRIDGE_METHODS`.
 
+### Capabilities a plugin can ask for
+
+Every permission a `manifest.json` may declare (`KNOWN_PERMISSIONS` in `backend/src/core/plugins.ts`), with the
+risk badge the administrator sees when granting it (`frontend/src/lib/permissionMeta.ts`).
+`backend/src/tests/permission-meta-completeness.test.ts` compares this table with both files. A token
+`scope:access` is declared as `{ "scope": "scope", "access": "access", "reason": "…" }`; `network` has no
+`access`. How grants work is in [plugins.md §12](plugins.md#12-per-plugin-capability-grants-android-style).
+
+| Capability | What it grants | Risk | Example |
+| --- | --- | --- | --- |
+| `database:read` | Read the plugin's own `wjp_<slug>_` tables; never a core table or another plugin's | Low | `await wordjs.db.all('SELECT * FROM ' + wordjs.db.tablePrefix + 'items')` |
+| `database:write` | Create the plugin's own tables and change their rows | High | `await wordjs.db.run('DELETE FROM ' + wordjs.db.tablePrefix + 'items WHERE id = ?', [id])` |
+| `filesystem:read` | Read files of the plugin's own folder and its private storage | Medium | `await wordjs.fs.read('templates/mail.txt', 'utf8')` |
+| `filesystem:write` | Write in the plugin's private storage (its own `data/` folder needs no grant) | High | `fs.writeFileSync(path.join(wordjs.paths.data, 'cache.json'), json)` |
+| `settings:read` | Read site options that are not secret or protected, the site's identity, and the `updated_option` hook | Low | `await wordjs.options.get('blogname')` |
+| `settings:write` | Write options named after the plugin (`<slug>_…`) | High | `await wordjs.options.set('my_plugin_color', '#336699')` |
+| `users:read` | Look up accounts: id, login, name, email, role; never a password or a secret | Medium | `await wordjs.users.findById(req.user.id)` |
+| `posts:read` | Post events, drafts and private entries included, and reading one published entry | Medium | `wordjs.hooks.addAction('post_updated', onPost)` |
+| `comments:read` | Comment events and a say before a comment is stored, without the commenter's personal data | Medium | `wordjs.hooks.addFilter('comments:pre_insert', check)` |
+| `comments:pii` | Also the commenter's email, IP address and user agent in those events | High | `wordjs.hooks.addAction('wp_insert_comment', (id, c) => score(c))` |
+| `email:admin` | Send mail through the site's mail sender | High | `await wordjs.mail({ to, subject, html })` |
+| `email:provider` | Become the site's mail sender: it sees every message it sends (administrator-level) | High | `wordjs.provideMail(async (msg) => deliver(msg))` |
+| `notifications:send` | Send a notification to the site's users | Medium | `await wordjs.notify({ user_id: 1, title, message })` |
+| `notifications:provider` | Deliver notifications over a channel of its own and see their full content (administrator-level) | High | `wordjs.notify.registerTransport('sms', sendSms)` |
+| `notifications:read` | A copy of every notification sent, with codes and secret links redacted | Medium | `wordjs.hooks.addAction('notification_sent', log)` |
+| `express:register_route` | HTTP routes under `/api/v1/plugin/<slug>/` | Low | `wordjs.http.route('get', '/items', { auth: true }, listItems)` |
+| `admin_menu:register` | Items in the admin sidebar that open the plugin's own page | Low | `wordjs.adminMenu.add({ href: '/admin/plugin/my-plugin', label: 'My plugin' })` |
+| `assets:write` | Scripts and styles from the plugin's `public/` folder on every public page | High | `await wordjs.assets.enqueueScript({ handle: 'widget', src: 'public/widget.js' })` |
+| `media:private_read` | Describe a private media file and have the host send it from one of the plugin's routes | High | `res.sendPrivateMedia(mediaId, { filename: 'book.pdf' })` |
+| `browser:script` | Serve the plugin's compiled browser code; it runs with the session of whoever is looking, an administrator's in the admin | High | `"frontend": { "adminPage": { "entry": "client/admin/page.tsx", "slug": "my-plugin" } }` |
+| `roles:declare` | Register the user roles of the manifest's `roles` block, limited to the plugin's own capabilities | Medium | `"roles": [{ "slug": "my_plugin_team", "name": "Team", "capabilities": ["my_plugin_access"] }]` |
+| `smtp:inbound` | The host opens the SMTP port and hands over the mail that arrives; one plugin at a time | High | `wordjs.smtp.listen({ rcptTo, data })` |
+| `ai:use` | Text completions from the site's AI provider; the key never reaches the plugin | Medium | `const { text } = await wordjs.ai.complete({ prompt })` |
+| `content_access:provider` | Say which access levels an account holds and which ones the editor offers for members-only content | High | `wordjs.hooks.addFilter('content_access_levels', addLevels)` |
+| `network` | Outbound TCP connections and DNS lookups to public addresses; an administrator can narrow it to a list of hosts | High | `await fetch('https://api.example.com/v1/rates')` |
+
 ### Data / call methods (`kind:'call'`, gated by `ALLOWED_BRIDGE_METHODS`)
 
 | `wordjs` member | Bridge method | Notes |
@@ -78,10 +114,10 @@ Two enforcement gates live on the host (`backend/src/core/plugin-isolate.ts`):
 | `fs.read(path, enc)` | `fs.read` | `filesystem:read` grant. Confined to the plugin's OWN dir (never the shared `uploads/`); `.env`/secret files and the DB files are blocked. |
 | `fs.write(path, data)` | `fs.write` | `filesystem:write` grant. Same confinement, plus a 16 MB per-write cap and a 100 MB per-plugin disk quota; `manifest.json` is immutable. |
 | `mail(msg)` | `mail` | `email:admin` grant. Send through the host-wide mail sender. A `priority` field is removed: it is the core's mark for its own account mail (password reset, address verification), which a provider that paces its queue sends ahead of the rest. |
-| `notify(notification)` | `notify` | `notifications:send` grant. Dispatch a core notification. |
+| `notify(notification)` | `notify` | `notifications:send` grant. Dispatch a core notification. `action_url` must be an `http(s)` URL or a path of the site; anything else is stored empty. |
 | `ai.complete(request)` | `ai.complete` | `ai:use` grant. Text completion through the site's AI provider (`ai-provider.md` §4). |
 | `adminMenu.add(item)` | `adminMenu.add` | `admin_menu:register` grant (an explicit, admin-granted verb — `access: "admin"` does not imply it). Adds a sidebar item; `labels: { en, es, pt, … }` (optional, language tag → text, ≤ 200 chars each) gives its text per admin language — the sidebar uses the admin's language, then its base language, then `label`. Capped at 50 items per plugin, and `href` must be a same-origin relative admin path (single leading `/`, no scheme, no `//`) or the item is dropped with a warning. |
-| `cron.schedule(ts, recurring, hook, args)` | `cron.schedule` | Schedule a recurring/one-shot hook fire. |
+| `cron.schedule(ts, recurring, hook, args)` | `cron.schedule` | Schedule a recurring/one-shot hook fire. `ts` is a time in milliseconds; at most 200 events per plugin, with arguments up to 4 KB. A malformed time, hook or recurrence name, or a slot another owner holds, throws. |
 | `crypto.randomToken(bytes=16)` / `crypto.randomInt(min, max)` | `crypto.randomToken` / `crypto.randomInt` | CSPRNG helpers (no data access, no permission gate) — use instead of `Math.random` for tokens/access codes. **Async** in an isolated plugin (RPC to host), so `await` them. |
 | `posts.get(id)` | `posts.get` | **`posts:read`**. A PUBLISHED, public, unprotected entry (`{ id, title, path, url, authorId, excerpt, content, accessLevel, meta }`) or `null`. `content` is the full body and `accessLevel` the level it requires: withhold the gated part yourself from recipients without it. See [memberships.md §4](memberships.md#4-post-editor-fields-and-the-posts-bridge-generic). |
 | `crypto.hmac(algorithm, key, data, encoding='hex')` / `crypto.hash(algorithm, data, encoding='hex')` / `crypto.timingSafeEqual(a, b)` | `crypto.hmac` / `crypto.hash` / `crypto.timingSafeEqual` | Keyed hashing for webhook signatures and unkeyed digests for checksums (`sha256`/`sha1`/`sha512`, hex or base64, data ≤ 2 MB), and constant-time string comparison. No data access, no permission gate; **async** in an isolated plugin. See [memberships.md §3](memberships.md#3-plugin-webhook-routes-and-the-hmac-bridge-generic). |
@@ -94,12 +130,12 @@ Two enforcement gates live on the host (`backend/src/core/plugin-isolate.ts`):
 | `wordjs` member | IPC kind | Host-side gate (a capability here means manifest-declared AND admin-granted) |
 | --- | --- | --- |
 | `hooks.addAction(hook, cb, priority)` / `hooks.addFilter(...)` | `register` | Hook access policy (`core/hook-access.ts`): raw-HTML hooks (`wordjs_head`/`wordjs_footer`/`wp_head`/`wp_footer`/`dynamic_sidebar`), host-only hooks and unclassified core-namespace names denied to **every** plugin; data hooks need the matching grant (`comments:read`, `posts:read`, `notifications:read`, `settings:read`) and every delivery is re-checked and minimized (commenter email/IP/agent only with `comments:pii`; no post passwords, notification tokens or protected option values); capped per-plugin (`MAX_HOOKS`) and per-hook-name (`MAX_PER_HOOK`); each shim runs with a 2 s timeout. |
-| `http.route(method, routePath, opts, handler)` | `register-route` | **`express:register_route` grant** — checked first (default-deny; not implied by `admin`); without it the registration is logged and dropped (no route is mounted). Then: per-plugin route cap (`MAX_ROUTES`); HTTP verb allowlisted (`get/post/put/patch/delete/options/head/all`); `routePath` restricted to static segments, `:params` and at most two `*` wildcards (≤ 200 chars, no regex metacharacters, `::` or `..`); `opts.auth`/`opts.admin` apply the real `authenticate`/`isAdmin` middleware, and the handler's `req.user` is `{ id, role, pluginCapabilities, accountCapabilities }`, plus `userEmail` and `userLogin` when the plugin holds `users:read` (`pluginCapabilities`: the caller's capabilities in the plugin's own namespace — [plugins.md §12a](plugins.md#12a-declaring-user-roles-rolesdeclare-); `accountCapabilities`: the caller's admin-owned grants among the plugin's declared ones — [plugins.md §12b](plugins.md#12b-declaring-per-account-capabilities-accountcapabilities-)); `opts.multipart` parsed host-side by multer (single file, `fileSize` capped at the site's upload limit (Settings → Media, `upload_max_size_mb`, read on every request; the configured `maxFileSize`, 10 MB, when it is not set); staged in the plugin's own private tmp storage `os-tmp/plugins/<key>/uploads/`, which the plugin may READ without a `filesystem` grant, and unlinked when the response finishes — copy it during the request to keep it). Always namespaced under `/api/v1/plugin/<slug>`, auth/session cookies stripped, Set-Cookie/CSP/HSTS/Location dropped, plugin cookies namespaced + path-confined. (No absolute-path mode.) The handler may reply with `res.sendPrivateMedia(mediaId, { filename })`: with the **`media:private_read` grant** the host streams that PRIVATE media item itself (`Content-Disposition: attachment`, nosniff, sandbox CSP, `Cache-Control: private, no-store`; plugin headers ignored; 404 for anything that is not a private attachment), without it the reply is `403`. File bytes never cross the IPC channel. A handler that replies with bytes of its own (`res.send(buffer)`, a `Buffer` or `Uint8Array` body) gets them delivered as those bytes, always as a download: `Content-Disposition` is forced to `attachment` (the plugin's value is kept only when it already is one), `X-Content-Type-Options: nosniff` and a `sandbox` CSP are set, and the plugin's `Content-Type` is kept only when it is a plain `type/subtype` that a browser does not run (HTML, XML, SVG and script types become `application/octet-stream`). A plugin route sits behind the global CSRF gate like every other API route: a cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` must carry an `X-CSRF-Token` header equal to the caller's `wjs_csrf` cookie or it is refused with `403 rest_csrf_token`; `Bearer` callers are exempt. **`opts.webhook: true`** (POST only) marks a signed server-to-server webhook: it is exempt from the CSRF gate and the handler gets `req.rawBody` (the exact bytes) plus the provider's signature headers (names containing `signature` or `checksum`, and `x-request-id`, `webhook-id`, `webhook-timestamp`, `content-type`) — and never an identity (`req.user` is `null`, no cookies; combining it with `auth`/`admin`/`multipart` is refused). Verify the sender with `crypto.hmac` (or `crypto.hash` for a checksum) + `crypto.timingSafeEqual` ([memberships.md §3](memberships.md#3-plugin-webhook-routes-and-the-hmac-bridge-generic)). |
-| `shortcodes.add(tag, handler)` | `register-shortcode` | Capped per-plugin; handler resolves HTML over RPC (`doShortcodeAsync`). |
+| `http.route(method, routePath, opts, handler)` | `register-route` | **`express:register_route` grant** — checked first (default-deny; not implied by `admin`); without it the registration is logged and dropped (no route is mounted). Then: per-plugin route cap (`MAX_ROUTES`); HTTP verb allowlisted (`get/post/put/patch/delete/options/head/all`); `routePath` restricted to static segments, `:params` and at most two `*` wildcards (≤ 200 chars, no regex metacharacters, `::` or `..`); `opts.auth`/`opts.admin` apply the real `authenticate`/`isAdmin` middleware, and the handler's `req.user` is `{ id, role, pluginCapabilities, accountCapabilities }`, plus `userEmail` and `userLogin` when the plugin holds `users:read` (`pluginCapabilities`: the caller's capabilities in the plugin's own namespace — [plugins.md §12a](plugins.md#12a-declaring-user-roles-rolesdeclare-); `accountCapabilities`: the caller's admin-owned grants among the plugin's declared ones — [plugins.md §12b](plugins.md#12b-declaring-per-account-capabilities-accountcapabilities-)); `opts.multipart` parsed host-side by multer (single file, `fileSize` capped at the site's upload limit (Settings → Media, `upload_max_size_mb`, read on every request; the configured `maxFileSize`, 10 MB, when it is not set); staged in the plugin's own private tmp storage `os-tmp/plugins/<key>/uploads/`, which the plugin may READ without a `filesystem` grant, and unlinked when the response finishes — copy it during the request to keep it). Always namespaced under `/api/v1/plugin/<slug>`, auth/session cookies stripped, response headers limited to an allowlist (caching and content metadata plus the plugin's own `X-` headers — [plugins.md §11](plugins.md#11-the-wordjs-capability-bridge-reference)), plugin cookies namespaced + path-confined. (No absolute-path mode.) The handler may reply with `res.sendPrivateMedia(mediaId, { filename })`: with the **`media:private_read` grant** the host streams that PRIVATE media item itself (`Content-Disposition: attachment`, nosniff, sandbox CSP, `Cache-Control: private, no-store`; plugin headers ignored; 404 for anything that is not a private attachment), without it the reply is `403`. File bytes never cross the IPC channel. A handler that replies with bytes of its own (`res.send(buffer)`, a `Buffer` or `Uint8Array` body) gets them delivered as those bytes, always as a download: `Content-Disposition` is forced to `attachment` (the plugin's value is kept only when it already is one), `X-Content-Type-Options: nosniff` and a `sandbox` CSP are set, and the plugin's `Content-Type` is kept only when it is a plain `type/subtype` that a browser does not run (HTML, XML, SVG and script types become `application/octet-stream`). A plugin route sits behind the global CSRF gate like every other API route: a cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` must carry an `X-CSRF-Token` header equal to the caller's `wjs_csrf` cookie or it is refused with `403 rest_csrf_token`; `Bearer` callers are exempt. **`opts.webhook: true`** (POST only) marks a signed server-to-server webhook: it is exempt from the CSRF gate and the handler gets `req.rawBody` (the exact bytes) plus the provider's signature headers (names containing `signature` or `checksum`, and `x-request-id`, `webhook-id`, `webhook-timestamp`, `content-type`) — and never an identity (`req.user` is `null`, no cookies; combining it with `auth`/`admin`/`multipart` is refused). Verify the sender with `crypto.hmac` (or `crypto.hash` for a checksum) + `crypto.timingSafeEqual` ([memberships.md §3](memberships.md#3-plugin-webhook-routes-and-the-hmac-bridge-generic)). |
+| `shortcodes.add(tag, handler)` | `register-shortcode` | A tag is a plain name: a letter, then letters, digits, `_` or `-` (64 characters at most); a tag core or another plugin holds is refused. Capped per-plugin; handler resolves HTML over RPC (`doShortcodeAsync`). |
 | `widgets.register(id, def)` | `register-widget` | Capped at 50 per plugin; the renderer resolves HTML over RPC (2 s cap), sanitized on the host; an id core or another plugin holds is refused. |
 | `graphql.extend({ typeDefs, fields })` | `register-graphql` | Declarative only: the host builds each `Query.<field>` resolver (`core/graphql/plugin-bridge`) and resolves it through the plugin's own GET route as the GraphQL caller; at most 5 extensions / 50 fields; the usual extension rules (no rerouting an existing field). |
 | `provideMail(handler)` | `register-mail-provider` | `email:provider` grant (administrator-level) — becomes the host-wide mail sender (sandboxed). Account email (reset and verification links) reaches it only when an administrator allows the plugin by name (`core/account-mail`). |
-| `notify.registerTransport(name, handler)` | `register-notify-transport` | `notifications:provider` grant (administrator-level) — registers a core notification transport that receives the full content it delivers (sandboxed). |
+| `notify.registerTransport(name, handler)` | `register-notify-transport` | `notifications:provider` grant (administrator-level) — registers a notification transport of the plugin's own that receives the full content it delivers (sandboxed). The name (`A-Z a-z 0-9 _ -`, 64 characters at most) cannot be a core transport's (`db`, `sse`) or another plugin's. |
 | `smtp.listen(handlers, opts)` / `smtp.status()` | `register-smtp-listener` / `smtp-status` (host → child `invoke-smtp`) | `smtp:inbound` grant — EXCLUSIVE (one plugin at a time); the host opens the plugin's `claimPorts` SMTP port (core/inbound-smtp.ts) and asks the plugin for a verdict at each step; a plugin error or a 25 s timeout answers the sender a temporary 451. |
 
 All registrations are tracked and torn down on unload/reload (routes are unmounted by matching the HANDLER
@@ -152,7 +188,7 @@ Manages YouTube video carousels. Galleries and their videos are stored in **opti
 ---
 
 ## 4. Mail Server 📧
-**ID:** `mail-server` | **Version:** 3.3.7
+**ID:** `mail-server` | **Version:** 3.3.13
 
 A complete SMTP server and email manager. Allows sending and receiving emails directly within WordJS.
 
@@ -169,6 +205,8 @@ A complete SMTP server and email manager. Allows sending and receiving emails di
     *   Registers the host-wide mail sender (`provideMail`) and a notification transport
     *   Ships an admin page (`/admin/plugin/emails`) and a frontend hooks file
         (`client/UserFormExtension.tsx`: the "Professional Mail Account" toggle on the core user form)
+    *   After the site's mail domain changes, the admin page moves every mailbox to the new domain in one step
+    *   A recipient domain that does not exist fails at once instead of being retried
 *   **Requested capabilities:** `browser:script` (its admin page and hooks bundle), `settings` (read/write — non-secret SMTP/display options + the safe `site` bridge), `database` (read/write — its own `wjp_mail_server_*` tables), `email` (admin + provider), `notifications` (send/provider), `filesystem` (read/write), `users` (read — resolves local recipients via the safe users projection, never password hashes), `network` (outbound MX / relay and the DNS bridge), `smtp:inbound` (the host listener above), `express` (register_route), `admin_menu` (register).
 *   **Egress:** because it holds the `network` grant, its outbound connections are validated at connect
     time against the egress guard — direct-MX delivery is **IP-pinned** into nodemailer and only public
@@ -184,7 +222,7 @@ A complete SMTP server and email manager. Allows sending and receiving emails di
 ---
 
 ## 5. Conference Manager 🎟️
-**ID:** `conference-manager` | **Version:** 2.36.23
+**ID:** `conference-manager` | **Version:** 2.36.56
 
 Complex business logic for managing church conferences.
 
@@ -192,7 +230,8 @@ Complex business logic for managing church conferences.
     *   Inscription/Registration management: admin CRUD plus a **dynamic registration form** whose fields are
         defined per conference (schema-follows-form — each field is a real column on the inscriptions table,
         with `required`/`unique` flags). Dynamic values are canonicalised server-side (`"0030"` → `"30"`), so the
-        admin form and the coordinator portal store the same representation. A new conference starts with
+        admin form and the coordinator portal store the same representation. A `unique` field is checked across the
+        whole conference from both. A new conference starts with
         **no field** (and no assignment rule); the base fields — Nombre, Apellido, Email, Teléfono, Género, Grupo
         familiar, Requiere hospedaje — are **templates** (`POST /fields { conference_id, template, label? }`) created with the
         exact column, type, options and role the other features read (`409 field_exists` for a second copy).
@@ -238,11 +277,15 @@ Complex business logic for managing church conferences.
         sets a manual group (kept by every recalculation). `GET /meals/priority` returns letters, counts and
         times to `meals:view`, and scores only to `health:view`. `PUT /meals/priority/config` (`meals:manage`)
         sets `enabled`, the weights, the pace and the companions. While it is off (the default) no letter
-        leaves the page. Once on, the badge token `@meal_group` prints the letter, «Mi inscripción» shows the
-        group and each meal's turn, and the meal scanner's cards show the letter without ever blocking a
-        delivery.
-    *   **Fee rules** (`/fee-rules`): the base fee plus ordered `set`/`add` rules matched against form values, in
-        integer cents. `POST /public/quote` returns the fee for a set of values (the portal shows it live while
+        leaves the page. Once on, the badge token `@meal_group` prints the letter and «Mi inscripción» shows the
+        group. The groups are called by hand from «Comidas › Llamados» (`POST /meals/priority/call
+        { service_id, group, undo? }`, `meals:manage` or `meals_delivery:manage`): the person's page says to wait
+        for the call, then that the group was called, and shows no time. Once a service has called a group, the
+        scanner answers `group_not_called` for someone of a group not called yet; «Dejar pasar igual»
+        (`allow_group: true`) serves them and records the exception.
+    *   **Fee rules** (`/fee-rules`): the base fee plus `set`/`add` rules matched against form values, in
+        integer cents. The rules are read by priority, lower number first, and the **first** one a person meets
+        decides their fee; later rules do not apply to them (since 2.36.39). `POST /public/quote` returns the fee for a set of values (the portal shows it live while
         registering); `POST /reprice` re-applies the current rules to every inscription of a conference.
     *   **Fee payments — «Pagos de cuotas»** (2.18.0; fees only — transport is paid in Transporte). A
         **payment** is one receipt (a bank transfer or a cash handover): a row of `payment_transfers` (the
@@ -493,6 +536,15 @@ Complex business logic for managing church conferences.
         actual state. Confirmations and toasts name the arrangements a change affects. The coordinator's
         portal shows «Ajustado por la administración el …», and its submit confirmation says the
         administration may adjust the arrangement.
+        **Later additions:** a room may be fixed to one sex or kept for mixed families («Sexo de la habitación»,
+        2.36.28), and its number, beds, sex and notes are edited with `PUT /rooms/:id`. A hotel may carry a
+        priority from 1 to 99, filled first (2.36.30). A location may have a preferred hotel, a preference and not
+        a reservation (`POST /assignment/location-order { conference_id, preferred_hotel: { location_id,
+        hotel_id | null } }`, 2.36.53). `GET|PUT /assignment/infants { conference_id, age }` makes people younger
+        than `age` (0 = off, at most 6) take no bed and sleep in their carer's room (2.36.44). «Sugerir reparto»
+        keeps each location in as few hotels as it can (2.36.46). Before a location's lodging opens,
+        `GET /portal/lodging` returns no rooms, people or rules (2.36.26). The review of each location is under the
+        lodging permissions (2.36.27).
     *   **Registration codes**: every attendee gets a unique random 10-character `reg_code` (a QR Code since
         2.22.0, the Code 128 barcode before; the scanners read both), visible in the admin panel with `inscriptions:view`. It is never in a portal LIST; a
         person's badge (below) carries it, through the badge endpoints only.
@@ -516,7 +568,10 @@ Complex business logic for managing church conferences.
         the plugin (SIL OFL, `fonts/`, loaded by literal `require` as base64 modules — no `filesystem` grant),
         the person's data as tokens, images (JPEG / PNG, `badge_assets`), shapes, rotation and opacity; the PDF
         embeds the TrueType fonts (`server/badge-pdf.js`, `badge-font.js`, `badge-png.js`). Exactly one QR
-        always. Older designs open converted (`client/lib/badgeEditor.ts` `fromLegacy`).
+        always. Older designs open converted (`client/lib/badgeEditor.ts` `fromLegacy`). The data field «Comidas»
+        (`@meals`, 2.36.41) prints one letter per meal the person has, grouped by meal: `DDD-AAA-CCC`.
+        **Label printer** (2.36.40): badges and stickers print on a thermal label printer, over USB from the page
+        (TSPL, Chrome / Edge) or through the browser's print window (`client/lib/labelPrinter.ts`).
     *   **«Mi inscripción»** (2.23.0): `/portal/conference/yo#c=<code>`, the registrant's own page behind their
         badge's QR. The code alone is not enough: the person confirms the document type and number they
         registered with (the form fields chosen in «Escarapelas › Uso», detected by label otherwise); a match opens
@@ -703,7 +758,7 @@ Complex business logic for managing church conferences.
 ## 6. Database Migration 🚚 — now in core (no longer a plugin)
 **Location:** `backend/src/core/db-admin/` | Admin UI: `/admin/db-migration` (permanent core Sidebar item)
 
-Database administration (migrate data between SQLite and PostgreSQL, run schema migrations at boot) is
+Database administration (migrate data between SQLite, PostgreSQL and MySQL/MariaDB, or to another database of the same engine; run schema migrations at boot) is
 **no longer a plugin**. It was de-pluginized because it is database infrastructure, not a feature
 plugin: it runs around the DB lifecycle at boot and cannot run in an isolated worker. It moved into core (`backend/src/core/db-admin/`, routes still
 `/api/v1/db-migration/*`) and its admin UI is a native frontend route reached from a permanent **core**
@@ -817,8 +872,8 @@ core):
 | `invoices` | Invoices with statuses, dashboard totals, CSV export, public token URL + print view, email to client | `database` r/w, `settings` r/w, routes, admin menu, `email:admin` |
 | `job-board` | Job listings with anti-spam public application form, applications inbox, filterable Verso block | `database` r/w, `settings` r/w, routes, admin menu, `email:admin` |
 | `mail-server` | Full SMTP server: inbound mail through the host listener (`smtp:inbound`) + direct-MX outbound delivery, DKIM signing, host-wide mail sender + email notification transport | `settings` r/w, `database` r/w, `email:admin`+provider, `notifications`, `filesystem` r/w, `users` read, `network`, `smtp:inbound`, routes, admin menu |
-| `memberships` | Members-only content: free and paid tiers, a paywall block that ends a post's free teaser, Stripe Checkout subscriptions (test mode) verified by signed webhooks, tier change / cancel by the member, complimentary memberships, newsletters to members by tier (queued, rate-limited, one-click unsubscribe, teaser for members without access). Provider for core content access levels ([memberships.md](memberships.md)) | `database` r/w, `settings` r/w, `users` read, `posts` read, `email:admin`, routes, admin menu, `network` |
-| `newsletter` | Subscriptions (double opt-in; subscribers stay pending until they confirm), subscriber CSV, HTML campaigns with unsubscribe links | `database` r/w, routes, admin menu, `email:admin` |
+| `memberships` | Members-only content: free and paid tiers, a paywall block that ends a post's free teaser, Stripe Checkout subscriptions (test mode) verified by signed webhooks, tier change / cancel by the member, complimentary memberships, newsletters to members by tier (queued, rate-limited, one-click unsubscribe, teaser for members without access). Provider for core content access levels ([memberships.md](memberships.md)) | `database` r/w, `settings` r/w, `users` read, `posts` read, `content_access:provider`, `email:admin`, routes, admin menu, `network` |
+| `newsletter` | Subscriptions (double opt-in; subscribers stay pending until they confirm), subscriber CSV, HTML campaigns with unsubscribe links | `settings` read, `database` r/w, routes, admin menu, `email:admin` |
 | `notification-bar` | Slim site-wide announcement bar with CTA, dismissal versioning, schedule window | `settings` r/w, routes, admin menu, `assets:write` |
 | `online-store` | Product catalog (variants, galleries, categories) + cart + checkout with server-side price validation, coupons, shipping zones and taxes, orders admin with refunds and transactional emails, sales reports + CSV, optional Stripe Checkout | `database` r/w, `settings` r/w, routes, admin menu, `email:admin`, `network` |
 | `photo-carousel` | Image carousels for Hero sections / content sliders via the `PhotoCarouselVerso` block + `[carousel]` shortcode | `settings` r/w, `database` write, routes, admin menu |

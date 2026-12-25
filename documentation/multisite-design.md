@@ -59,24 +59,24 @@ narrowed or departed from the plan below, and why.
 Nothing in the code knows about a "site". Every connection, table name, cache key, pub/sub channel, lock
 name, cron store, upload directory and worker exists once per process. The facts the design rests on:
 
-**Database.** Each driver module exports one instance (`backend/src/drivers/sqlite-native-async.ts:271`,
-`postgres.ts:463`, `mysql.ts:1176`) bound to one `config.dbPath` / `config.db`. Every caller reaches it
-through two proxies in `backend/src/config/database.ts` (`db`, `dbAsync`, around `:683-750`) that
+**Database.** Each driver module exports one instance (`backend/src/drivers/sqlite-native-async.ts`,
+`postgres.ts`, `mysql.ts`) bound to one `config.dbPath` / `config.db`. Every caller reaches it
+through two proxies in `backend/src/config/database.ts` (`db`, `dbAsync`) that
 re-resolve the driver on **every property access**. That proxy is the single seam every query crosses.
 Core tables have literal names with no prefix (`posts`, `post_meta`, `users`, `user_meta`, `comments`,
 `comment_meta`, `terms`, `term_taxonomy`, `term_relationships`, `options`, `links`, `notifications`, plus
 `api_tokens`, `webhooks`, `webhook_deliveries`, `form_submissions`, `posts_fts`, `audit_log`,
 `collab_*`, `content_outbox`, `schema_migrations`, `wordjs_locks`, `wordjs_analytics`). About 370 SQL
 statements in 35 non-test files name them. A transaction is pinned to one connection through an
-AsyncLocalStorage (`transactionScope`, `database.ts:65`).
+AsyncLocalStorage (`transactionScope` in `database.ts`).
 
 **Plugin tables.** A plugin may only touch tables under `wjp_<slug>_`, enforced by a lexer-based
-validator (`assertSqlAllowed`, `backend/src/core/plugin-api.ts:281`) and, on Postgres and MySQL, by a
+validator (`assertSqlAllowed`, `backend/src/core/plugin-api.ts`) and, on Postgres and MySQL, by a
 database principal per plugin (`backend/src/core/plugin-db-isolation.ts`). Plugin SQL is validated,
 never rewritten. The Postgres driver assumes the `public` schema in its introspection and grants
-(`postgres.ts:372-404`).
+(`postgres.ts`).
 
-**Options.** One `options` table, cached as `option:<name>` (`backend/src/core/options.ts:53`) with
+**Options.** One `options` table, cached as `option:<name>` (`backend/src/core/options.ts`) with
 cross-node invalidation on `wordjs:option-changed`. Much per-site state already lives there:
 `active_plugins`, `plugin_grants`, `plugin_egress_hosts`, `template`/`stylesheet`,
 `active_theme_mods`, `active_theme_layout`, `wordjs_user_roles`, `cron`, `blogname`, `mfa_policy`.
@@ -86,32 +86,32 @@ dir, Redis, ACME, logging) **and** the site's identity: `siteUrl`, `siteAliases`
 (`backend/src/core/site-address.ts` is its single writer; options `siteurl`/`home` are mirrors).
 
 **Address gate.** `backend/src/core/host-policy.js` (byte-identical copy in `gateway/src/`) classifies a
-request's host against exactly **one** canonical address plus aliases (`classify`, `:498-524`) and
+request's host against exactly **one** canonical address plus aliases (`classify`) and
 answers 421 to anything else; the policy is pushed to the gateway. Its stated invariant is that an
-accepted host grants nothing (`:19-20`). [Site address](site-address.md#why-not-several-main-addresses)
+accepted host grants nothing. [Site address](site-address.md#why-not-several-main-addresses)
 already says that several domains with their own identity is "multisite or domain mapping: a separate
 feature". This is that feature.
 
-**Sessions.** Stateless HS256 JWTs (`generateToken`, `backend/src/middleware/auth.ts:1289`) signed with
+**Sessions.** Stateless HS256 JWTs (`generateToken`, `backend/src/middleware/auth.ts`) signed with
 one `jwtSecret`, carrying `userId` and an optional address binding `mh`. Cookies are host-only (no
 `Domain`). The user's role is user meta; the role→capability map is the option `wordjs_user_roles`.
 The only super-user is the `administrator` role.
 
 **Plugins and themes.** Code lives once on disk (`./plugins`, `./themes`). There is exactly one worker
-process per plugin slug (`isolates` map keyed by slug, `backend/src/core/plugin-isolate.ts:44`; themes
+process per plugin slug (`isolates` map keyed by slug, `backend/src/core/plugin-isolate.ts`; themes
 as `theme:<slug>`). Routes mount on the global Express app at `/api/v1/plugin/<slug>`, hooks into one
-global registry (`backend/src/core/hooks.ts:263`), and the request forwarded to a worker carries no host
+global registry (`backend/src/core/hooks.ts`), and the request forwarded to a worker carries no host
 or site. `init()` runs once per worker, so a plugin may keep state in module globals. The default theme
 ships a `functions.js`, so theme workers are in play from day one.
 
 **Uploads.** One tree (`config.uploads.dir`, default `./uploads`, layout `YYYY/MM/<name>-<uuid8>.<ext>`)
-served by one static handler (`backend/src/index.ts:568-574`); private files under one
+served by one static handler (`backend/src/index.ts`); private files under one
 `privateDir`. Media references are relative (`/uploads/...`).
 
 **Caches and ISR.** `backend/src/core/cache.ts` keys (`option:*`, `post:id:*`, `post:slug:*`) carry no
 host; `flush()` is a Redis `FLUSHDB`. The frontend tags fetches with fixed names (`settings`, `posts`,
 `post:<slug>`, `menus`, ...), and public SSR always sends the configured `siteUrl` host as
-`x-forwarded-host` (`frontend/src/lib/server-api.ts:316-323`), so its Data Cache and Full Route Cache
+`x-forwarded-host` (`frontend/src/lib/server-api.ts`), so its Data Cache and Full Route Cache
 are single-site by construction. There is no `middleware.ts` in the frontend and no `basePath`.
 
 **Background work.** Cron (`backend/src/core/cron.ts`) runs from one `cron` option under one leader lock
@@ -203,7 +203,7 @@ The address gate becomes the place where a request is assigned to a site:
    and serves the per-site redirect aliases. The gateway still routes by path; it never needs to know
    which backend serves which site, because every backend serves every site.
 
-The invariant in `host-policy.js:19-20` is restated, not dropped: **the host selects the data partition
+The invariant in `host-policy.js` is restated, not dropped: **the host selects the data partition
 and nothing else.** Inside a site, authorization still comes only from that site's own users, roles and
 sessions; a host never grants a capability, and links are never built from the request (see
 [links](#links-and-identity)).
@@ -285,7 +285,7 @@ a token unusable on any other site even if a check were forgotten:
   Stored references stay relative (`/uploads/2026/10/x.jpg`), so content needs no rewrite, and the
   same relative URL on two domains names two different files.
 - Containment checks (`Media.ts`) prove paths against the site's own root. The hardcoded
-  `UPLOADS_DIR` in `plugin-api.ts:57` is replaced by the site's root.
+  `UPLOADS_DIR` in `plugin-api.ts` is replaced by the site's root.
 - Media derivatives (`.derivatives/`) live under the site's root.
 
 ### Caches, pub/sub and frontend purge
