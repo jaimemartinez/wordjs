@@ -184,6 +184,17 @@ test('pack:plugin refuses what the installer would refuse, and writes nothing', 
     }
 });
 
+test('a package over the upload limit is refused, and the message names the real limit', () => {
+    const { PLUGIN_PACKAGE_MAX_BYTES } = require('../core/zip-guard');
+    const f = fixture('too-big', MANIFEST, OK_INDEX);
+    // Random bytes: they do not compress, so the ZIP is as large as the file.
+    fs.writeFileSync(path.join(f.plugins, 'too-big', 'lib', 'big.bin'), require('crypto').randomBytes(PLUGIN_PACKAGE_MAX_BYTES + 1024 * 1024));
+    const r = run(['too-big', '--dir', f.plugins, '--out', f.out]);
+    assert.notStrictEqual(r.status, 0);
+    assert.match(r.stderr + r.stdout, new RegExp(`over the ${PLUGIN_PACKAGE_MAX_BYTES / 1048576} MB upload limit`));
+    assert.ok(!fs.existsSync(f.out), 'nothing written');
+});
+
 test('pack:plugin refuses non-registry dependency specs the server would have to npm-install', () => {
     // C1: npm runs the `prepare` script of a git/file dependency even under --ignore-scripts, and an
     // npm: alias or a tarball URL installs unscanned code under another name. The installer refuses
