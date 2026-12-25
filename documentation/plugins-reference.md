@@ -188,7 +188,7 @@ Manages YouTube video carousels. Galleries and their videos are stored in **opti
 ---
 
 ## 4. Mail Server 📧
-**ID:** `mail-server` | **Version:** 3.3.13
+**ID:** `mail-server` | **Version:** 3.4.0
 
 A complete SMTP server and email manager. Allows sending and receiving emails directly within WordJS.
 
