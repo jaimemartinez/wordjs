@@ -101,6 +101,8 @@ export const CORE_MENU_ITEMS: AdminMenuItem[] = [
     // The main site's on a network, like the certificates and server settings it points at — and, like
     // them, the network administrators' (backend routes/index.ts networkAdminOnMainSite).
     { href: "/admin/site-health", label: "nav.siteHealth", icon: "fa-heart-pulse", cap: "manage_options", mainSiteOnly: true, networkWide: true },
+    // Broken links (backend /seo/links, core/link-check): every site of a network has its own, unlike Site Health.
+    { href: "/admin/site-health/links", label: "nav.brokenLinks", icon: "fa-link-slash", cap: "manage_options" },
     // Servers (backend routes/cluster.ts): the nodes the gateway knows, join tokens, removal: the network's.
     { href: "/admin/cluster", label: "nav.cluster", icon: "fa-server", cap: "manage_options", mainSiteOnly: true, networkWide: true },
     // Updates (backend routes/update.ts): newer releases, their notes, the one-click update: the network's.
@@ -115,6 +117,8 @@ export const CORE_MENU_ITEMS: AdminMenuItem[] = [
     // enforces, and resolving the stored duplicates that keep one from being enforced. Every site has its own.
     { href: "/admin/database-integrity", label: "nav.databaseIntegrity", icon: "fa-clone", cap: "manage_options" },
     // Outgoing webhooks — admin only (they can exfiltrate content changes), mirrors the backend isAdmin gate.
+    // Redirects and missing pages (backend routes/redirects.ts): every site has its own.
+    { href: "/admin/redirects", label: "nav.redirects", icon: "fa-signs-post", cap: "manage_options" },
     { href: "/admin/webhooks", label: "nav.webhooks", icon: "fa-bolt", cap: "manage_options" },
     // Multisite: the network screen (the sites of the network) — network administrators, main site only.
     { href: "/admin/network", label: "nav.network", icon: "fa-sitemap", cap: "manage_options", mainSiteOnly: true, networkAdminOnly: true },
@@ -166,6 +170,9 @@ export const ADMIN_ROUTE_RULES: AdminRouteRule[] = (() => {
         // The retired footer settings page — now only a redirect to the footer in the header & footer
         // editor, gated like the editor so the redirect never reveals more than its target would.
         { path: "/admin/footer", anyOf: ["edit_theme_options"] },
+        // The traffic report, opened from the dashboard's chart. Its endpoint is administrators-only, and
+        // the screen says so to anyone else.
+        { path: "/admin/analytics", anyOf: ["manage_options"] },
         // The theme customizer, reached from the Themes screen.
         { path: "/admin/themes/customize", anyOf: ["edit_theme_options"] },
         // Site notices — the screen itself is administrators-only; the guard keeps it to option managers.
@@ -315,8 +322,8 @@ const CORE_GROUP: Record<string, SidebarGroup> = {
     "/admin/fonts": "appearance", "/admin/settings/interactions": "appearance",
     "/admin/users": "people", "/admin/users/roles": "people", [ACCOUNT_PATH]: "people",
     "/admin/plugins": "plugins",
-    "/admin/settings": "settings", "/admin/settings/ai": "settings", "/admin/security": "settings",
-    "/admin/settings/backups": "settings", "/admin/site-health": "settings", "/admin/update": "settings", "/admin/network": "settings",
+    "/admin/settings": "settings", "/admin/settings/ai": "settings", "/admin/redirects": "settings", "/admin/security": "settings",
+    "/admin/settings/backups": "settings", "/admin/site-health": "settings", "/admin/site-health/links": "settings", "/admin/update": "settings", "/admin/network": "settings",
 };
 
 /**

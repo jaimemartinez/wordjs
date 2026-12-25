@@ -167,6 +167,43 @@ describe('Settings → Backups: how many backups to keep', () => {
     });
 });
 
+describe('Forms and Webhooks: how long records are kept', () => {
+    const KEYS = ['forms_retention_days', 'webhook_deliveries_retention_days'];
+
+    test('0 to 3650 days is stored; anything else is refused; the audit row says from, to and whether it shortens', async () => {
+        const { retentionDays } = require('../core/record-retention');
+        assert.strictEqual(await retentionDays(KEYS[0]), 730, 'the default');
+        assert.strictEqual(await retentionDays(KEYS[1]), 30, 'the default');
+        for (const key of KEYS) {
+            for (const bad of ['abc', '-1', '3651', '3.5', '']) {
+                const r = await as('owner', 'put', `${API}/settings`).send({ [key]: bad });
+                assert.strictEqual(r.status, 400, `${key} ${JSON.stringify(bad)}`);
+                assert.deepStrictEqual(r.body.data.params, [key]);
+            }
+        }
+        const lastRow = async () => {
+            const row = await database.dbAsync.get("SELECT detail AS details FROM audit_log WHERE action = 'settings.update' ORDER BY id DESC LIMIT 1");
+            return JSON.parse(row.details);
+        };
+        const ok = await as('owner', 'put', `${API}/settings`).send({ forms_retention_days: '365', webhook_deliveries_retention_days: 90 });
+        assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+        assert.strictEqual(await retentionDays(KEYS[0]), 365, 'the clean-up reads it');
+        assert.deepStrictEqual(await lastRow(), {
+            keys: KEYS,
+            forms_retention_days_from: 730, forms_retention_days_to: 365, forms_retention_days_shortens: true,
+            webhook_deliveries_retention_days_from: 30, webhook_deliveries_retention_days_to: 90, webhook_deliveries_retention_days_shortens: false,
+        });
+        // One key at a time, and "for ever" is longer than anything.
+        assert.strictEqual((await as('owner', 'put', `${API}/settings/forms_retention_days`).send({ value: '0' })).status, 200);
+        assert.deepStrictEqual(await lastRow(), { keys: [KEYS[0]], forms_retention_days_from: 365, forms_retention_days_to: 0, forms_retention_days_shortens: false });
+        assert.strictEqual((await as('owner', 'put', `${API}/settings`).send({ forms_retention_days: '0' })).status, 200);
+        assert.deepStrictEqual(await lastRow(), { keys: [KEYS[0]] }, 'an unchanged window is no change');
+        // Administrators only: not in the public settings.
+        const pub = await as('owner', 'get', `${API}/settings`);
+        for (const key of KEYS) assert.ok(!(key in pub.body), key);
+    });
+});
+
 describe('Security → Auto-renewal: the port 80 listener', () => {
     test('validated, kept, and re-bound without a restart', async () => {
         const bound: number[] = [];

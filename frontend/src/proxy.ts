@@ -43,6 +43,8 @@ const SITE_HOST = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z
 const NOT_PUBLIC_PAGES = /^\/(?:api|_next|admin|login|register|reset-password|verify-email|install|migration|portal|health|public|uploads|themes|plugins|fonts)(?:\/|$)/;
 /** The sign-in screens the site tree has a copy of (wjs-site/[siteHost]/login, …): exactly these paths. */
 const SIGN_IN_PAGES = /^\/(?:login(?:\/handoff)?|register|reset-password|verify-email)\/?$/;
+/** An address of a site's old software (`/about.html`, `/index.php`): not a file, it may have a redirect. */
+const OLD_PAGE = /\.(?:html?|xhtml|shtml|php|aspx?|jsp|cfm|cgi)$/i;
 const PUBLIC_DOCUMENTS = /(?:^|\/)(?:feed\.xml|feed\.atom|feed\.json|robots\.txt|sitemap\.xml)$|^\/sitemap\/[^/]+$/;
 
 /** Whether another site's request for `pathname` is answered by its `wjs-site` tree. */
@@ -50,7 +52,7 @@ function isSitePage(pathname: string): boolean {
     if (SIGN_IN_PAGES.test(pathname)) return true;
     if (NOT_PUBLIC_PAGES.test(pathname)) return false;
     const last = pathname.slice(pathname.lastIndexOf("/") + 1);
-    return !last.includes(".") || PUBLIC_DOCUMENTS.test(pathname);
+    return !last.includes(".") || OLD_PAGE.test(last) || PUBLIC_DOCUMENTS.test(pathname);
 }
 
 /**
@@ -62,13 +64,12 @@ export function routeRequest(request: NextRequest, headers: Headers = new Header
     headers.delete(SITE_ROUTE_HEADER);
     const pass = () => NextResponse.next({ request: { headers } });
 
-    const raw = request.headers.get(SITE_HOST_HEADER);
-    if (raw === null) {
-        if (pathname === SITE_TREE || pathname.startsWith(SITE_TREE + "/")) {
-            return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
-        }
-        return pass();
+    // The tree is internal on every site: only the rewrite below reaches it, never a visitor's own path.
+    if (pathname === SITE_TREE || pathname.startsWith(SITE_TREE + "/")) {
+        return new NextResponse("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
+    const raw = request.headers.get(SITE_HOST_HEADER);
+    if (raw === null) return pass();
     const host = raw.trim().toLowerCase();
     if (host.length > 253 || !SITE_HOST.test(host)) {
         return new NextResponse("Bad Request", { status: 400, headers: { "Cache-Control": "no-store" } });

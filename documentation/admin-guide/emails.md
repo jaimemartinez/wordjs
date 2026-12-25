@@ -19,6 +19,8 @@ The list on the left groups the messages:
 | Accounts | **Email verification** | To someone who signs up, with the link that creates the account. |
 | Accounts | **Sign-up with an existing address** | To the owner of an address when someone tries to create a second account with it. |
 | Accounts | **Password reset** | When someone asks to reset a password, with the single-use reset link. |
+| Accounts | **Confirm a new email address** | To the new address when a user changes their own email, with the link that applies the change. |
+| Accounts | **Email change requested** | To the current address at the same time, so its owner knows. It has no link. |
 | Accounts | **Account email test** | By **Send test** in Settings → Account email. |
 | Site | **Site address changed** | To the **Admin Email** when the site's address changes. It never carries a link. |
 | Comments | **Comment awaiting moderation** | To the **Admin Email** when a comment is held (see [Comments](comments.md#notification-emails)). |
@@ -51,8 +53,9 @@ edited). Each language has its own text; a language you never edited keeps the d
 **Save** («Guardar») stores this language's text. **Send a test to me** («Enviarme una prueba») sends the text
 you see, saved or not, to your own account's email, with sample values and a harmless sample link, through the
 same transport the real message uses: Account email for the account messages, the site's mail plugin for the
-others (without one, the test says so). **Reset to default** («Restablecer el texto original») asks first, then
-goes back to the default text of this language.
+others (without one, the test says so). The answer says what happened: **Test sent to …**, that it **is waiting in
+the mail server queue and has not been delivered yet**, or **The test was not sent.** with the reason. **Reset
+to default** («Restablecer el texto original») asks first, then goes back to the default text of this language.
 
 The messages are written in the reader's language when the site knows it: the account messages follow the
 language of the person who filled the sign-up or reset form; the others use the **Site language** of

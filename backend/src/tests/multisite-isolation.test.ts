@@ -273,6 +273,19 @@ describe('content with the same ids (I1)', () => {
         assert.notStrictEqual(main.body.blogdescription, 'only on two');
     });
 
+    test("the traffic report counts one site's own visits, also while another site's report is cached", async () => {
+        const visit = (host: string, resource: string) => direct('post', `${API}/analytics/track`, host).send({ type: 'page_view', resource });
+        const report = async (host: string, token: string) => {
+            const res = await bearer('get', `${API}/analytics/report`, host, token);
+            assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+            return res.body.pages.map((p: any) => [p.path, p.views]);
+        };
+        assert.strictEqual((await visit(TWO, '/only-on-two')).status, 200);
+        assert.deepStrictEqual(await report(TWO, tokens.two), [['/only-on-two', 1]]);
+        assert.deepStrictEqual(await report(THREE, tokens.three), []);
+        assert.strictEqual((await bearer('get', `${API}/analytics/report`, THREE, tokens.two)).status, 401, "one site's session opens no other site's report");
+    });
+
     test('the header & footer are per site: a composition and a legacy migration stay on their own site (I1)', async () => {
         const footer = { root: { props: { width: 'full' } }, content: [{ type: 'ChromeCopyright', props: { text: '© {year} Two only' } }] };
         const save = await bearer('put', `${API}/chrome/footer`, TWO, tokens.two).send({ data: footer });
@@ -573,6 +586,21 @@ describe('in-process state (I4, I7)', () => {
         assert.deepStrictEqual(q, { tags: [`site:${TWO}:posts`], paths: [`/wjs-site/${TWO}`, `/wjs-site/${TWO}/hello`] });
         const main = siteContext.runWithSite(1, () => siteQualifiedPurge(['posts'], ['/']));
         assert.deepStrictEqual(main, { tags: ['posts'], paths: ['/'] });
+    });
+
+    test('redirects and missing pages are each site\'s own', async () => {
+        const target = async (host: string, p: string) => (await direct('get', `${API}/redirects/resolve?path=${p}`, host)).body.target;
+        const made = await bearer('post', `${API}/redirects`, TWO, tokens.two).send({ source: '/only-two', target: 'https://shop.example/' });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        assert.strictEqual(await target(TWO, '/only-two'), 'https://shop.example/');
+        assert.strictEqual(await target(THREE, '/only-two'), null);
+        assert.strictEqual(await target('main.example.com', '/only-two'), null);
+
+        assert.strictEqual((await direct('post', `${API}/redirects/missing`, TWO).send({ path: '/lost-on-two' })).status, 204);
+        const listed = async (host: string, token: string) =>
+            (await bearer('get', `${API}/redirects/missing`, host, token)).body.items.map((m: any) => m.path);
+        assert.deepStrictEqual(await listed(TWO, tokens.two), ['/lost-on-two']);
+        assert.deepStrictEqual(await listed(THREE, tokens.three), []);
     });
 
     test('work with no site context fails instead of landing on the main site', async () => {

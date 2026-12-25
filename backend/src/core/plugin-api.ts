@@ -117,6 +117,9 @@ const PROTECTED_OPTION_NAMES = new Set([
     // audit-export): a plugin rewriting them could shorten the log, break its verification or redirect
     // the copy that keeps it honest. Written only through PUT /audit/settings, which re-authenticates.
     'audit_retention_days', 'audit_chain_anchor', 'audit_export', 'audit_export_cursor', 'audit_export_last_target',
+    // How long form submissions and webhook deliveries are kept (core/record-retention): a plugin shortening
+    // either would delete the site's records at the next clean-up.
+    'forms_retention_days', 'webhook_deliveries_retention_days',
     // 'author_legacy_slugs' turns on resolving retired, login-derived author slugs on the public site
     // (core/author-aliases) — an administrator's informed choice, never a plugin's.
     'author_legacy_slugs',
@@ -209,7 +212,10 @@ const PROTECTED_OPTION_NAMES = new Set([
     'custom_post_types', 'custom_content_schemas', 'custom_taxonomies',
     // 'plugin_owned_options' records which options each plugin created (core/plugin-owned-options); "delete
     // its data" deletes them. A plugin rewriting it could have ANOTHER plugin's uninstall delete core options.
-    'plugin_owned_options'
+    'plugin_owned_options',
+    // The link check (core/link-check): what it found, and whether it may send requests to other sites. That
+    // switch is the administrator's; the report is shown to them as fact.
+    'link_check_settings', 'link_check_scan', 'link_check_report', 'link_check_ignored'
 ]);
 
 // Protected for EVERY plugin now (no trusted bypass). Secret/security-critical options are never

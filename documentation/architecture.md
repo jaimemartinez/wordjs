@@ -271,7 +271,7 @@ graph TB
 
     subgraph "Block Registry"
         Registry[lib/verso/registry.ts]
-        Core[coreBlocks.tsx — 39 core blocks]
+        Core[coreBlocks.tsx — 44 core blocks]
         Plugins[pluginBlocks.tsx — plugin blocks]
     end
 

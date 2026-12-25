@@ -30,6 +30,7 @@ const rolesRoutes = require('./roles');
 const notificationsRoutes = require('./notifications');
 const certsRoutes = require('./certs');
 const seoRoutes = require('./seo');
+const redirectsRoutes = require('./redirects');
 const healthRoutes = require('./health');
 const hooksRoutes = require('./hooks');
 
@@ -75,6 +76,7 @@ const API_ROUTE_GROUPS: Readonly<Record<string, string>> = Object.freeze({
     update: '/system/update',
     health: '/health',
     seo: '/seo',
+    redirects: '/redirects',
     hooks: '/hooks',
     webhooks: '/webhooks',
     audit: '/audit',
@@ -217,6 +219,8 @@ router.use('/system/cluster', require('./cluster'));
 router.use('/system/update', require('./update'));
 router.use('/health', healthRoutes);
 router.use('/seo', seoRoutes);
+// Redirects and missing pages: every site has its own.
+router.use('/redirects', redirectsRoutes);
 router.use('/hooks', hooksRoutes);
 router.use('/webhooks', require('./webhooks'));
 router.use('/audit', require('./audit'));

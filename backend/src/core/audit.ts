@@ -130,6 +130,13 @@ const AUDIT_ACTIONS = Object.freeze({
     MENU_CREATE: 'menu.create',
     MENU_UPDATE: 'menu.update',
     MENU_DELETE: 'menu.delete',
+    // Redirects (core/redirects): {source, target, status, match, enabled}; an import {created, refused}; and
+    // missing addresses forgotten {removed}. A redirect made by a changed address is part of `post.update`.
+    REDIRECT_CREATE: 'redirect.create',
+    REDIRECT_UPDATE: 'redirect.update',
+    REDIRECT_DELETE: 'redirect.delete',
+    REDIRECT_IMPORT: 'redirect.import',
+    MISSING_PAGES_DELETE: 'missing_pages.delete',
 
     // ── Backups (a restore is the most destructive operation the product offers) ─────────────────────
     BACKUP_CREATE: 'backup.create',
@@ -138,6 +145,9 @@ const AUDIT_ACTIONS = Object.freeze({
     ROLE_UPDATE: 'role.update',
     ROLE_DELETE: 'role.delete',
     FORM_SUBMISSION_DELETE: 'form.submission.delete',
+    // Broken links (routes/seo.ts): a check asked for {}, and its two switches {external, weekly}.
+    LINKS_SCAN: 'links.scan',
+    LINKS_SCHEDULE: 'links.schedule',
     WEBHOOK_CREATE: 'webhook.create',
     WEBHOOK_UPDATE: 'webhook.update',
     WEBHOOK_DELETE: 'webhook.delete',

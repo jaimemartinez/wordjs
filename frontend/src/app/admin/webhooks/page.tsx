@@ -6,6 +6,7 @@ import { useModal } from "@/contexts/ModalContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { formatServerTimestamp } from "@/lib/serverTimestamp";
+import RecordRetention from "@/components/RecordRetention";
 import { PageHeader, Button, Card, EmptyState, IconButton, Input, StatusBadge, UnstyledButton } from "@/components/ui";
 import SecretRevealModal from "@/components/SecretRevealModal";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
@@ -373,6 +374,7 @@ export default function WebhooksPage() {
                     </div>
                 )}
             </Card>
+            <RecordRetention table="webhooks" />
 
             <SecretRevealModal
                 secret={revealed}

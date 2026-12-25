@@ -1,3 +1,4 @@
+import MissingPageBeacon from "@/components/public/MissingPageBeacon";
 import NotFoundState from "@/components/NotFoundState";
 import { notFoundStrings } from "@/lib/public/uiStrings";
 import { getSettings } from "@/lib/server-api";
@@ -9,5 +10,10 @@ import { getSettings } from "@/lib/server-api";
  */
 export default async function SiteNotFound() {
     const strings = notFoundStrings(await getSettings().catch(() => null));
-    return <NotFoundState title={strings.title} message={strings.message} backLabel={strings.back} />;
+    return (
+        <>
+            <NotFoundState title={strings.title} message={strings.message} backLabel={strings.back} />
+            <MissingPageBeacon />
+        </>
+    );
 }

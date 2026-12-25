@@ -75,7 +75,7 @@ function freePort() {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One HTTP(S) request. `headers.host` overrides the Host header. Never throws: { status, headers, body } or { error }. */
-function request({ port, path: reqPath = '/', method = 'GET', headers = {}, secure = false, body, ca, key, cert }) {
+function request({ port, path: reqPath = '/', method = 'GET', headers = {}, secure = false, body, ca, key, cert, timeoutMs = 8000 }) {
     return new Promise((resolve) => {
         const transport = secure ? https : http;
         const req = transport.request({
@@ -85,7 +85,7 @@ function request({ port, path: reqPath = '/', method = 'GET', headers = {}, secu
             method,
             headers,
             agent: false,
-            timeout: 8000,
+            timeout: timeoutMs,
             rejectUnauthorized: false,
             ca,
             key,

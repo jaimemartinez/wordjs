@@ -89,7 +89,9 @@
     "deepmerge-ts": "^8.0.0",
     "fast-uri": "^3.1.8",
     "htmlparser2": "$htmlparser2",
-    "domutils": "^4.1.2"
+    "domutils": "^4.1.2",
+    "glob@>=11": "^14.0.9",
+    "minimatch@>=10": "^11.0.21"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

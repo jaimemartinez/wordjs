@@ -22,6 +22,7 @@ import { siteDateLanguage, siteTimeZone, siteDateFormats } from "@/lib/public/si
 import LocalizedDate from "@/components/content/LocalizedDate";
 import CommentsSection from "@/components/CommentsSection";
 import { optionEnabled } from "@/lib/optionFlags";
+import { entryLanguageAttributes, resolveDocumentLanguage } from "@/lib/documentLanguage";
 import { sanitizeHTML } from "@/lib/sanitize";
 import type { Post } from "@/lib/api";
 
@@ -53,6 +54,15 @@ export default function PostContent({ post, settings, category, showComments }: 
     // That is the plugin's call to make, and it is what the Puck path already did before the frame
     // was lifted out of the classic branch.
     const isFramedPost = post.type === 'post';
+
+    // A TRANSLATION SAYS WHICH LANGUAGE IT IS IN. `<html lang>` is the site's for every page, so an entry in
+    // another language carries its own `lang`/`dir` here. Only the entry: the comments and the back link
+    // below are the site's texts, and so is the meta row inside the frame, which goes back to the site's.
+    // Empty (no attribute at all) for an entry with no language or in the site's own.
+    const entryLang = entryLanguageAttributes(post.language, settings);
+    const siteLang = entryLang.lang ? resolveDocumentLanguage(settings) : {};
+    // Around the members-only gate, not inside it: the gate replaces its children with the full body.
+    const inEntryLanguage = (body: React.ReactNode) => (entryLang.lang ? <div {...entryLang}>{body}</div> : body);
 
     // PASSWORD-PROTECTED ENTRIES (WordPress "password protected" visibility, carried over by the WXR
     // importer). The API withholds the body, excerpt and `_puck_data` of such an entry from anyone
@@ -137,20 +147,20 @@ export default function PostContent({ post, settings, category, showComments }: 
             <PageId id={post.id} />
             {!isFramedPost ? (
                 isLocked ? (
-                    <div className="w-full">
+                    <div className="w-full" {...entryLang}>
                         <h1 className="text-4xl font-bold mt-8 mb-4 text-center">{post.title}</h1>
                         {protectedNotice}
                     </div>
-                ) : versoData ? gated('verso', undefined, (
+                ) : versoData ? inEntryLanguage(gated('verso', undefined, (
                     <div className="wjs-post-body puck-content">
                         <ContentRenderer data={versoData} ixPresets={settings?.wjs_ix_presets} motion={settings?.wjs_motion} ui={publicUiStrings(settings)} />
                     </div>
-                )) : (
+                ))) : (
                     // Page fallback (no card). `wjs-post-body` rides here too: the FRAME is post-only,
                     // but the body hook must match wherever a body renders, or `singlePost.body` would
                     // stop applying depending on whether the content happens to be Puck data or HTML —
                     // a selector that matches sometimes is the defect this file exists to catch.
-                    <div className="wjs-post-body w-full px-4 py-8">
+                    <div className="wjs-post-body w-full px-4 py-8" {...entryLang}>
                         <h1 className="text-4xl font-bold mb-8 text-center">{post.title}</h1>
                         {gated('html', pageHtmlClass, (
                             <div
@@ -178,11 +188,11 @@ export default function PostContent({ post, settings, category, showComments }: 
                 // It also restores what the editor already promises: postConfig's root render draws the
                 // title above the blocks in the canvas, and the public page drew nothing — a Puck-edited
                 // post shipped with no <h1>, no date and no byline. Only the body is author-composed.
-                <article className={`wjs-post ${versoData ? 'w-full' : 'max-w-3xl mx-auto py-8'}`}>
+                <article className={`wjs-post ${versoData ? 'w-full' : 'max-w-3xl mx-auto py-8'}`} {...entryLang}>
                     {/* Puck bodies are full-bleed (heroes, full-width sections), so the frame must not
                         constrain them — the header carries its own measure instead of the article's. */}
                     <div className={`wjs-post-header mb-8 text-center${versoData ? ' max-w-3xl mx-auto px-4 pt-8' : ''}`}>
-                        <div className="wjs-post-meta flex flex-wrap items-center justify-center gap-3 text-sm text-[var(--wjs-color-text-muted,#6b7280)] mb-4">
+                        <div className="wjs-post-meta flex flex-wrap items-center justify-center gap-3 text-sm text-[var(--wjs-color-text-muted,#6b7280)] mb-4" {...siteLang}>
                             {category && (
                                 <>
                                     <span className="wjs-post-meta-category font-semibold text-[var(--wjs-color-primary,#2563eb)] uppercase tracking-wide">

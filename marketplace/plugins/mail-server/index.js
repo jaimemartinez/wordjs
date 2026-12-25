@@ -77,7 +77,7 @@ function stripHtml(s) {
 
 exports.metadata = {
     name: 'Mail Server',
-    version: '3.3.13',
+    version: '3.4.0',
     description: 'Full webmail suite (spam folder, labels, undo send, vacation replies) on the WordJS MTA.',
     author: 'WordJS'
 };
@@ -2186,18 +2186,21 @@ async function sendRateGate(data, sentRecordId) {
     return c.ok ? null : c.retryAt;
 }
 
-/** Hold a message for the rate: its external recipients wait on its row, in order (see markPaced). */
-async function holdForSendRate(sentRecordId, data, externalRecipients, until, note = 'Waiting for the queue\'s sending rate') {
+/**
+ * Hold a message for the rate: the recipients still to reach wait on its row, in order (see markPaced) —
+ * the external ones, and a local mailbox that was full.
+ */
+async function holdForSendRate(sentRecordId, data, recipients, until, note = 'Waiting for the queue\'s sending rate') {
     try {
         // The recipients still to reach, as a retry would store them. This runs FIRST: the rewrite clears
         // the delivery state, and markPaced below sets it. NOT-A-USER-PATH: the delivery state machine's
         // own row (the store refuses a rewrite that would drop a party from an un-attributed row).
-        await Email.update(sentRecordId, { toAddress: externalRecipients.join(', ') });
+        await Email.update(sentRecordId, { toAddress: recipients.join(', ') });
     } catch (e) { /* non-fatal */ }
     // NOT-A-USER-PATH: the same row, mid-delivery.
     await Email.markPaced(sentRecordId, new Date(until).toISOString(), note);
     // Waiting is not a delivery attempt: the pass that sends it later costs nothing more (users and site).
-    noteRetryCharge(sentRecordId, externalRecipients.length);
+    noteRetryCharge(sentRecordId, recipients.length);
 }
 
 function isValidEmail(email) {
@@ -2669,7 +2672,7 @@ async function sendMail(data) {
     // This is stored in the SENDER'S "Sent" folder (or updated if draft)
     // sentRecordId tracks the row so the retry queue can update (not duplicate) it.
     // On a retry pass (data.isRetry) we already have a Sent record and the recipients passed in are
-    // exactly the still-failed external ones: skip creating a new Sent copy and skip local delivery.
+    // exactly the still-failed ones: skip creating a new Sent copy.
     const isRetry = !!data.isRetry;
     let sentRecordId = draftId || data.sentRecordId || 0;
     try {
@@ -2758,16 +2761,16 @@ async function sendMail(data) {
 
     // Track which recipients are local so we filter them out of SMTP
     const localRecipients = new Set();
-    // Declared before local delivery: a full local mailbox is recorded as a (permanent) failure too.
+    // Declared before local delivery: a full local mailbox is recorded as a (temporary) failure too.
     const delivered = [];
     const failed = [];
     // One inbox copy per MAILBOX per message: a mailbox named directly AND reached through an alias (or
     // through two aliases) gets the message once, as the inbound path already does (deliveredTo there).
     const deliveredMailboxIds = new Set();
 
-    // On a retry pass the local inbox copies were already delivered on the first attempt;
-    // the recipients we were handed are the still-failed EXTERNAL ones. Skip local delivery.
-    for (const recipient of (isRetry ? [] : distinctRecipients)) {
+    // On a retry pass the recipients are exactly the still-failed ones, so a local one here is a mailbox
+    // that was full and got no copy yet: it is tried again like any other recipient.
+    for (const recipient of distinctRecipients) {
         try {
             console.log(`[MailServer] Checking recipient: ${recipient}`);
             const [rName, rDomain] = recipient.split('@');
@@ -2840,7 +2843,10 @@ async function sendMail(data) {
                     });
                     if (!res.ok) {
                         console.warn(`[MailServer] Mailbox ${target.id} is over quota — ${recipient} not delivered.`);
-                        failed.push({ recipient: target.userEmail || recipient, error: 'Mailbox full (quota exceeded)', permanent: true });
+                        // Temporary, exactly as the inbound path answers it (452 4.2.2): the message waits in
+                        // the queue. Under the MAILBOX's own address, never the alias it was reached through:
+                        // a retry of the alias would give its other members a second copy.
+                        failed.push({ recipient: mailboxAddressOf(target, mailDomain) || recipient, error: 'Mailbox full (quota exceeded)', permanent: false });
                         continue;
                     }
                     const inboxEmail = res.row;
@@ -2894,7 +2900,7 @@ async function sendMail(data) {
     if (externalRecipients.length > 0) {
         const heldUntil = await sendRateGate(data, sentRecordId);
         if (heldUntil) {
-            await holdForSendRate(sentRecordId, data, externalRecipients, heldUntil);
+            await holdForSendRate(sentRecordId, data, [...externalRecipients, ...failed.map(f => f.recipient)], heldUntil);
             console.log(`[MailServer] Message ${sentRecordId} waits for the queue's sending rate (${externalRecipients.length} recipient(s)).`);
             return { success: true, queued: true, delivered, failed: [], waiting: externalRecipients.length };
         }
@@ -3000,8 +3006,8 @@ async function sendMail(data) {
                 } catch (e) {
                     console.error(`[MailServer] ❌ Relay delivery to ${extR} failed: ${e.message}`);
                     // Classify by SMTP reply code exactly as the direct-to-MX path does: a 5xx is a permanent
-                    // reject (bounce now), anything else — 4xx, network, TLS — is transient and retries on the
-                    // attempt² schedule. This used to be `permanent: false` unconditionally, so a relay 5xx was
+                    // reject (bounce now), anything else — 4xx, network, TLS — is transient and retries on
+                    // RETRY_DELAYS_MIN. This used to be `permanent: false` unconditionally, so a relay 5xx was
                     // retried MAX_DELIVERY_ATTEMPTS times before bouncing, contradicting the documented policy.
                     const code = Number(e && e.responseCode) || 0;
                     failed.push({ recipient: extR, error: e.message, permanent: code >= 500 && code < 600 });
@@ -3032,7 +3038,7 @@ async function sendMail(data) {
             // Direct delivery is paused and there is no backup: the message waits for the pause like it
             // waits for the sending rate — not a delivery attempt, so its retries are not spent.
             if (isPaused() && !backup && sentRecordId) {
-                await holdForSendRate(sentRecordId, data, externalRecipients, directPausedUntil,
+                await holdForSendRate(sentRecordId, data, [...externalRecipients, ...failed.map(f => f.recipient)], directPausedUntil,
                     `Direct delivery paused: outbound port 25 gave no reply (until ${new Date(directPausedUntil).toISOString()})`);
                 console.log(`[MailServer] Message ${sentRecordId} waits for direct delivery to resume (${externalRecipients.length} recipient(s)).`);
                 return { success: true, queued: true, delivered, failed: [], waiting: externalRecipients.length };
@@ -3074,7 +3080,14 @@ async function sendMail(data) {
     return { success: failed.length === 0, delivered, failed };
 }
 
-const MAX_DELIVERY_ATTEMPTS = 5;
+// THE RETRY SCHEDULE: minutes to wait after each failed attempt. The first ones are close together (a
+// greylisting server or a short outage), then every 6 hours for about four days in all, the time a mail
+// server is expected to keep trying (RFC 5321 §4.5.4.1): a full mailbox or a server down for a weekend is
+// not a lost message. After the last one the message fails and its sender is told.
+const RETRY_DELAYS_MIN = [1, 4, 9, 16, 30, 60, 120, 240, ...new Array(15).fill(360)];
+const MAX_DELIVERY_ATTEMPTS = RETRY_DELAYS_MIN.length + 1;
+// The failed attempt after which the sender hears that the message is delayed (about 4 hours in), once.
+const DELAY_NOTICE_ATTEMPT = 8;
 
 // Logged system messages whose FIRST delivery this worker is running (row id → start), so the sweep
 // for interrupted deliveries (Admin.requeueInterruptedSystemMail) never re-queues one still going out.
@@ -3086,7 +3099,8 @@ const INTERRUPTED_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
  * Persist outbound retry state on the Sent record based on this attempt's outcome.
  * - all external recipients delivered (or none were external) → 'sent'
  * - any PERMANENT failure (5xx) and no temporary ones → 'failed' immediately + bounce
- * - temporary (4xx/network) failures → 'retry' with exponential backoff, until MAX attempts → 'failed' + bounce
+ * - temporary (4xx/network, a full local mailbox) failures → 'retry' on RETRY_DELAYS_MIN, until MAX attempts
+ *   (about four days) → 'failed' + bounce
  * The list of recipients to retry is stored as the record's to_address so the next pass targets
  * exactly the still-failed ones.
  */
@@ -3115,7 +3129,7 @@ async function updateRetryState(sentRecordId, data, externalRecipients, failed) 
     // Permanent failures never retry. If everything left is permanent (or we're out of attempts),
     // mark failed and bounce to the sender.
     // A delivery TEST (POST /test) is a diagnostic, not mail anyone is waiting for: its failure is the
-    // answer, so it is recorded as failed at once instead of sitting in the queue for five retries.
+    // answer, so it is recorded as failed at once instead of sitting in the queue for days.
     if (data.noRetry || temporary.length === 0 || attempts >= MAX_DELIVERY_ATTEMPTS) {
         try {
             // Persist the failed recipients for visibility — BEFORE the status, because a recipient
@@ -3133,9 +3147,8 @@ async function updateRetryState(sentRecordId, data, externalRecipients, failed) 
         return;
     }
 
-    // Schedule a retry for the temporary failures only. Exponential backoff: attempt^2 minutes, cap ~6h.
-    const backoffMinutes = Math.min(attempts * attempts, 360);
-    const nextAttemptAt = new Date(Date.now() + backoffMinutes * 60 * 1000).toISOString();
+    // Schedule a retry for the temporary failures only (see RETRY_DELAYS_MIN).
+    const nextAttemptAt = new Date(Date.now() + RETRY_DELAYS_MIN[attempts - 1] * 60 * 1000).toISOString();
     try {
         // Store ONLY the still-failed recipients so the next pass retries exactly those. This runs
         // FIRST: the rewrite clears the delivery state, and markRetry below re-arms it.
@@ -3156,12 +3169,32 @@ async function updateRetryState(sentRecordId, data, externalRecipients, failed) 
 
     // If there were also permanent failures mixed in, bounce those now (they won't be retried).
     if (permanent.length > 0) await sendBounce(data, permanent);
+    if (attempts === DELAY_NOTICE_ATTEMPT) await sendDelayNotice(data, temporary);
 }
 
-/**
- * Best-effort bounce notification to the sender for permanently failed recipients.
- */
+/** Best-effort bounce notification to the sender for permanently failed recipients. */
 async function sendBounce(data, failedList) {
+    const detail = failedList.map(f => `${f.recipient} (${f.error})`).join(', ');
+    await notifySender(data, {
+        title: 'Email delivery failed',
+        message: `Could not deliver "${data.subject}" to: ${detail}`,
+        icon: 'fa-exclamation-triangle',
+        color: 'red',
+    });
+}
+
+/** Tell the sender, once, that a message is still waiting. The queue keeps trying. */
+async function sendDelayNotice(data, waiting) {
+    const detail = waiting.map(f => `${f.recipient} (${f.error})`).join(', ');
+    await notifySender(data, {
+        title: 'Email delivery delayed',
+        message: `"${data.subject}" has not been delivered yet to: ${detail}. It will be retried for up to four days.`,
+        icon: 'fa-clock',
+        color: 'amber',
+    });
+}
+
+async function notifySender(data, notice) {
     try {
         const fromEmail = (data.fromEmail || '').toLowerCase();
         const ownerId = parseInt(data.userId, 10) || 0;
@@ -3171,18 +3204,9 @@ async function sendBounce(data, failedList) {
         // the From is the mailbox address, which need not be the account's lookup email.
         const user = ownerId ? await User.findById(ownerId) : await User.findByEmail(fromEmail);
         if (!user || !user.id) return;
-        const detail = failedList.map(f => `${f.recipient} (${f.error})`).join(', ');
-        await wordjs.notify({
-            user_id: user.id,
-            type: 'alert',
-            title: 'Email delivery failed',
-            message: `Could not deliver "${data.subject}" to: ${detail}`,
-            icon: 'fa-exclamation-triangle',
-            color: 'red',
-            transports: ['db', 'sse']
-        });
+        await wordjs.notify({ user_id: user.id, type: 'alert', ...notice, transports: ['db', 'sse'] });
     } catch (e) {
-        console.error('[MailServer] Failed to send bounce notification:', e.message);
+        console.error('[MailServer] Failed to notify the sender:', e.message);
     }
 }
 

@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { t, type Language } from "@/lib/i18n";
+import PluginDialogPanel from "../PluginDialogPanel";
 import { PENDING_LABEL_KEY, PendingLabel, PluginToggleButton, type PluginPendingAction } from "../PluginActionButtons";
 
 const tr = (lang: Language) => (key: string) => t(key, lang);
@@ -67,5 +68,34 @@ describe("plugin lifecycle buttons while an action is pending", () => {
         expect(page).toContain("disabled={!!activatePending}");
         expect(page).toContain("disabled={!password || !!deletePending}");
         expect(page).toContain("disabled={!!pendingAction[plugin.slug]}");
+    });
+});
+
+describe("Admin → Plugins by keyboard and screen reader", () => {
+    const page = readFileSync(resolve(__dirname, "../page.tsx"), "utf8").replace(/\r\n/g, "\n");
+
+    it("a dialog is a modal named by its heading", () => {
+        const html = renderToStaticMarkup(<PluginDialogPanel titleId="t1" onClose={() => undefined} className="card"><h3 id="t1">Delete</h3></PluginDialogPanel>);
+        expect(html).toContain('<div role="dialog" aria-modal="true" aria-labelledby="t1" class="card">');
+    });
+
+    it("every dialog of the page uses it, and each heading it names exists", () => {
+        const layers = page.split("<DialogLayer").slice(1);
+        expect(layers.length).toBe(7);
+        for (const layer of layers) {
+            const id = /<PluginDialogPanel titleId="([\w-]+)"/.exec(layer.slice(0, 900))?.[1];
+            expect(id, layer.slice(0, 200)).toBeTruthy();
+            expect(layer).toContain(`<h3 id="${id}"`);
+        }
+    });
+
+    it("each card names its plugin, and so does every icon-only button on it", () => {
+        expect(page).toMatch(/role="group"\s+aria-labelledby=\{`plugin-card-\$\{plugin\.slug\}`\}/);
+        const card = page.slice(page.indexOf("{healthyPlugins.map("));
+        const icons = card.match(/<IconButton[\s\S]*?\/>/g) || [];
+        expect(icons.length).toBe(4);
+        for (const b of icons) expect(b).toMatch(/label=\{`\$\{t\('[\w.]+'\)\}: \$\{plugin\.name\}`\}/);
+        // A permission's risk is said, not only coloured.
+        expect(card).toContain("sr-only");
     });
 });

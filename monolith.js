@@ -84,6 +84,8 @@ const { isNextOwnedApiPath } = require('./frontend/backend-proxy-target.js');
 const { installClientAbortGuard } = require('./frontend/client-abort.js');
 // The configured media/CDN origin joins the page CSP's img-src/media-src at response time.
 const { installMediaCsp } = require('./frontend/media-csp.js');
+// A page's permanent redirect is asked for again, not remembered by the browser for good.
+const { installRedirectCaching } = require('./frontend/redirect-caching.js');
 const isBackendPath = (url) => {
     const u = (url || '/').split('?')[0];
     if (isNextOwnedApiPath(u)) return false;
@@ -284,6 +286,7 @@ function createDispatch({ backendApp, handle, proto, edge, limiter, clientOf, li
         else if (req.url === '/feed' || req.url === '/feed.xml' || req.url === '/rss.xml') req.url = '/api/v1/seo/feed.xml';
         if (isBackendPath(req.url)) return backendApp(req, res);
         installMediaCsp(res);
+        installRedirectCaching(res);
         return handle(req, res);
     };
 }

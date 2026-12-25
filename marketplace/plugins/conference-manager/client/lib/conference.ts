@@ -399,7 +399,9 @@ export interface InfantRow {
     state: 'with_carer' | 'carer_unlodged' | 'apart' | 'no_carer' | 'no_lodging';
     carer: { id: number; name: string; room: InfantRoom | null } | null;
 }
-export interface InfantsReport { age: number; adult_age: number; max_age: number; infants: InfantRow[] }
+/** «Menores sin familia enlazada» (2.36.57): a child a «Requiere acompañante» rule covers, linked to no adult of their family. `linked`: people in their linked family (0 = none). */
+export interface UnlinkedMinor { id: number; name: string; age: number | null; family_group: string; location_id: number | null; location: string | null; linked: number }
+export interface InfantsReport { age: number; adult_age: number; max_age: number; infants: InfantRow[]; unlinked_minors?: UnlinkedMinor[] }
 
 /** Result of POST /assignment/run — totals plus one entry per delegated location the run covered or skipped. */
 export interface AssignmentRunReport {

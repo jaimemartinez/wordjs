@@ -1,4 +1,4 @@
-import { contentNotFound } from "@/lib/server-api";
+import { notFoundOrRedirect } from "@/lib/publicRedirects";
 import { permanentRedirect } from "next/navigation";
 import { ancestryMatches } from "@/lib/public/nestedPath";
 import type { Metadata } from "next";
@@ -111,7 +111,8 @@ export default async function CategoryArchive({ params }: { params: Promise<Rout
     if (!spec) {
         const nested = await nestedCategoryTarget(params);
         if (nested) permanentRedirect(nested);
-        contentNotFound();
+        const { slug, paged } = await params;
+        return notFoundOrRedirect(["category", slug, ...(paged || [])]);
     }
     return <ArchivePage {...spec} />;
 }

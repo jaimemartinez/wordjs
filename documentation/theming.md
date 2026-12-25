@@ -130,14 +130,14 @@ the canonical token. These 22 are flagged `"alias"` in the manifest (see below).
 
 ### Per-block tokens (~600 more — see the manifest)
 
-The tables above are only the **core** tokens. Most of the framework's **781** tokens style
+The tables above are only the **core** tokens. Most of the framework's **791** tokens style
 individual visual-editor blocks (`--wjs-<block>-*`); they are documented exhaustively in the
 machine-readable manifest (next section), not here. Real group sizes, read from the manifest:
 `cta` 57 · `pricing` 53 · `accordion` 40 · `card` 40 · `hero` 38 · `form` 37 · `audio` 36 ·
 `testimonial` 30 · `tabs` 29 · `button` 26 · `search` 26 · `catposts` 24 · `posts` 22 ·
 `stats` 22 · `video` 22 · `heading` 14 · `quote` 13 · `table` 13 · `icon` 12 · `social` 9 ·
 `divider` 6 — plus smaller layout/shape groups (`columns`, `col`, `flex`, `grid`, `section`,
-`image`, `spacer`, …), 75 groups in total (a token's group is the first segment of its name).
+`image`, `spacer`, `gallery`, `progress`, `code`, …), 79 groups in total (a token's group is the first segment of its name).
 
 ### Editor-internal tokens (`--wjs-r-*`) — never set these in a theme
 
@@ -194,7 +194,7 @@ too. Tokens are the normal way to build a theme, and everything past them is sti
   `styles.chromeHeader` and `animations` (4, 1 and 2 respectively). `styles.chromeFooter` is declared
   by circuito and gaceta but not by vergel. A distinctive chrome is built from those entries now,
   instead of hand-written CSS below the generated block. In practice their `style.css` files run 95–182 lines with 49–109
-  `--wjs-*` declarations; the hand-authored bundled **default** declares 76 tokens in a 576-line
+  `--wjs-*` declarations; the hand-authored bundled **default** declares 77 tokens in a 576-line
   stylesheet.
 
 The complete machine-readable contract is `backend/public/theme-tokens.json` (next section).
@@ -202,8 +202,8 @@ The complete machine-readable contract is `backend/public/theme-tokens.json` (ne
 ## The machine-readable contract (`theme-tokens.json`)
 
 `backend/public/theme-tokens.json` is the generated, complete token contract — the source of truth
-whenever this document and the CSS disagree. Current counts: **781 tokens**, **1790 `var()` uses**,
-**51 element entries**. For every token it records:
+whenever this document and the CSS disagree. Current counts: **791 tokens**, **1853 `var()` uses**,
+**56 element entries**. For every token it records:
 
 - `group` — first segment of the name (`hero`, `cta`, `color`, `radius`, …);
 - `declaredDefault` — the value declared in the `:root` of `wordjs-ui.css`, or `null` when the
@@ -213,8 +213,8 @@ whenever this document and the CSS disagree. Current counts: **781 tokens**, **1
 - `flags` — `alias` (the 22 do-not-override remaps), `editor-internal` (the 22 `--wjs-r-*`),
   `chrome-phantom` (the 4 React-chrome tokens); omitted when empty.
 
-An `elements` registry (51 entries) maps each themable surface to its platform selector and observed
-structured child selectors. 29 of them are block classes seen in `wordjs-ui.css`, recorded under
+An `elements` registry (56 entries) maps each themable surface to its platform selector and observed
+structured child selectors. 34 of them are block classes seen in `wordjs-ui.css`, recorded under
 their historical `.wp-block-*` spelling — see
 [block-class-identity.md](block-class-identity.md). The other 22 are platform surfaces that are not
 blocks: the chrome (`header` → `.wjs-header`, `logo` → `.wjs-header-logo`, `nav` →

@@ -32,7 +32,8 @@
  *   4. No runtime state inside a zip: a plugin's top-level data/ holds live secrets (mail-server's AES
  *      root key data/.mailenc, user attachments). A packer regression here leaks them to every install.
  *   5. Installer-shape compatibility with routes/marketplace.ts: the filename must satisfy the same
- *      SAFE_FILE_RE, and the package must be under the same 10MB cap. Either violation makes the entry
+ *      SAFE_FILE_RE, and the package must be under the same cap
+ *      (core/zip-guard PLUGIN_PACKAGE_MAX_BYTES). Either violation makes the entry
  *      uninstallable no matter how well-formed the catalog looks.
  *   6. Coverage + orphans: every source package appears exactly once in its index, and no unreferenced
  *      file is left in dist to be uploaded as a release asset.

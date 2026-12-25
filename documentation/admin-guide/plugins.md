@@ -19,8 +19,10 @@ plugin runs in the same sandbox, badge or not), a **Block …** badge when it ad
 permissions it will ask for, coloured by risk.
 
 Press **Install** («Instalar»). The confirmation lists **Permissions it will request**, and reminds you that
-installing grants nothing. When it is done: **"Name" installed. Activate it and grant its permissions in
-Installed.** The card then reads **Installed (inactive)**.
+installing grants nothing. The install runs on the server in the background and the button says where it is:
+**Preparing…**, **Downloading…**, **Installing…** («Preparando…», «Descargando…», «Instalando…»); a slow connection
+or a proxy that cuts long requests does not stop it. When it is done: **"Name" installed. Activate it and grant
+its permissions in Installed.** The card then reads **Installed (inactive)**.
 
 When the catalog has a newer version of an installed plugin, its card offers **Update to vX**. Updating keeps
 what you granted; permissions that are new in that version stay off until you grant them.
@@ -51,13 +53,17 @@ usual. The same check applies to a ZIP you upload. If a plugin's screen was buil
 (installed before this check existed), its page says **This plugin needs WordJS ≥ X** with a link to Updates
 instead of staying blank.
 
+A card that reads **Only for WordJS …; this site runs …, which is newer** is the opposite case: that version was
+built for an older WordJS, and updating WordJS will not help. Wait for a version of the plugin made for yours.
+
 The gear button (**Configure marketplace sources**) adds other catalogs (https addresses), and the arrows
 button refreshes the catalog.
 
 ## Uploading a ZIP
 
-**Upload Plugin** takes a `.zip` file. If that plugin is already installed, WordJS asks **Update the plugin?**:
-its data, its tables and the permissions you granted are kept, and any new permission is asked about separately.
+**Upload Plugin** takes a `.zip` file of up to 50 MB. If that plugin is already installed, WordJS asks **Update
+the plugin?**: its data, its tables and the permissions you granted are kept, and any new permission is asked
+about separately.
 
 ## The Installed list
 
@@ -122,6 +128,10 @@ The bin appears only on an inactive plugin. **Delete Plugin** asks for your **Pa
 **Also delete this plugin's data / tables** («Eliminar también los datos / tablas de este plugin») is off by
 default: the plugin's tables, settings and files are kept for a future reinstall. Tick it to delete them too;
 that cannot be undone. While it works the button reads **Deleting…** («Eliminando…»).
+
+If a plugin's files changed on the server since WordJS installed it, WordJS does not start it, and **Site Health**
+says so. Update or reinstall it; if you changed the files yourself, **Accept these files** («Aceptar estos
+archivos») there asks for your password and lets it start. On a network only a network administrator can.
 
 A plugin whose files went missing or are damaged is listed first as **Broken**, with **Reinstall from the
 Marketplace** and **Remove leftovers**.

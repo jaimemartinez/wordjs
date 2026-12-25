@@ -319,6 +319,15 @@ function initCoreMenus() {
         capability: 'list_users'
     });
 
+    // Redirects and missing pages (core/redirects): every site has its own.
+    registerAdminMenu('core', {
+        href: '/admin/redirects',
+        label: 'Redirects',
+        icon: 'fa-signs-post',
+        order: 75,
+        capability: 'manage_options'
+    });
+
     // 8. Settings
     registerAdminMenu('core', {
         href: '/admin/settings',

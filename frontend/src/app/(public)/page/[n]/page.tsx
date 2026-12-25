@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import ThemeTemplate from "@/components/content/ThemeTemplate";
 import BlogRoll, { blogRollHref } from "@/components/public/BlogRoll";
-import { contentNotFound, getLatestPostsPage, getSettings } from "@/lib/server-api";
+import { getLatestPostsPage, getSettings } from "@/lib/server-api";
+import { notFoundOrRedirect } from "@/lib/publicRedirects";
 
 /**
  * `/page/{n}` — page n of the «Latest posts» front page (`/` is page 1).
@@ -34,16 +35,17 @@ export async function generateMetadata({ params }: { params: Promise<RouteParams
 }
 
 export default async function BlogRollPage({ params }: { params: Promise<RouteParams> }) {
-    const page = parsePage((await params).n);
+    const { n } = await params;
+    const page = parsePage(n);
     const settings = await getSettings();
-    if (!page || !settings || settings.homepage_id) contentNotFound();
+    if (!page || !settings || settings.homepage_id) return notFoundOrRedirect(["page", n]);
     if (page === 1) permanentRedirect("/");
-    const roll = await getLatestPostsPage(page!);
-    if (page! > roll.totalPages) contentNotFound();
+    const roll = await getLatestPostsPage(page);
+    if (page > roll.totalPages) return notFoundOrRedirect(["page", n]);
     return (
         <ThemeTemplate kind="home">
             <div className="space-y-4">
-                <BlogRoll posts={roll.posts} page={roll.page} totalPages={roll.totalPages} settings={settings!} />
+                <BlogRoll posts={roll.posts} page={roll.page} totalPages={roll.totalPages} settings={settings} />
             </div>
         </ThemeTemplate>
     );

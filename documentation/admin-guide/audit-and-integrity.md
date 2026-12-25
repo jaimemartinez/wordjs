@@ -15,6 +15,11 @@ The card checks the whole chain when the screen opens; **Check again** («Compro
 - **Chain intact** — every entry matches its fingerprint.
 - **The chain breaks at entry N** — entry N was changed, or the one before it was removed, outside WordJS
   (directly in the database). Compare with the external copy below. Site Health shows the same warning.
+- **…the newest entries are gone** — entries were removed from the end of the log. WordJS keeps a mark of the last
+  entry outside the database, so it notices even after new entries are written. Once you know why, **Accept the
+  loss and go on** («Aceptar la pérdida y seguir») asks for your password and starts from what is left.
+- **The log went back on …: entries N to M were lost** — a backup was restored, so the log went back with the
+  rest of the database. It is a note, not a failure.
 
 ### Keep events for («Conservar registros»)
 
@@ -33,7 +38,8 @@ here, even by an administrator.
 - **HTTPS webhook**: the address, and optionally a **signing secret**: each delivery then carries an
   `X-WordJS-Signature-256` header (HMAC-SHA256 of `timestamp.body`, timestamp in `X-WordJS-Timestamp`).
 - **The receiver is on a private network**: tick it when the receiver has an internal address
-  (10.x, 192.168.x, a name that resolves to one). Unticked, only public addresses are used.
+  (10.x, 192.168.x, a name that resolves to one). Unticked, only public addresses are used. Link-local addresses
+  (169.254.x) are always refused, and on a network of sites only the main site can use a private receiver.
 
 **Send a test** («Enviar una prueba») sends one test event without saving. **Save the copy** asks for your
 password. The copy starts with the entries written from then on. If the receiver is down, entries wait and

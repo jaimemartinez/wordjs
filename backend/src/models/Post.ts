@@ -1908,6 +1908,18 @@ class Post {
             }
         }
 
+        // The old address keeps working: a public entry whose slug or parent changed leaves a redirect behind,
+        // committed with the change itself (core/redirects).
+        if (data.slug !== undefined || data.parent !== undefined) {
+            const moved = await dbAsync.get('SELECT id, post_name, post_type, post_status, post_parent FROM posts WHERE id = ?', [id]);
+            if (moved) {
+                await require('../core/redirects').recordAddressChange({
+                    id: Number(id), post_name: String(post.postName || ''), post_type: post.postType,
+                    post_status: post.postStatus, post_parent: Number(post.postParent) || 0,
+                }, moved);
+            }
+        }
+
         // (Re)arm or cancel the flip event now that the row reflects the target state.
         if (scheduledWhenMs !== null) {
             await scheduledPublish.scheduleFuturePublish(id, scheduledWhenMs);
@@ -1988,7 +2000,8 @@ class Post {
     /**
      * List a post's translations in OTHER languages: the sibling posts sharing its translation_group,
      * each carrying a declared language. PUBLISHED-only by default (the public hreflang set must not
-     * point at drafts); pass { includeUnpublished: true } for an admin/management view.
+     * point at drafts); pass { includeUnpublished: true } for an admin/management view, whose rows also
+     * carry the `title` (a list to manage them has to name them; the public payload stays as it was).
      *
      * `group` is an optimization for callers (toJSON) that already hold the group — pass it to skip the
      * lookup. Omit it (public API) and the group is resolved from the id. A post with no group → [].
@@ -1997,7 +2010,7 @@ class Post {
         id: any,
         group?: string | null,
         opts: { includeUnpublished?: boolean } = {}
-    ): Promise<Array<{ id: number; language: string; slug: string; type: string; status: string }>> {
+    ): Promise<Array<{ id: number; language: string; slug: string; type: string; status: string; title?: string }>> {
         let translationGroup: string | null | undefined = group;
         if (translationGroup === undefined) {
             const row = await dbAsync.get('SELECT translation_group FROM posts WHERE id = ?', [id]);
@@ -2007,7 +2020,7 @@ class Post {
 
         const statusClause = opts.includeUnpublished === true ? '' : " AND post_status = 'publish'";
         const rows = await dbAsync.all(
-            `SELECT id, post_name, post_type, post_language, post_status FROM posts
+            `SELECT id, post_title, post_name, post_type, post_language, post_status FROM posts
              WHERE translation_group = ? AND id != ? AND post_language IS NOT NULL${statusClause}
              ORDER BY post_language`,
             [translationGroup, id]
@@ -2017,7 +2030,8 @@ class Post {
             language: r.post_language,
             slug: r.post_name,
             type: r.post_type,
-            status: r.post_status
+            status: r.post_status,
+            ...(opts.includeUnpublished === true ? { title: r.post_title || '' } : {})
         }));
     }
 
@@ -2139,6 +2153,7 @@ class Post {
 
                 // Delete post
                 const res = await q.run('DELETE FROM posts WHERE id = ?', [id]);
+                await require('../core/redirects').forgetEntry(Number(id));
 
                 // Recount AFTER the rows are gone, inside the same transaction, so no reader ever
                 // sees the post deleted while its terms still claim it.

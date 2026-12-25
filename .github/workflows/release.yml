@@ -361,29 +361,15 @@ jobs:
       # Who published it: the checksum file is signed with the project's Ed25519 release key, and
       # create-wordjs verifies `<bundle>.sha256.sig` against the public keys embedded in the npm package
       # (RELEASE_SIGNING_KEYS in packages/create-wordjs/index.js). The private key lives only in the
-      # RELEASE_SIGNING_KEY secret (PEM). Without the secret the release is published unsigned and the
-      # run says so; once the CLI requires signatures (SIGNATURE_REQUIRED_SINCE) such a release would not
-      # install, so the secret must be in place before that version is set.
+      # RELEASE_SIGNING_KEY secret (PEM). In the project's repository a missing key, or one the CLI does
+      # not embed, stops the run here, before anything is published: every site would refuse that
+      # release. A fork without the key still builds and publishes its own bundle, unsigned, with a warning.
       - name: Sign the checksum (tag pushes only)
         if: startsWith(github.ref, 'refs/tags/')
-        working-directory: release
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "${RELEASE_SIGNING_KEY}" ]; then
-            echo "::warning::RELEASE_SIGNING_KEY is not set: this release is published without a checksum signature."
-            exit 0
-          fi
-          node -e '
-            const crypto = require("crypto"); const fs = require("fs");
-            const file = process.argv[1];
-            const key = crypto.createPrivateKey(process.env.RELEASE_SIGNING_KEY);
-            const sig = crypto.sign(null, fs.readFileSync(file), key);
-            if (!crypto.verify(null, fs.readFileSync(file), crypto.createPublicKey(key), sig)) throw new Error("signature does not verify");
-            fs.writeFileSync(file + ".sig", sig.toString("base64") + "\n");
-          ' "wordjs-${GITHUB_REF_NAME}.zip.sha256"
-          cat "wordjs-${GITHUB_REF_NAME}.zip.sha256.sig"
+          SIGN_REQUIRED: ${{ github.repository == 'jaimemartinez/wordjs' && '--required' || '' }}
+        run: node backend/scripts/sign-release-checksum.js $SIGN_REQUIRED "release/wordjs-${GITHUB_REF_NAME}.zip.sha256"
 
       # Software Bill of Materials (CycloneDX) for the whole workspace — the supply-chain transparency
       # signal enterprise self-hosters check for. Generated on every run (so a workflow_dispatch validates

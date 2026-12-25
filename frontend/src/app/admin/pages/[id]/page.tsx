@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useParams } from "next/navigation";
 import EditorBootFallback, { EditorSkeleton } from "@/components/verso/editor/EditorBootFallback";
@@ -33,13 +33,15 @@ import { useI18n } from "@/contexts/I18nContext";
 import { trStr } from "@/lib/editorI18n";
 import { useAuth } from "@/contexts/AuthContext";
 import { withAiSuggestions } from "@/components/verso/fields/AiSuggestField";
+import { TranslationsRecordProvider, withTranslationsField, type RecordChange } from "@/components/verso/fields/TranslationsField";
+import { advanceBaseModified } from "@/lib/translations";
 
 /**
  * Campos ROOT del inspector de PÁGINAS: los del registro más imagen destacada y extracto. No depende
  * de nada del componente, así que se calcula UNA vez — el panel de propiedades recibe siempre la
  * misma referencia.
  */
-const PAGE_ROOT_FIELDS = withAiSuggestions(withRecordRootFields(rootFieldsPage, { seo: true }));
+const PAGE_ROOT_FIELDS = withTranslationsField(withAiSuggestions(withRecordRootFields(rootFieldsPage, { seo: true })), "page");
 
 export default function PageEditorPage() {
     const { t, language } = useI18n();
@@ -236,6 +238,14 @@ export default function PageEditorPage() {
     // Once a NEW page is first saved, remember its id — before this, every save created ANOTHER
     // page (params.id stays "new"). Also lets autosave create the draft once and then update it.
     const createdIdRef = useRef<number | null>(null);
+    // The same id as state: the «Language and translations» control works on a saved entry only, so it has to
+    // redraw when the first save gives this one an id.
+    const [createdId, setCreatedId] = useState<number | null>(null);
+    // The control writes the entry's language on its own, which moves `modified`: keep the save's conflict
+    // check pointing at the version this editor has.
+    const handleRecordChange = useCallback((change: RecordChange) => {
+        baseModifiedRef.current = advanceBaseModified(baseModifiedRef.current, change);
+    }, []);
     // Holds a legacy page's original HTML body while its Puck canvas is still empty (see loadPage).
     // Cleared once the user builds real blocks, after which the normal block→HTML path takes over.
     const legacyHtmlRef = useRef<string | null>(null);
@@ -353,6 +363,7 @@ export default function PageEditorPage() {
                 saved = await postsApi.create(finalPageData as any);
                 if (saved?.id) {
                     createdIdRef.current = saved.id;
+                    setCreatedId(saved.id);
                     // Keep the URL honest without remounting the editor mid-session.
                     window.history.replaceState(null, "", `/admin/pages/${saved.id}`);
                 }
@@ -405,6 +416,7 @@ export default function PageEditorPage() {
 
     return (
         <div className="h-full w-full overflow-hidden flex flex-col">
+            <TranslationsRecordProvider recordId={pageId ?? createdId} onRecordChange={handleRecordChange}>
                 {/* MOTOR VERSO — el único. Carga/seeding ya hechos arriba (loadPage/seedLegacyVersoData),
                    handleSubmit lee el doc vivo vía versoHandleRef, root fields de PAGE (asimetría del
                    CMS), y el onChange serializa el fallback HTML COMPLETO compartido
@@ -463,6 +475,7 @@ export default function PageEditorPage() {
                         }
                     }}
                 />
+            </TranslationsRecordProvider>
         </div>
     );
 }

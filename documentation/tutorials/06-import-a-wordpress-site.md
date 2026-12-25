@@ -44,7 +44,8 @@ reads the file and shows what it found before changing anything. For the sample:
 
 Posts whose WordPress author is not found are assigned to the administrator running the import.
 
-Click **Start import**.
+Click **Start import**. The import runs on the server and the page shows its progress (**Importing: … of …
+items**); you can leave the page and it carries on. A site runs one import at a time.
 
 ## 4. Read the summary
 

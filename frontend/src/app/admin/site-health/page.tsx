@@ -6,7 +6,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { useMfaStepUp, MfaStepUpFields } from "@/components/MfaStepUp";
 import { useI18n } from "@/contexts/I18nContext";
 import { plural, registerTranslations } from "@/lib/i18n";
-import { PageHeader, Button, Card } from "@/components/ui";
+import { PageHeader, Button, ButtonLink, Card } from "@/components/ui";
 
 /**
  * Admin → Site Health: the installation's diagnostics (backend core/site-health, GET /health/site) — the
@@ -36,6 +36,8 @@ registerTranslations({
         "siteHealth.check.error": "Esta comprobación no se ha podido ejecutar aquí ({error}).",
         "siteHealth.check.versions.node.title": "WordJS y Node.js",
         "siteHealth.check.versions.node.ok": "WordJS {version} sobre Node.js {node}.",
+        "siteHealth.check.versions.node.insecure": "Node.js {node} tiene problemas de seguridad que Node.js {fixed} corrige. Pide a tu proveedor de hosting que instale Node.js {fixed} o posterior.",
+        "siteHealth.check.versions.node.ended": "Node.js {node} ya no recibe correcciones de seguridad. Pide a tu proveedor de hosting que instale Node.js 24 LTS.",
         "siteHealth.check.versions.node.old": "Node.js {node} es anterior a la {min}, que es la que necesita WordJS. Pide a tu proveedor de hosting que instale Node.js {min} o 24 LTS.",
         "siteHealth.check.versions.update.title": "Actualizaciones",
         "siteHealth.check.versions.update.offline": "No se ha podido comprobar desde aquí si hay un WordJS más reciente (no hay conexión con GitHub).",
@@ -156,6 +158,8 @@ registerTranslations({
         "siteHealth.check.error": "This check could not run here ({error}).",
         "siteHealth.check.versions.node.title": "WordJS and Node.js",
         "siteHealth.check.versions.node.ok": "WordJS {version} on Node.js {node}.",
+        "siteHealth.check.versions.node.insecure": "Node.js {node} has security problems that Node.js {fixed} fixes. Ask your host to install Node.js {fixed} or later.",
+        "siteHealth.check.versions.node.ended": "Node.js {node} no longer gets security fixes. Ask your host to install Node.js 24 LTS.",
         "siteHealth.check.versions.node.old": "Node.js {node} is older than {min}, which WordJS needs. Ask your host to install Node.js {min} or 24 LTS.",
         "siteHealth.check.versions.update.title": "Updates",
         "siteHealth.check.versions.update.offline": "Could not check for a newer WordJS from here (no connection to GitHub).",
@@ -276,6 +280,8 @@ registerTranslations({
         "siteHealth.check.error": "Esta verificação não pôde ser executada aqui ({error}).",
         "siteHealth.check.versions.node.title": "WordJS e Node.js",
         "siteHealth.check.versions.node.ok": "WordJS {version} no Node.js {node}.",
+        "siteHealth.check.versions.node.insecure": "O Node.js {node} tem problemas de segurança que o Node.js {fixed} corrige. Peça à sua hospedagem para instalar o Node.js {fixed} ou posterior.",
+        "siteHealth.check.versions.node.ended": "O Node.js {node} não recebe mais correções de segurança. Peça à sua hospedagem para instalar o Node.js 24 LTS.",
         "siteHealth.check.versions.node.old": "O Node.js {node} é anterior ao {min}, que o WordJS exige. Peça à sua hospedagem para instalar o Node.js {min} ou 24 LTS.",
         "siteHealth.check.versions.update.title": "Atualizações",
         "siteHealth.check.versions.update.offline": "Não foi possível verificar daqui se há um WordJS mais recente (sem conexão com o GitHub).",
@@ -446,7 +452,10 @@ export default function SiteHealthPage() {
     return (
         <div className="p-4 sm:p-8 md:p-12 h-full overflow-auto bg-gray-50/50 min-h-full">
             <PageHeader title={t("siteHealth.title")} subtitle={t("siteHealth.subtitle")} icon="fa-heart-pulse"
-                actions={<Button onClick={run} loading={running} icon="fa-rotate">{t("siteHealth.rerun")}</Button>} />
+                actions={<div className="flex flex-wrap gap-2">
+                    <ButtonLink href="/admin/site-health/links" icon="fa-link-slash">{t("nav.brokenLinks")}</ButtonLink>
+                    <Button onClick={run} loading={running} icon="fa-rotate">{t("siteHealth.rerun")}</Button>
+                </div>} />
             <div className="max-w-4xl space-y-6">
                 {error && <div role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
                 {/* The checks take a few seconds (DNS, the update server, the database): the screen said nothing

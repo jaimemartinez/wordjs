@@ -6,7 +6,90 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 
 ## [Unreleased]
 
+### Added
+- **Redirects: an old address keeps working.** Changing the slug or the parent of a published page or post leaves a
+  redirect to its new address, and to those of the pages below it, saved together with the change. Changing it back
+  removes the redirect. A new **Redirects** screen adds, edits, imports and exports (CSV) redirects, permanent or
+  temporary, for one address or everything below it. An existing page always wins over a redirect; loops, addresses of
+  the panel, the API, sign-in, plugins and files, and targets that are not a path of the site or an http(s) address are
+  refused. Migration `0027_create_redirects`; API `/api/v1/redirects`.
+- **Missing pages: the addresses visitors asked for that do not exist**, with a button that turns one into a redirect.
+  Only the path and a count are kept, never the query string or anything about the visitor, in a list of at most 1000.
+- **conference-manager 2.36.78: search and filter the lodging.** «Hospedaje» finds a hotel by name, a room by number
+  and an attendee by name, and filters by location. «Acomodación» finds attendees already placed, and picking a
+  location hides the hotels without its rooms, with «Solo con personas de esta localidad». «Revisión del hospedaje por
+  localidad» can be searched, filtered by status and minimised.
+- **conference-manager 2.36.78: lodging in Excel.**
+  - The administration builds an «Excel de hospedaje» in «Asignación» and «Hoteles y habitaciones» (Reportes
+    permission): by location or by hotel and room, with the columns chosen and ordered, filtered by location or hotel.
+    The choice is remembered per conference on the device.
+  - A location's coordinator downloads their lodging as an Excel file with each hotel's address, changes only the
+    «Habitación» cells, and uploads it. The portal shows the changes and applies all of them or none, with the same
+    checks as moving one person by hand. Only while the lodging is a draft.
+  - The custom Excel of «Inscripciones» offers «Día de inscripción» and «Hora de inscripción», selected by default.
+- **conference-manager 2.36.78: back to the suggested arrangement at the closing.** In «Localidades», «Guardar
+  acomodación sugerida» keeps where everyone sleeps now. With its switch on (off by default), a location whose window
+  closes with its lodging still a draft gets its people back in their suggested rooms, once. A location that sent its
+  lodging keeps its own, and nobody fixed by the administration moves.
+- **conference-manager 2.36.78: «Menores sin familia enlazada».** A list in «Asignación» and in the coordinator's
+  portal with the children a «Requiere acompañante» rule covers who are linked to no adult of their family, so their
+  «Grupo familiar» can be completed.
+- **Languages and translations in the panel.** The post and page editors have a «Language and translations» control:
+  set an entry's language, create a translation as a linked draft with the same blocks, link one that already exists,
+  or unlink. The post and page lists label entries that have translations or are not in the site's language, and the
+  public page of such an entry carries its own `lang` and `dir`. Entries with no language, and sites in one language,
+  keep the same pages and addresses. `GET /posts/:id/translations` also answers `canEdit` and each translation's `title`.
+- **Traffic report in the panel** (Dashboard → Open the traffic report): page views and daily visitors of the last 7,
+  30 or 90 days with the change from the period before, a chart by day that is also a table, the most viewed pages,
+  the campaigns (`utm_source`, `utm_campaign`), and a CSV download. Administrators only, each site of a network its
+  own, days in the site's time zone. It reads what WordJS already counted: no cookie, no outside service, nothing new
+  stored about a visitor. API: `GET /analytics/report`.
+- **Broken links: a check of the links and images in published pages (Admin → Broken links).** It lists the
+  addresses that do not work and those that could not be verified, with the pages that hold them; an address can be
+  ignored. Addresses of the site are checked without requests; those of other sites get at most one request per
+  second each, can be left out, and never include private network addresses. Checks run in the background, on demand
+  or weekly (off by default), and a notice appears when new broken links do. API: `/api/v1/seo/links`.
+
 ### Changed
+- A browser asks again for a page's permanent redirect instead of keeping it for good, so an address that comes back
+  into use is reachable at once.
+- **conference-manager 2.36.78: families stay together, and children go with their family or their location.**
+  «Grupo familiar» texts that differ only in accents, case, spacing or a lead-in («familia», «grupo familiar de»…), or
+  that name another person's full name, are one family within a location. A «Requiere acompañante» child goes with an
+  adult of their family, else of their location, else with any adult as before.
+- **conference-manager 2.36.78: «Sugerir reparto» fills the beds left empty.** When someone would be left without a bed,
+  a last step improves the plan with small moves. It follows the plan's order (beds, the locations' order, «Hotel
+  preferido», fewest hotels, families) and no room breaks more hard rules than before. The locations' order shows
+  whenever someone would wait, also with enough beds.
+- **conference-manager 2.36.78: whom each room is for.** The portal and its Excel say «Solo hombres» / «Solo mujeres»
+  for a room with a set sex, else who sleeps there now, counting every location. «Validar hospedajes» shows which
+  rooms are shared, their sex, anyone placed in a room that is not for their sex, and where the location's free
+  beds are.
+- **conference-manager 2.36.78: a room's buttons in the tile's footer.** Edit, «Repartir camas» and delete sit side by
+  side under the beds bar, always shown, and never cover the room's number or names.
+- **How long form submissions and webhook deliveries are kept is set from the panel** (Admin → Forms and Admin →
+  Webhooks). The defaults stay (2 years and 30 days). Keeping less asks first, and the audit log records the old and
+  the new value.
+- **The Plugins screen works better with a keyboard and a screen reader.** Its dialogs take the focus, keep Tab inside,
+  close with Escape and give the focus back; each card and its icon buttons name their plugin; a permission's risk is
+  read out, not only coloured.
+- `npx create-wordjs` opens the setup page in your browser when the server is ready (at a terminal on a desktop; not
+  over SSH, in CI or with `--no-start`).
+- `npx create-wordjs` with no directory asks for one at a terminal (Enter for `my-wordjs-site`). In a script, in CI and
+  with `--no-start` it is still an error.
+- **Site Health warns when Node.js itself needs a security update** (or its line no longer gets any), and names the
+  release to install.
+- **Mail Server 3.4.0: mail that cannot be delivered yet is tried for about four days** (it gave up after 30 minutes):
+  quickly at first, then every 6 hours. The sender is told once, after about 4 hours, that a message is delayed.
+  A full mailbox on the same server is treated the same way whoever writes: a message sent from this server waits in
+  the queue and arrives when there is room, instead of failing at once.
+- A plugin webhook route (`{ webhook: true }`) with a parameter or a wildcard in its path is never recognised as a
+  webhook, so its sender gets 403. The log now says so when the route is registered, and what to do: use a fixed path
+  and take the id from the body or the query string.
+- **Page views store less.** The page-view beacon sends the path and the `utm_source`, `utm_medium` and `utm_campaign`
+  tags, not the rest of the query string, and no longer reports the admin, previews or the installer. Programs whose
+  user agent names itself as a robot are not counted. The dashboard's traffic can therefore read lower than before.
+- The dashboard's activity chart shows its days in the panel's language and has a text description.
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows
   the default time that applies, marked «Por defecto», and a chosen time can go back to it. Stored times do not change.
@@ -39,7 +122,59 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   server panel and the motion settings come from `@/components/ui`, with labels and help tied to each field and
   the kit's pending state on busy actions; the avatar chooser is the kit's file button.
 
+### Security
+- **`create-wordjs` installs a release from v2.11.30 on only with a valid signature, whatever the flags.**
+  `--allow-unverified` applies only to older releases that publish no checksum; it has no effect on a release that
+  must be signed. `--zip`, with or without `--sha256`, works as before.
+- **The release run stops before publishing when the release cannot be signed.** The signing key must be present and
+  be one `create-wordjs` embeds. A fork without the key still builds its own bundle, unsigned, with a warning.
+- **The live hook inspector re-checks its viewer while it is open.** Signing out, or losing the administrator role,
+  ends the stream at once on every node, and the screen shows it as disconnected.
+- **On an https site, signing in from a page loaded over plain http is refused at the main address too.** The login
+  screen says so before a password is typed and points to the https address. Sites behind a proxy that ends TLS are not
+  affected: the rule looks at the address of the page, not at the connection.
+- **Moving the site to another database, and deleting an old database file, ask for your password** and, with two-factor
+  on, a current code, like restoring a backup. The Database migration screen asks for them.
+- A plugin webhook's exemption from the CSRF check applies only when the webhook's own handler serves the request. An
+  ordinary route of the plugin whose pattern also matches that path keeps the check.
+- The profile picture upload limits the text fields sent with the image, in number and size, like the other uploads.
+- Multisite: the frontend's internal per-site paths (`/wjs-site/…`) answer 404 on every site's address, as they already
+  did on the main one.
+- Backend dependencies: `glob` 14.0.9 and `minimatch` 11.0.21, used to read the API documentation comments and by the
+  test and lint tools.
+
 ### Fixed
+- **conference-manager 2.36.78: one «Sugerir reparto» at a time, within the time a request may take.** On a large
+  conference with about as many beds as people the plan could take longer than that, and the plugin was restarted. The
+  attempts now share a work budget, a repeated request waits for the plan being made, and a different one is told that
+  a plan is being made. «Dividir familias» is still always offered when it can be.
+- **conference-manager 2.36.78: a bed freed by hand is free for anyone,** also in a room the plan gave whole to a
+  location. The location keeps the beds of those who stay; rooms reserved by hand do not change.
+- **conference-manager 2.36.78: a coordinator cannot put someone of the other sex in a room shared with another
+  location,** by hand or by the Excel upload. When the room has its sex set, that decides, whoever sleeps there now.
+- **conference-manager 2.36.78: an infant without a bed is shown apart in the coordinator's portal** («Bebé · sin
+  cama») and no count takes a bed for them.
+- The permission texts say what a plugin can really do: the database permissions cover only its own tables, not the
+  site's content, users or settings, and the email permission lets it send mail, not manage the mail settings.
+- The plugin build also refuses a plugin that uses the map component or the QR module (`components/map/MapView`,
+  `lib/qr`) without declaring WordJS 2.11.23 or later, the release that first has them.
+- `npm run pack:plugin` names the real upload limit (50 MB) when a package is too large; it said 10 MB.
+- `npm run pack:plugin` packs a plugin that declares the raw capabilities it uses (file access, network). It checked
+  them against permissions already granted, which a plugin not installed yet never has; it now checks the
+  declaration, as the upload does.
+- Windows: the plugin AppContainer is ready on a busy first start. When the call that creates its profile runs out
+  of time (Windows compiling and scanning it for the first time) it is asked once more, and a failure is no longer
+  remembered until the next restart.
+- Changing the TLS switch or the certificate no longer leaves requests without an answer. The gateway takes its
+  workers off the connection list before it replaces them, starts the replacements at once and gives the old ones
+  5 seconds to finish the requests in progress; before, they were cut, and a connection given to a worker that was
+  already ending waited until its own timeout.
+- **The dashboard's 30-day activity chart shows 30 days.** It grouped visits by weekday name, so it had seven bars
+  and each one added four or five different days together; the weekly chart added part of the same weekday of last
+  week to today. Both now have one point per calendar day of the site's time zone, days without visits included, and
+  the counting runs in the database instead of loading every row. `GET /analytics/stats` entries also carry `date`.
+- Visit data is removed at the configured age on a PostgreSQL server whose time zone is not UTC. The cutoff was off
+  by the zone's hours.
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.
