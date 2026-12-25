@@ -7,6 +7,8 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 ## [Unreleased]
 
 ### Changed
+- **Site Health warns when Node.js itself needs a security update** (or its line no longer gets any), and names the
+  release to install.
 - **Mail Server 3.4.0: mail that cannot be delivered yet is tried for about four days** (it gave up after 30 minutes):
   quickly at first, then every 6 hours. The sender is told once, after about 4 hours, that a message is delayed.
   A full mailbox on the same server is treated the same way whoever writes: a message sent from this server waits in
