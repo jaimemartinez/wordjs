@@ -453,10 +453,11 @@ The frontend includes a native tracking component that logs page views to the ba
 
 *   **Behavior:**
     *   Listens to route changes via `usePathname()` and `useSearchParams()`.
-    *   Sends a `POST` request to `/api/v1/analytics/track` with the current URL and resource.
+    *   Sends a `POST` request to `/api/v1/analytics/track` with the path and its campaign tags (`utm_source`, `utm_medium`, `utm_campaign`). The rest of the query string is never sent (`src/lib/pageView.ts`).
+    *   Reports nothing for `/admin`, `/preview`, `/install` and `/migration`.
     *   Debounces duplicate calls (e.g., from React Strict Mode).
 *   **Integration:**
-    *   Mounted in `src/app/_root/RootDocument.tsx`, which every root layout renders, so it runs on every page load (Frontend and Admin).
+    *   Mounted in `src/app/_root/RootDocument.tsx`, which every root layout renders, so it runs on every page load and leaves the admin out itself.
 
 ---
 

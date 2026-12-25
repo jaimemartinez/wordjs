@@ -435,11 +435,11 @@ High-volume event logging table for the internal analytics engine. Its schema li
 | :----------- | :---------- | :--------------------------------------------------- |
 | `id`         | UUID PK     | Unique Event ID                                      |
 | `type`       | VARCHAR     | `page_view`, `api_call`, `engagement`                |
-| `resource`   | VARCHAR     | The URL or resource accessed                         |
+| `resource`   | VARCHAR     | The path viewed, with its `utm_source` / `utm_medium` / `utm_campaign` tags if any (max. 255) |
 | `visitor_ip` | VARCHAR     | Privacy-preserving: daily-salted SHA-256 hash of the IP (or `0.0.0.0`), never the raw IP |
-| `user_id`    | VARCHAR     | User uuid (if logged in) or NULL                     |
+| `user_id`    | VARCHAR     | NULL for the public beacon, which never records the account |
 | `metadata`   | TEXT (JSON) | Extra payload                                        |
-| `created_at` | DATETIME    | Timestamp                                            |
+| `created_at` | DATETIME    | Timestamp, on the database's clock. Rows are deleted after `analytics_retention_days` (90) |
 
 > Other core tables created by `initializeSchema` but not detailed above include `comment_meta`, `links`, and `notifications`. Created outside it: `schema_migrations` (one row per applied migration id, `core/schema-migrations.ts`), `wordjs_locks` (the distributed-lock leases, created on first use by `core/dist-lock.ts`), the migration-created platform tables listed under §2.9 (`api_tokens`, `webhooks`, `webhook_deliveries`, `form_submissions`, `audit_log`, `collab_*`, `content_outbox`, `agent_connections`), and on SQLite the `posts_fts` full-text index (§2.10).
 

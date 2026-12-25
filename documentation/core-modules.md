@@ -228,12 +228,14 @@ A native, privacy-focused analytics engine built directly into WordJS to track t
 
 ### Key Features
 1.  **Event Tracking:** Logs `page_view`, `api_call`, and custom `engagement` events.
-2.  **Aggregation:** `getStats(period)` aggregates raw logs into daily metrics for the Dashboard chart. The period cutoff is computed in JS as an **ISO timestamp and bound as a parameter** (`created_at > ?`) — driver-agnostic, rather than SQLite-only `datetime('now', ...)` — and grouping is done in JS so the shape matches the chart regardless of database.
-3.  **Frontend Integration:** A `<AnalyticsTracker />` component pings the server on route changes, handling Strict Mode debouncing and client-side navigation.
+2.  **Aggregation:** `getStats(period)` returns one entry per calendar day of the site (7 or 30, in its time zone) for the Dashboard chart. `core/analytics-days.ts` turns each day into the two `created_at` values that bound it, in the database's own clock, and the counting runs in SQL over the date index: no row is loaded, and the same statement works on SQLite, PostgreSQL and MySQL.
+3.  **Traffic report:** `getReport({ from, to })` (`core/analytics-report.ts`) builds the period's totals, the previous period, a series by day, the most viewed pages and the campaigns. Every statement covers at most a week of the date index and the event loop runs between them, because SQLite answers on the main thread; the lists stop at the most recent 200,000 views; each report is kept for a minute per site.
+4.  **Frontend Integration:** A `<AnalyticsTracker />` component pings the server on route changes of the public site, handling Strict Mode debouncing and client-side navigation.
 
 ### API Endpoints
 *   `POST /api/v1/analytics/track`: Public endpoint for reporting events (Beacon/Pixel).
 *   `GET /api/v1/analytics/stats`: Protected admin endpoint for retrieving aggregated chart data.
+*   `GET /api/v1/analytics/report`: Protected admin endpoint for the traffic report (`/admin/analytics`).
 
 ---
 

@@ -34,6 +34,13 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   public page of such an entry carries its own `lang` and `dir`. Entries with no language, and sites in one language,
   keep the same pages and addresses. `GET /posts/:id/translations` also answers `canEdit` and each translation's `title`.
 
+### Added
+- **Traffic report in the panel** (Dashboard → Open the traffic report): page views and daily visitors of the last 7,
+  30 or 90 days with the change from the period before, a chart by day that is also a table, the most viewed pages,
+  the campaigns (`utm_source`, `utm_campaign`), and a CSV download. Administrators only, each site of a network its
+  own, days in the site's time zone. It reads what WordJS already counted: no cookie, no outside service, nothing new
+  stored about a visitor. API: `GET /analytics/report`.
+
 ### Changed
 - **conference-manager 2.36.78: families stay together, and children go with their family or their location.**
   «Grupo familiar» texts that differ only in accents, case, spacing or a lead-in («familia», «grupo familiar de»…), or
@@ -68,6 +75,10 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
 - A plugin webhook route (`{ webhook: true }`) with a parameter or a wildcard in its path is never recognised as a
   webhook, so its sender gets 403. The log now says so when the route is registered, and what to do: use a fixed path
   and take the id from the body or the query string.
+- **Page views store less.** The page-view beacon sends the path and the `utm_source`, `utm_medium` and `utm_campaign`
+  tags, not the rest of the query string, and no longer reports the admin, previews or the installer. Programs whose
+  user agent names itself as a robot are not counted. The dashboard's traffic can therefore read lower than before.
+- The dashboard's activity chart shows its days in the panel's language and has a text description.
 - **conference-manager 2.36.56: a meal's hours are chosen from lists.** «Desde» and «Hasta» in «Editar servicio»
   are hours and minutes lists, the same in every browser, instead of the browser's time field. A side left alone shows
   the default time that applies, marked «Por defecto», and a chosen time can go back to it. Stored times do not change.
@@ -126,6 +137,12 @@ on the [Releases](https://github.com/jaimemartinez/wordjs/releases) page.
   workers off the connection list before it replaces them, starts the replacements at once and gives the old ones
   5 seconds to finish the requests in progress; before, they were cut, and a connection given to a worker that was
   already ending waited until its own timeout.
+- **The dashboard's 30-day activity chart shows 30 days.** It grouped visits by weekday name, so it had seven bars
+  and each one added four or five different days together; the weekly chart added part of the same weekday of last
+  week to today. Both now have one point per calendar day of the site's time zone, days without visits included, and
+  the counting runs in the database instead of loading every row. `GET /analytics/stats` entries also carry `date`.
+- Visit data is removed at the configured age on a PostgreSQL server whose time zone is not UTC. The cutoff was off
+  by the zone's hours.
 - The time picker's open list shows the chosen hour or minute on one line; its two digits were split over two.
 - `create-wordjs upgrade` works on every machine of a separate-mode cluster. It refused the gateway and frontend
   nodes, which have no `backend/wordjs-config.json`, although the documentation says to upgrade the gateway with it.

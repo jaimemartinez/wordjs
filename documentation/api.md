@@ -476,12 +476,36 @@ Base path: `/api/v1/marketplace` (`backend/src/routes/marketplace.ts`). Plugins 
 | Method | Endpoint           | Auth  | Description                        |
 | :----- | :----------------- | :---- | :--------------------------------- |
 | `POST` | `/analytics/track` | No    | Log a page view or event. Own per-IP limiter (**60/min**), hard input bounds, and a retention prune — see below |
-| `GET`  | `/analytics/stats` | Admin | Get aggregated stats for dashboard (`?period=weekly` \| `monthly`, default `weekly`) |
+| `GET`  | `/analytics/stats` | Admin | Get aggregated stats for dashboard (`?period=weekly` \| `monthly`, default `weekly`): one `{ name, date, traffic, engagement }` per calendar day of the site, zeros included |
+| `GET`  | `/analytics/report` | Admin | Traffic report of a period (`?from=YYYY-MM-DD&to=YYYY-MM-DD`, both optional and inclusive; default the last 30 days). See below |
 
 > **`POST /analytics/track` writes a permanent row for an anonymous caller**, so it carries the same three-part posture as every other public write surface, not just the generic ceilings:
 > *   **Its own per-IP bucket** (60/min, mounted on the exact route in `backend/src/index.ts`). Previously its only limits were `express.json`'s 10 MB body cap and the global `apiLimiter` (1000/15 min), which bound *traffic*, not stored bytes — roughly 40 GB/hour of undeletable rows from a single IP, and in monolith mode a full disk takes down backend, frontend and database together.
 > *   **Hard input bounds checked before any DB work** (`backend/src/routes/analytics.ts`): the event type is an **allowlist** rather than a length check; `metadata` must be a flat object of ≤ 20 string/number/boolean values, key ≤ 60 chars, value ≤ 200 chars, ≤ 2 KB serialized. Violations answer a real `400 rest_invalid_param`. `resource` is the exception: a non-string is refused, but an over-long one is **truncated** to 255 chars rather than rejected — it does not choose the row's meaning and it is not the volume lever, while one ordinary campaign URL (UTM parameters plus an `fbclid`/`gclid`) sails past 255, and the beacon ignores the response, so refusing it silently deleted exactly the paid traffic.
-> *   **Retention** (`backend/src/core/analytics-retention.ts`): a daily cron prunes rows older than the `analytics_retention_days` option (**default 90**; `0` disables pruning). The delete is driven by `created_at`, which `idx_analytics_date` already indexes, and runs in 5000-row batches so a long-neglected table drains across several passes instead of one write transaction that blocks every writer. A run stops at whichever cap it reaches first: **691,200 rows** — derived from the write side (the analytics limiter's 60 events/min/IP × 24 h × 8 concurrent abusive sources) so the prune can outrun the ingest — or **60 seconds** of wall clock. Stopping at a cap with rows still outside the window is recorded as `behind` in the module's `retentionState()` and warned about in the cron log, rather than passing for a healthy run.
+> *   **Retention** (`backend/src/core/analytics-retention.ts`): a daily cron prunes rows older than the `analytics_retention_days` option (**default 90**; `0` disables pruning). The delete is driven by `created_at`, which `idx_analytics_date` already indexes, and runs in 5000-row batches so a long-neglected table drains across several passes instead of one write transaction that blocks every writer. A run stops at whichever cap it reaches first: **691,200 rows** — derived from the write side (the analytics limiter's 60 events/min/IP × 24 h × 8 concurrent abusive sources) so the prune can outrun the ingest — or **60 seconds** of wall clock. Stopping at a cap with rows still outside the window is recorded as `behind` in the module's `retentionState()` and warned about in the cron log, rather than passing for a healthy run. The option has no screen in the panel, and the settings API does not accept it.
+> *   **Robots**: an event whose `User-Agent` names itself as a robot (a crawler, a link preview, a monitor) is answered `200` and not stored. The user agent itself is never stored.
+> *   **What a row holds**: the type, the resource, the metadata sent, the time, and a keyed hash of the IP and the UTC date, which changes every day. No IP, user agent, referrer or account. WordJS's own beacon sends the path plus `utm_source`, `utm_medium` and `utm_campaign`, and nothing else of the query string; it does not report the admin, previews or the installer.
+
+**`GET /analytics/report`** answers:
+
+```json
+{
+  "from": "2026-12-17", "to": "2026-12-23", "days": 7,
+  "timeZone": "America/Bogota", "retentionDays": 90,
+  "totals": { "views": 512, "visitors": 198 },
+  "previous": { "from": "2026-12-10", "to": "2026-12-16", "views": 430, "visitors": 170 },
+  "series": [{ "date": "2026-12-17", "views": 70, "visitors": 31 }],
+  "pages": [{ "path": "/blog", "views": 120, "visitors": 64 }],
+  "campaigns": [{ "source": "newsletter", "campaign": "christmas", "views": 44 }],
+  "listsFrom": "2026-12-17"
+}
+```
+
+*   Dates are days of the site (its time zone). `to` is cut to today and `from` to the oldest day that is kept; `from` and `to` in the answer are the period actually covered. A value that is not a date, `from` after `to`, a period over 366 days, one older than what is kept, or a repeated parameter answers `400 rest_invalid_param`.
+*   `visitors` is a sum of daily visitors: the hash changes every day, so one person on two days counts twice.
+*   `previous` is the period of the same length just before; while `to` is today it stops at the same time of day. It is `null` when part of it is no longer kept.
+*   `pages` and `campaigns` hold up to 20 entries each, for the days from `listsFrom`: past 200,000 views they cover only the most recent whole days. `totals` and `series` always cover the whole period.
+*   Each answer is kept for a minute, per site.
 
 
 ### 6.5 Certificate Management (SSL) 🔒

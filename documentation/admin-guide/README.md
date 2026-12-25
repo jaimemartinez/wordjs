@@ -56,6 +56,7 @@ wrong under the field. If you ever see a browser pop-up while using the admin, i
 | Page | What it covers |
 |---|---|
 | [Signing in and your account](account.md) | **Remember me**, two-factor, your picture, your email, your password, downloading or deleting your data |
+| [Traffic report](traffic.md) | Page views, daily visitors, most viewed pages and campaigns; what is kept about a visit and for how long |
 | [Media library](media.md) | Uploading, folders, moving files, the file details, editing images, the editor's media picker |
 | [Posts, pages, categories and tags](content.md) | The post settings, the date picker, scheduling, creating tags from the editor, languages and translations, the Categories and Tags screens |
 | [Menus](menus.md) | Adding pages, posts, categories, tags and links; submenus; new tab; menu locations |
