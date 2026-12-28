@@ -67,7 +67,7 @@
     "mailparser": "^3.15.5",
     "multer": "^2.4.0",
     "mysql2": "~3.25.0",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^11.1.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "prom-client": "^15.1.3",
