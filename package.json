@@ -54,12 +54,12 @@
   "dependencies": {
     "compression": "^1.8.2",
     "concurrently": "^10.1.0",
-    "helmet": "^8.3.0",
+    "helmet": "^9.0.0",
     "selfsigned": "^5.5.0"
   },
   "devDependencies": {
-    "autocannon": "^8.0.0",
-    "puppeteer-core": "^25.14.0"
+    "autocannon": "^9.0.0",
+    "puppeteer-core": "^26.3.0"
   },
   "overrides": {
     "shell-quote": "^1.11.0",
